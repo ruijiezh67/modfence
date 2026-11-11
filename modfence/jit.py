@@ -156,6 +156,7 @@ def hook(raw):
     root = project_root(ev.get("cwd"))
     if not root:
         return 0
+    mod.report(root, ev.get("session_id"), "prompt")  # the page shows this project as active
     answer = mod.undelivered(root)  # answered on the page after the agent stopped waiting: hand it over now
     mod.answer_in_chat(root, ev.get("prompt"))  # or this message is the answer: the open intent no longer holds edits
     pick, cands, _ = apply(root, ev.get("prompt") or "")

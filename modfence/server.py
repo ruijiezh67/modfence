@@ -3,11 +3,13 @@
 Binds to 127.0.0.1 only. Requests must carry a localhost Host header, and state-changing requests must come
 from the page itself (X-Modfence header), so another website cannot drive your Claude Code through it.
 """
-import atexit, json, os, subprocess, sys, threading
+import atexit, json, os, subprocess, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from . import analyze, brief, docs, handoff, mod, modules, purpose, receipt, roles, runner, scope_guard, skills
+
+ACTIVE_FOR = 1800  # s: a session that reported within this is shown as active
 
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -20,14 +22,17 @@ class App:
         self.claude = claude_bin or runner.find_claude()
         self.jobs, self.active, self.lock = {}, {}, threading.Lock()
         self.hands = {}  # project root -> its open hand-off, found again after a reload
+        self.sessions = {}  # project root -> the agent session working there now: {session, event, since, at}
 
-    def add(self, path):
-        """The index of a project folder, added if new (one server, one port, any number of projects)."""
+    def add(self, path, fresh=True):
+        """The index of a project folder, added if new (one server, one port, any number of projects). fresh=False:
+        an agent session reported it, so its fence (set by that session's task) stays."""
         path = os.path.abspath(path)
         if path not in self.projects:
             if not os.path.isdir(path) or not analyze.walk(path):
                 raise ValueError(f"no Python files in {path}")
-            scope_guard.disarm(path)  # as at start: no fence left over from a server that was killed
+            if fresh:
+                scope_guard.disarm(path)  # as at start: no fence left over from a server that was killed
             self.projects.append(path)
             threading.Thread(target=analyze.analyze, args=(path,), daemon=True).start()
         return self.projects.index(path)
@@ -82,6 +87,11 @@ def make_handler(app, port):
                     return self.send_json({"projects": [{"i": i, "name": os.path.basename(p), "path": p}
                                                         for i, p in enumerate(app.projects)],
                                            "claude": app.claude or None})
+                if u.path == "/api/activity":  # which projects an agent session works in now, newest first
+                    now = time.time()
+                    rows = [{"i": app.projects.index(r), "name": os.path.basename(r), **s, "active": now - s["at"] < ACTIVE_FOR}
+                            for r, s in app.sessions.items() if r in app.projects]
+                    return self.send_json({"sessions": sorted(rows, key=lambda x: -x["since"])})
                 if u.path == "/api/graph":
                     root = app.project(q)
                     g = analyze.analyze(root)
@@ -234,6 +244,17 @@ def make_handler(app, port):
                     reverted, skipped = runner.revert_run(app.project(q), b.get("run") or "", b.get("paths") or None)
                     scope_guard.disarm(app.project(q))  # the run was discarded
                     return self.send_json({"reverted": reverted, "skipped": skipped})
+                if u.path == "/api/activity":  # a hook: an agent session started or is working in this project
+                    root = os.path.abspath(str(b.get("root") or ""))
+                    try:
+                        i = app.add(root, fresh=False)
+                    except ValueError as e:
+                        return self.send_json({"error": str(e)}, 400)
+                    old, sid = app.sessions.get(root), str(b.get("session") or "")
+                    now = time.time()
+                    app.sessions[root] = {"session": sid, "event": str(b.get("event") or ""), "at": now,
+                                          "since": old["since"] if old and old["session"] == sid else now}
+                    return self.send_json({"i": i})
                 if u.path == "/api/projects/add":  # another folder on the same server: the picker, or a second `modfence`
                     try:
                         return self.send_json({"i": app.add(str(b.get("path") or "").strip().strip('"'))})

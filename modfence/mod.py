@@ -9,7 +9,7 @@ JSON, so the page and any agent read them without a parser of ours. `.mod/` is g
 `.mod/.gitignore`); delete that file to share the folder with a team. project.mod replaces MODULES.md, which is read
 once, as it was, when a project has no project.mod yet.
 """
-import json, os, re, socket, time
+import json, os, re, socket, sys, time
 from datetime import datetime
 
 DIR = ".mod"
@@ -236,6 +236,20 @@ def undelivered(root):
 PAGE = "http://127.0.0.1:8765/mod.html"
 
 
+def report(root, session, event):
+    """Tell the modfence page an agent session works in this project, so it follows it (it adds the project if new).
+    Silent and quick when no page is served: the agent never waits on this."""
+    import urllib.request
+    port = os.environ.get("MODFENCE_PORT", "8765")
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/api/activity", json.dumps({"root": root, "session": session or "", "event": event}).encode(),
+                                 method="POST", headers={"Content-Type": "application/json", "X-Modfence": "1", "Host": f"127.0.0.1:{port}"})
+    try:
+        with urllib.request.urlopen(req, timeout=0.3):
+            return True
+    except Exception:  # noqa: BLE001 - no page, an old page, a slow machine: the agent goes on
+        return False
+
+
 def page_up(port=8765):
     """Is the modfence page being served? Without it nobody can answer there, so waiting is 110 s for nothing."""
     try:
@@ -326,6 +340,14 @@ def main(argv):
         print(context(root))
         return 0
     if argv[:1] == ["session-hook"]:  # SessionStart, also after compaction: the state comes back from .mod, not a summary
+        try:
+            ev = {} if sys.stdin is None or sys.stdin.isatty() else json.loads(sys.stdin.read() or "{}")  # by hand: no event
+        except ValueError:
+            ev = {}
+        here = project_root(ev.get("cwd") or os.getcwd())
+        if here:
+            root = here
+            report(root, ev.get("session_id"), "start")  # the page follows this session
         plugin = os.environ.get("CLAUDE_PLUGIN_ROOT")
         text = context(root, f'python "{plugin.replace(os.sep, "/")}/plugin/cli.py"' if plugin else "modfence")
         if text:

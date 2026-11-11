@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **The Intents page follows your agent:** when a Claude Code session starts in a modfence project, the plugin reports it, the page adds the project if needed, switches to it once and marks it active (●).
 - **Map and Intents are one app:** the same Map / Intents switch on both, keeping the project. The Intents page shows only the agent's work ("Your agent": task, what it may edit, what it waits for, what it crossed, your answers); modules are edited on the map.
 - **A fence picked from the task is soft**: the agent may cross it on a second try after saying why, recorded and shown on the map and in the receipt. A fence you set stays hard.
 - **Intents page in one column, without weights**, after a design review: the graph's wires said nothing a column does not, and weights read as scores. The map's fence bar leads with the agent's request; boxes say "selected uses" / "uses selected".

@@ -1290,6 +1290,21 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(s, 200)
         self.assertIn("modfence", data)
 
+    def test_a_new_agent_session_is_followed(self):
+        # an agent session in a project the page has not opened: the hook reports it, the server adds it, the page follows
+        other = project()
+        scope_guard.arm(other, ["@module:app/core"], False, "core", hook=False, extra={"by": "jit"})
+        s, data = self.req("POST", "/api/activity", {"root": other, "session": "s1", "event": "start"}, {"X-Modfence": "1"})
+        self.assertEqual(s, 200, data)
+        i = json.loads(data)["i"]
+        self.assertTrue(os.path.exists(os.path.join(other, scope_guard.FENCE_FILE)), "a reported session keeps its task's fence")
+        rows = json.loads(self.req("GET", "/api/activity")[1])["sessions"]
+        self.assertEqual([(r["i"], r["session"], r["active"]) for r in rows if r["i"] == i], [(i, "s1", True)])
+        self.req("POST", "/api/activity", {"root": other, "session": "s1", "event": "prompt"}, {"X-Modfence": "1"})
+        r = next(r for r in json.loads(self.req("GET", "/api/activity")[1])["sessions"] if r["i"] == i)
+        self.assertLessEqual(r["since"], r["at"], "the same session keeps its start time")
+        self.assertEqual(self.req("POST", "/api/activity", {"root": other, "session": "s2"})[0], 403, "only with the page's header")
+
     def test_hand_a_task_to_your_own_agent_then_review_it(self):
         s, data = self.req("POST", "/api/hand?p=0", {"prompt": "double the limit", "scope": ["app/core"], "label": "core"}, {"X-Modfence": "1"})
         self.assertEqual(s, 200, data)

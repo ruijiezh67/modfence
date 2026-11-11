@@ -214,6 +214,9 @@ function drawProject() { // what the agent is doing, like a look over an employe
   const row = (k, v) => `<tr><td class="key">${k}</td><td class="val">${v}</td></tr>`;
   $("#main").innerHTML = `<p class="quote">Your agent</p>`
     + `<section><h3>Now</h3><table class="now"><tbody>`
+    + row("session", (() => { const a = (S.act || []).find((x) => x.i === S.p); if (!a) return "none reported since the page opened";
+        const t = (x) => new Date(x * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        return `${a.active ? "<b>active</b>" : "idle"} · started ${t(a.since)} · last seen ${t(a.at)}`; })())
     + row("task", f?.task ? `“${esc(f.task)}”` : "no task with a fence yet")
     + row("may edit", f ? `<b>${esc(may)}</b> · ${f.by === "jit" ? "picked from the task (it may cross after saying why)" : "set by you"}` : "anything (no fence)")
     + row("waits for you", open ? `<button type="button" class="link" data-open="${esc(open.id)}">“${esc(open.words)}”</button>` : asks.length ? `${asks.length} request${asks.length > 1 ? "s" : ""} to edit outside its modules: <a href="/#p=${S.p}">answer on the map</a>` : "nothing")
@@ -239,17 +242,43 @@ addEventListener("keydown", (e) => {
   else if (/^[1-9]$/.test(e.key) && +e.key === order.length + 1) { e.preventDefault(); $("#own")?.focus(); }
   else if (e.key === "Enter" && S.pick !== null) { e.preventDefault(); send(i); }
 });
+/* ---------- follow the agent: a new Claude Code session in a modfence project brings this page to it ---------- */
+const toMap = () => ($("#toMap").href = `/#p=${S.p}`); // back to the same project's map
+async function projectsInto(picker) {
+  const { projects } = await api("/api/projects");
+  S.projects = projects;
+  const act = new Map((S.act || []).filter((a) => a.active).map((a) => [a.i, a]));
+  picker.innerHTML = projects.map((p) => `<option value="${p.i}">${act.has(p.i) ? "● " : ""}${esc(p.name)}</option>`).join("");
+  picker.value = S.p;
+}
+function goTo(i) {
+  S.p = i; location.hash = `p=${S.p}`; toMap(); S.cur = null; S.seen.clear(); $("#picker").value = S.p; load(true);
+}
+async function follow() { // ponytail: a 2 s poll; the hooks report a session's start and each prompt
+  let r;
+  try { r = await api("/api/activity"); } catch { return; }
+  const key = (a) => a.i + ":" + a.session, first = S.seenSessions === undefined;
+  S.seenSessions ||= new Set();
+  const fresh = first ? null : r.sessions.find((a) => a.active && !S.seenSessions.has(key(a)));
+  r.sessions.forEach((a) => S.seenSessions.add(key(a)));
+  const changed = JSON.stringify(r.sessions.map((a) => [a.i, a.active])) !== JSON.stringify((S.act || []).map((a) => [a.i, a.active]));
+  S.act = r.sessions;
+  if (fresh || changed || (S.projects && r.sessions.some((a) => a.i >= S.projects.length))) await projectsInto($("#picker"));
+  if (fresh) { // only a new session moves the page; after that the person's own choice stays
+    if (fresh.i !== S.p) goTo(fresh.i);
+    toast(`Your agent started a session in ${fresh.name}. Following it.`);
+  }
+}
 (async function boot() {
   const hp = new URLSearchParams(location.hash.slice(1));
   const { projects } = await api("/api/projects");
   S.p = projects[+hp.get("p")] ? +hp.get("p") : 0;
-  $("#picker").innerHTML = projects.map((p) => `<option value="${p.i}">${esc(p.name)}</option>`).join("");
-  $("#picker").value = S.p;
-  const toMap = () => ($("#toMap").href = `/#p=${S.p}`); // back to the same project's map
+  await projectsInto($("#picker"));
   toMap();
-  $("#picker").onchange = (e) => { S.p = +e.target.value; location.hash = `p=${S.p}`; toMap(); S.cur = null; S.seen.clear(); load(true); };
+  $("#picker").onchange = (e) => goTo(+e.target.value);
   $("#proj").onclick = () => select("project");
   await load(true);
   if (hp.get("v") === "project") select("project");
-  setInterval(() => { if (!document.hidden) load(false); }, 2000); // ponytail: a 2 s poll of small files; an event stream if it ever matters
+  await follow();
+  setInterval(() => { if (!document.hidden) { load(false); follow(); } }, 2000); // ponytail: a 2 s poll of small files
 })();
