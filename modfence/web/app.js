@@ -257,6 +257,28 @@ function pick(id) { // a click only selects; the card below says what it is and 
   $("[data-x]", card).onclick = () => { unpick(); document.querySelector(`.node[data-id="${CSS.escape(id)}"]`)?.focus(); };
   paintSelection();
 }
+async function editModules() { // the project's modules (.mod/project.mod), edited beside the map they draw
+  const card = $("#pick");
+  let p;
+  try { p = (await api(`/api/mod?${q()}`)).project || { modules: [] }; } catch (e) { toast(e.message, false); return; }
+  const draw = (mods) => {
+    card.innerHTML = `<div class="pk"><b>Modules</b><button type="button" class="btn quiet" data-x aria-label="Close">×</button></div>`
+      + `<p class="meta">What the fence and your agent use. One folder or file per line; the longest matching line wins.</p>`
+      + mods.map((m, k) => `<div class="modc" data-k="${k}"><input class="name" value="${esc(m.name)}" aria-label="Module name">`
+        + `<textarea class="purpose" rows="2" placeholder="What it does, in one line" aria-label="Purpose">${esc(m.purpose || "")}</textarea>`
+        + `<textarea class="paths" rows="${Math.min(6, Math.max(2, (m.paths || []).length))}" aria-label="Folders and files, one per line">${esc((m.paths || []).join("\n"))}</textarea></div>`).join("")
+      + `<div class="pa"><button type="button" class="btn" data-add>Add a module</button><button type="button" class="btn primary" data-save>Save modules</button></div>`;
+    const read = () => [...card.querySelectorAll(".modc")].map((c) => ({ name: $(".name", c).value, purpose: $(".purpose", c).value, paths: $(".paths", c).value.split("\n").map((x) => x.trim()).filter(Boolean) }));
+    $("[data-x]", card).onclick = () => unpick();
+    $("[data-add]", card).onclick = () => draw([...read(), { name: "new module", purpose: "", paths: [] }]);
+    $("[data-save]", card).onclick = async () => {
+      try { await api(`/api/mod/project?${q()}`, { modules: read() }); } catch (e) { toast(e.message, false); return; }
+      toast("Modules saved. The map and the fence follow."); unpick(); await loadGraph(true);
+    };
+  };
+  draw(p.modules || []);
+  card.hidden = false; card.scrollTop = 0;
+}
 function unpick() { const was = !$("#pick").hidden; S.picked = null; $("#pick").hidden = true; paintSelection(); if (was && !S.userCam && !document.body.classList.contains("panel-open")) fitView(); }
 function openRole(rid) {
   if (rid === "?" || !S.roles) { S.level = "parts"; S.role = rid; regroup(); fitView(); return; }
@@ -356,7 +378,7 @@ function renderCrumbs() {
       if (S.level !== "areas" && A) h += `<span>/</span>` + step(n++, A.name, `data-area="${esc(A.id)}"`, S.level === "roles");
     } else h = step(n++, "Roles", 'data-lv="roles"', S.level === "roles");
     if (S.level === "parts") h += `<span>/</span>` + step(n, S.role === "?" ? "not placed yet" : rname(S.role), `data-role="${esc(S.role)}"`, true);
-    if (S.level === "areas") h += `${S.roles.modules_file ? `<a class="act q" href="/mod.html#p=${S.p}&v=project" title="Rename, split or merge the modules on the Intents page">Edit modules</a>` : `<button type="button" class="act" data-savemods title="Keep these modules for the fence and your agent (in .mod/project.mod)">Save modules</button>`}`;
+    if (S.level === "areas") h += `${S.roles.modules_file ? `<button type="button" class="act q" data-editmods title="Rename, split or merge the modules">Edit modules</button>` : `<button type="button" class="act" data-savemods title="Keep these modules for the fence and your agent (in .mod/project.mod)">Save modules</button>`}`;
     if (S.hiddenLinks && !S.dense) h += `<em title="Strongest ${KEEP_LINKS} links per box">${S.hiddenLinks} weak links hidden</em>`;
     if (S.level === "roles" && !A) h += `<em title="${esc(S.roles.how || "")}">${S.roles.status === "confirmed" ? "Confirmed" : "Proposed"}</em>`
 ;
@@ -368,7 +390,8 @@ function renderCrumbs() {
   c.querySelectorAll("[data-lv]").forEach((b) => (b.onclick = () => { S.level = b.dataset.lv; regroup(); fitView(); }));
   c.querySelectorAll("[data-role]").forEach((b) => (b.onclick = () => openRole(b.dataset.role)));
   c.querySelectorAll("[data-area]").forEach((b) => (b.onclick = () => openArea(b.dataset.area)));
-  $("[data-savemods]", c)?.addEventListener("click", () => rolesDo("save_modules", {}, "Modules saved. Edit them any time on the Intents page; the map and the fence follow."));
+  $("[data-editmods]", c)?.addEventListener("click", editModules);
+  $("[data-savemods]", c)?.addEventListener("click", () => rolesDo("save_modules", {}, "Modules saved. Edit them any time with Edit modules; the map and the fence follow."));
 }
 
 const inSet = (set, id) => set.has(id) || !!(mod(id)?.members && mod(id).members.some((x) => set.has(x))) || !!(id.includes(":") && mod(id)?.files.some((f) => set.has(f)));
@@ -1228,7 +1251,7 @@ async function pollIntents() { // the header link says when your agent waits for
   const n = r.intents.filter(waits).length, a = $("#intents"); // an agent that gave up waiting is not waiting
   a.href = `/mod.html#p=${S.p}`;
   a.classList.toggle("waiting", n > 0);
-  a.textContent = n ? `Your agent waits (${n})` : "Intents";
+  a.textContent = n ? `Intents · waits (${n})` : "Intents";
 }
 async function pollFence() {
   if (document.hidden || !S.full) return;

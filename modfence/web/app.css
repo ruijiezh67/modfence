@@ -141,10 +141,18 @@ kbd { font: 11.5px var(--mono); padding: 0 5px; border: 1px solid var(--line-2);
 .runbar .mono { font-size: 12.5px; }
 .runbar button { margin-left: auto; height: 24px; font-size: 12px; }
 .runbar.still::after { display: none; }
-.intents { margin-left: auto; margin-right: 10px; font-size: 13px; font-weight: 600; color: var(--text-2); text-decoration: none; padding: 4px 8px; border-radius: var(--r); }
-.intents:hover { background: var(--sunken); color: var(--text); }
-.intents.waiting { color: var(--fence-ink); }
-.intents.waiting::before { content: "● "; }
+/* the two pages, one switch: the same on both */
+.tabs2 { margin-left: auto; margin-right: 10px; display: flex; border: 1.5px solid var(--line-2); border-radius: var(--r); overflow: hidden; }
+.tab2 { padding: 4px 12px; font-size: 13px; font-weight: 600; color: var(--text-2); text-decoration: none; }
+.tab2 + .tab2 { border-left: 1.5px solid var(--line-2); }
+.tab2:hover { background: var(--sunken); color: var(--text); }
+.tab2[aria-current="page"] { background: var(--ink); color: var(--bg); }
+.tab2.waiting { color: var(--fence-ink); }
+.tab2.waiting::before { content: "● "; }
+.pick .modc { border: 1.5px solid var(--line-2); border-radius: 6px; padding: 6px 8px; margin: 0 0 8px; display: grid; gap: 4px; }
+.pick .modc input, .pick .modc textarea { width: 100%; font: inherit; border: 1px solid transparent; border-radius: 4px; background: transparent; color: var(--text); padding: 2px 4px; }
+.pick .modc input:focus, .pick .modc textarea:focus, .pick .modc input:hover, .pick .modc textarea:hover { border-color: var(--line-2); background: var(--bg); }
+.pick .modc .name { font-weight: 700; } .pick .modc textarea.purpose { font: 13px/1.4 var(--font); color: var(--text-2); resize: none; field-sizing: content; } .pick .modc textarea { font: 12px/1.45 var(--mono); resize: vertical; }
 .loading { position: absolute; inset: 0; display: grid; place-content: center; gap: 6px; text-align: center; color: var(--text-2); pointer-events: none; }
 .loading[hidden] { display: none; }
 .loading b { font-size: 17px; color: var(--text); }

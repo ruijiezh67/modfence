@@ -207,21 +207,24 @@ function habits() { // Lam: people confirm quickly unless a reading is clearly o
     + cell("median time to answer", ms.length ? `${Math.round(ms[ms.length >> 1] / 1000)} s` : "N/A")
     + `</div></section>`;
 }
-function drawProject() {
-  const p = S.data.project || { modules: [], settings: [] }, mods = p.modules || [], sets = p.settings || [];
-  $("#main").innerHTML = `<p class="quote">Project</p><p class="counts">${mods.length} modules · ${sets.length} settings you confirmed (never asked again)</p>`
-    + `<section><h3>Modules</h3><div class="mods">${mods.map((m, k) => `<div class="modc" data-k="${k}"><input class="name" value="${esc(m.name)}" aria-label="Module name">`
-      + `<textarea class="purpose" rows="2" placeholder="What it does, in one line" aria-label="Purpose">${esc(m.purpose || "")}</textarea>`
-      + `<textarea class="paths" rows="${Math.min(6, Math.max(2, m.paths.length))}" aria-label="Folders and files, one per line">${esc(m.paths.join("\n"))}</textarea></div>`).join("")
-      || `<p class="empty">No modules yet: open the map and save its modules.</p>`}</div>`
-    + `<div class="row"><button type="button" class="btn" id="addm">Add a module</button><button type="button" class="go" id="savem">Save modules</button></div></section>`
+function drawProject() { // what the agent is doing, like a look over an employee's shoulder; the modules live on the map
+  const p = S.data.project || { settings: [] }, sets = p.settings || [], f = S.fence?.fence;
+  const asks = S.fence?.asks || [], crossed = S.fence?.crossed || [], open = S.data.intents.find((i) => left(i) > 0);
+  const may = f ? (f.files || []).map((x) => String(x).replace(/^@module:/, "")).join(" + ") : "";
+  const row = (k, v) => `<tr><td class="key">${k}</td><td class="val">${v}</td></tr>`;
+  $("#main").innerHTML = `<p class="quote">Your agent</p>`
+    + `<section><h3>Now</h3><table class="now"><tbody>`
+    + row("task", f?.task ? `“${esc(f.task)}”` : "no task with a fence yet")
+    + row("may edit", f ? `<b>${esc(may)}</b> · ${f.by === "jit" ? "picked from the task (it may cross after saying why)" : "set by you"}` : "anything (no fence)")
+    + row("waits for you", open ? `<button type="button" class="link" data-open="${esc(open.id)}">“${esc(open.words)}”</button>` : asks.length ? `${asks.length} request${asks.length > 1 ? "s" : ""} to edit outside its modules: <a href="/#p=${S.p}">answer on the map</a>` : "nothing")
+    + (crossed.length ? row("crossed its fence", crossed.map((x) => `<span class="mono">${esc(x)}</span>`).join(", ")) : "")
+    + row("questions asked", `${S.data.intents.length} (in the list on the left)`)
+    + `</tbody></table></section>`
     + habits()
-    + `<section><h3>Confirmed settings</h3><table><tbody>${sets.map((s) => `<tr><td class="key">${esc(s.key)}</td><td class="val">${esc(s.value)}</td>`
+    + `<section><h3>Settings you confirmed (never asked again)</h3><table><tbody>${sets.map((s) => `<tr><td class="key">${esc(s.key)}</td><td class="val">${esc(s.value)}</td>`
       + `<td class="from">${esc(short(s.at))}</td><td><button type="button" class="x" data-forget="${esc(s.key)}" aria-label="Forget ${esc(s.key)}">forget</button></td></tr>`).join("")
       || `<tr><td class="empty">None yet.</td></tr>`}</tbody></table></section>`;
-  const read = () => [...document.querySelectorAll(".modc")].map((c) => ({ name: $(".name", c).value, purpose: $(".purpose", c).value, paths: $(".paths", c).value.split("\n") }));
-  $("#addm").onclick = () => { S.data.project = { ...p, modules: [...read(), { name: "new module", purpose: "", paths: [] }] }; drawProject(); };
-  $("#savem").onclick = async () => { try { S.data.project = (await api(`/api/mod/project?${q()}`, { modules: read() })).project; toast("Modules saved."); drawProject(); } catch (e) { toast(e.message); } };
+  $("[data-open]")?.addEventListener("click", (e) => select(e.target.dataset.open));
   document.querySelectorAll("[data-forget]").forEach((b) => (b.onclick = async () => { S.data.project = (await api(`/api/mod/project?${q()}`, { forget: b.dataset.forget })).project; drawProject(); }));
 }
 
@@ -242,8 +245,9 @@ addEventListener("keydown", (e) => {
   S.p = projects[+hp.get("p")] ? +hp.get("p") : 0;
   $("#picker").innerHTML = projects.map((p) => `<option value="${p.i}">${esc(p.name)}</option>`).join("");
   $("#picker").value = S.p;
-  document.querySelector(".brand a").href = `/#p=${S.p}`;
-  $("#picker").onchange = (e) => { S.p = +e.target.value; location.hash = `p=${S.p}`; S.cur = null; S.seen.clear(); load(true); };
+  const toMap = () => ($("#toMap").href = `/#p=${S.p}`); // back to the same project's map
+  toMap();
+  $("#picker").onchange = (e) => { S.p = +e.target.value; location.hash = `p=${S.p}`; toMap(); S.cur = null; S.seen.clear(); load(true); };
   $("#proj").onclick = () => select("project");
   await load(true);
   if (hp.get("v") === "project") select("project");
