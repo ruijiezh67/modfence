@@ -37,6 +37,13 @@ def _bytes(path):
         return f.read()
 
 
+def changed_paths(root):
+    """The files that differ from HEAD, untracked included: one `git status`, for the map's 3 s poll (changes() runs
+    three git commands: 0.69 s against 0.29 s on a 50k-line project)."""
+    out = _git(root, "status", "--porcelain", "--no-renames", "-uall", "-z").decode("utf-8", "replace")
+    return sorted(p for p in (row[3:] for row in out.split("\0") if len(row) > 3) if not p.startswith(SKIP))
+
+
 def changes(root, since="HEAD"):
     """[{path, status: added|modified|deleted, plus, minus}] between `since` and the working tree, untracked included."""
     status = {}

@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urlparse
 from . import analyze, brief, docs, handoff, mod, modules, purpose, receipt, roles, runner, scope_guard, skills, story
 
 ACTIVE_FOR = 1800  # s: a session that reported within this is shown as active
+WORK_EVERY, WORK_IDLE = 3, 30  # s between looks at git for the map: while an agent works there, and while none does
 
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 # two pages: the agent (what it does, what it asks) opens first; the map is the project. Old addresses still land.
@@ -25,6 +26,7 @@ class App:
         self.jobs, self.active, self.lock = {}, {}, threading.Lock()
         self.hands = {}  # project root -> its open hand-off, found again after a reload
         self.sessions = {}  # project root -> the agent session working there now: {session, event, since, at}
+        self.work = {}  # project root -> (time slot, files changed against HEAD), for the map's poll
 
     def add(self, path, fresh=True):
         """The index of a project folder, added if new (one server, one port, any number of projects). fresh=False:
@@ -106,10 +108,15 @@ def make_handler(app, port):
                 if u.path == "/api/work":  # the map: where the agent may edit, what it changed, where it crossed
                     root = app.project(q)
                     f = scope_guard._read_json(os.path.join(root, scope_guard.FENCE_FILE)) or {}
-                    try:
-                        changed = [c["path"] for c in receipt.changes(root)]
-                    except RuntimeError:  # not a git work tree
-                        changed = []
+                    s = app.sessions.get(root)
+                    live = bool(s) and time.time() - s["at"] < ACTIVE_FOR
+                    key = time.time() // (WORK_EVERY if live else WORK_IDLE)  # nobody at work: git is asked rarely
+                    if app.work.get(root, (None,))[0] != key:
+                        try:
+                            app.work[root] = (key, receipt.changed_paths(root))
+                        except RuntimeError:  # not a git work tree
+                            app.work[root] = (key, [])
+                    changed = app.work[root][1]
                     mods = modules.load(root) or []
                     by = {m["name"]: m for m in mods}
                     may = [p for x in f.get("files", []) for p in (by.get(x[8:], {}).get("paths", []) if x.startswith("@module:") else [x])]

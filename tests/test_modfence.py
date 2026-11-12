@@ -1151,6 +1151,7 @@ class ReceiptTest(unittest.TestCase):
         write(os.path.join(d, "app/core/extra.py"), "X = 1\n")  # untracked counts too
         r = receipt.build(d)
         self.assertEqual([f["path"] for f in r["files"]], ["app/core/extra.py", "app/core/values.py"])
+        self.assertEqual(receipt.changed_paths(d), ["app/core/extra.py", "app/core/values.py"], "the map's quick look agrees")
         self.assertEqual([a["id"] for a in r["areas"]], ["app/core"])
         self.assertIn("app/api", r["used_by"], "the module that imports the change may break")
         self.assertEqual([(c["file"], c["name"]) for c in r["contract"]], [("app/core/values.py", "double")])
@@ -1358,6 +1359,7 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(ev["events"][1]["modules"], ["core"])
         work = json.loads(self.req("GET", f"/api/work?p={i}")[1])
         self.assertEqual((work["may"], work["crossed"]), (["app/core/"], [{"path": "app/api/handlers.py", "undone": False}]))
+        self.assertEqual(work["changed"], [], "not a git work tree: nothing to compare with")
         self.assertEqual(self.req("POST", f"/api/undo?p={i}", {"n": cross["n"]})[0], 403, "only from the page")
         s_, data = self.req("POST", f"/api/undo?p={i}", {"n": cross["n"]}, {"X-Modfence": "1"})
         self.assertEqual(s_, 200, data)
