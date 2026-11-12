@@ -943,10 +943,10 @@ def view(root, graph):
     """{"status", "how", "cost_usd", "roles": [{id, name, purpose, files, parts}], "unassigned": [code files with no role]}.
     Files deleted since are dropped; files added since are listed as unassigned until the user places them."""
     store = load_store(root)
-    if not store:
-        return {"status": "none", "roles": [], "unassigned": [], "modules_file": False}
-    code = set(code_files(graph))
     from . import modules  # golden rule 1: MODULES.md, when the project has one, is the first level
+    if not store:  # a small project has no roles; its modules can still be saved (its boxes)
+        return {"status": "none", "roles": [], "unassigned": [], "modules_file": modules.load(root) is not None}
+    code = set(code_files(graph))
     mods = modules.load(root)
     if mods is not None and modules.sync_store(store, mods, sorted(code)):
         save_store(root, store)

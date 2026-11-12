@@ -133,6 +133,23 @@ def from_store(store, code):
             for aid, a in (store.get("areas") or {}).items() if aid in lines]
 
 
+def from_graph(graph):
+    """A small project's map has no areas to save: each of its boxes (a folder, or a file in the root) is a module."""
+    out, names = [], set()
+    for m in graph["modules"]:
+        files = sorted(f for f in m["files"] if not _is_test(f))
+        if not files:
+            continue
+        mid = m["id"]
+        name = base = "root" if mid == "." else os.path.splitext(mid.rstrip("/").split("/")[-1])[0]
+        k = 2
+        while name in names:  # two folders with one name, in different places
+            name, k = f"{base}{k}", k + 1
+        names.add(name)
+        out.append({"name": name, "purpose": m.get("doc") or "", "paths": files if mid == "." or mid.endswith(".py") else [mid + "/"]})
+    return out
+
+
 def sync_store(store, mods, code):
     """The map's areas as MODULES.md says: one area per module, in its order, holding the roles most of whose files it
     owns. Returns True when the areas changed. Roles no module owns are left out (the map lists them apart)."""

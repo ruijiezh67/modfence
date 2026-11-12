@@ -100,6 +100,7 @@ def make_handler(app, port):
                     others = [{"i": app.projects.index(r), "name": os.path.basename(r)} for r, x in app.sessions.items()
                               if r != root and r in app.projects and os.path.isdir(r) and now - x["at"] < ACTIVE_FOR]
                     return self.send_json({"name": os.path.basename(root), "events": evs, "others": others,
+                                           "ready": mod.has_project(root),  # its parts are saved: the hooks act here
                                            "state": story.state(evs, bool(s) and now - s["at"] < ACTIVE_FOR, now),
                                            "active": bool(s) and now - s["at"] < ACTIVE_FOR, "since": s.get("since"), "seen": s.get("at")})
                 if u.path == "/api/work":  # the map: where the agent may edit, what it changed, where it crossed
@@ -445,8 +446,12 @@ def make_handler(app, port):
                     roles.move_role(root, b.get("role"), b.get("id"))
                 elif action == "save_modules":  # golden rule 1: the map's modules become the project's MODULES.md
                     store = roles.load_store(root)
-                    if not store or not store.get("areas"):
-                        raise LookupError("no modules on the map yet")
+                    if not store or not store.get("areas"):  # a small project: its boxes are its modules
+                        mods = modules.from_graph(graph)
+                        if not mods:
+                            raise LookupError("no modules on the map yet")
+                        modules.save(root, mods)
+                        return self.send_json(roles.view(root, graph))
                 else:
                     raise LookupError("no such action")
                 if action == "save_modules" or (action in ("area_rename", "area_move") and modules.load(root) is not None):

@@ -362,7 +362,10 @@ function showState() {
   if (!s) return;
   const ask = S.cur, state = S.state;
   el.top.dataset.state = state;
-  if (state === "empty") { say("No task yet."); sub("empty", () => ["Open Claude Code in this folder and give me one."]); }
+  if (state === "empty" && s.ready === false) { // the hooks stay silent in a project whose parts were never saved
+    say("I don’t know this project yet.");
+    sub("unready", () => ["Open the ", h("a", { href: `/map.html#p=${S.p}` }, "Map"), " and save its parts. Then give me a task in Claude Code."]);
+  } else if (state === "empty") { say("No task yet."); sub("empty", () => ["Open Claude Code in this folder and give me one."]); }
   else if (state === "asking") {
     say("I need your answer.");
     sub("asking:" + ask.id, () => ["I\u2019ll wait another ", h("span", { class: "num", id: "left" }), "."]);

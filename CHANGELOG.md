@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **The Agent page replaces the Intents page.** It opens first and is one conversation in the agent's voice: your task, its questions with their options, your answers, its last words of each turn, and any edit it made outside the part it said it would stay in. Nothing else: no project dropdown, no settings, no statistics. The tab title and a system notification say when it waits for you.
+- **Undo an edit outside its place.** The file is kept as it was before the agent's edit; *Undo* puts it back, tells the agent at its next step, and keeps the file closed to it until you name the file yourself.
+- **The map does three things:** the project's structure, where your agent is working (may edit, changed, changed outside its place), and a task given from boxes you pick there. The run panel, the hand-off and the manual fence controls are gone from the page.
+- **Fixed:** a file the agent had crossed into was denied again on each later edit; it now stays open for that task.
+- One design language for both pages (`web/tokens.css`).
 - **The Intents page follows your agent:** when a Claude Code session starts in a modfence project, the plugin reports it, the page adds the project if needed, switches to it once and marks it active (●).
 - **Map and Intents are one app:** the same Map / Intents switch on both, keeping the project. The Intents page shows only the agent's work ("Your agent": task, what it may edit, what it waits for, what it crossed, your answers); modules are edited on the map.
 - **A fence picked from the task is soft**: the agent may cross it on a second try after saying why, recorded and shown on the map and in the receipt. A fence you set stays hard.

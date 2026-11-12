@@ -261,3 +261,4 @@ body:not(.ready) .status > *, body:not(.ready) .thread { opacity: 0; }
 @media (prefers-contrast: more) {
   .agent .bubble, .field { box-shadow: inset 0 0 0 1px var(--ink-3); }
 }
+.sub a { color: var(--ink); font-weight: var(--w-medium); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; }

@@ -1351,6 +1351,8 @@ class ServerTest(unittest.TestCase):
         self.assertIsNone(jit.check_edit("app/api/handlers.py", d), "a file it crossed into stays open for this task")
         ev = json.loads(self.req("GET", f"/api/story?p={i}")[1])
         self.assertEqual([e["kind"] for e in ev["events"]], ["task", "fence", "cross"])
+        self.assertTrue(ev["ready"])
+        self.assertFalse(json.loads(self.req("GET", "/api/story?p=0")[1])["ready"], "no parts saved: the page sends the person to the map")
         cross = ev["events"][-1]
         self.assertEqual((cross["path"], cross["module"], cross["can_undo"], cross["undone"]), ("app/api/handlers.py", "api", True, False))
         self.assertEqual(ev["events"][1]["modules"], ["core"])
@@ -1374,6 +1376,20 @@ class ServerTest(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             jit.hook(json.dumps({"cwd": d, "session_id": "s1", "prompt": "double_value: respect the limit when doubling a value, and fix handlers.py too"}))
         self.assertIn("say why", jit.check_edit("app/api/handlers.py", d), "named by the person: soft again, and the old crossing is history")
+
+    def test_a_small_project_saves_its_boxes_as_its_modules(self):
+        # 12 boxes or fewer get no roles or areas, so "Save modules" had nothing to save and the hooks never started
+        from modfence import jit
+        d = project()
+        i = json.loads(self.req("POST", "/api/projects/add", {"path": d}, {"X-Modfence": "1"})[1])["i"]
+        self.assertIsNone(jit.project_root(d))
+        s_, data = self.req("POST", f"/api/roles/save_modules?p={i}", {}, {"X-Modfence": "1"})
+        self.assertEqual(s_, 200, data)
+        self.assertTrue(json.loads(data)["modules_file"])
+        mods = {m["name"]: m["paths"] for m in load(os.path.join(d, ".mod", "project.mod"))["modules"]}
+        self.assertEqual(mods["core"], ["app/core/"])
+        self.assertNotIn("tests", mods, "tests belong to no module")
+        self.assertEqual(jit.project_root(d), d, "the hooks act here now")
 
     def test_a_task_given_from_the_map_keeps_the_boxes_picked_there(self):
         from modfence import jit
