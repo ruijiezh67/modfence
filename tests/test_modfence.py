@@ -10,6 +10,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 from modfence import analyze, brief, purpose, roles, runner, scope_guard, server, skills  # noqa: E402
 
 FAKE = os.path.join(HERE, "fake_claude.py")
+os.environ["MODFENCE_PORT"] = "9"  # the hooks under test must never report to a page the person has open
 _dirs = []
 atexit.register(lambda: [shutil.rmtree(d, ignore_errors=True) for d in _dirs])  # leave no test dirs behind
 
@@ -969,6 +970,28 @@ class JitTest(unittest.TestCase):
         self.assertIn("outside", modfence.check_edit("app/cli/main.py", self.d))
         self.assertIn("outside", modfence.check_edit("app/cli/main.py", self.d) or "", "a person's fence stays hard")
 
+    def test_the_story_is_what_the_hooks_saw_and_its_state(self):
+        from modfence import mod, receipt, story
+        self.hook("double_value should respect the limit when doubling a value")
+        self.assertEqual([e["kind"] for e in story.events(self.d)], ["task", "fence"])
+        self.assertEqual(story.state(story.events(self.d), True), "working")
+        self.assertEqual(story.state(story.events(self.d), False), "stopped", "no word from the hooks: not shown as at work")
+        mod.save_intent(self.d, "q1", {"words": "the limit", "candidates": [{"name": "a", "evidence": "x"}, {"name": "b", "evidence": "y"}],
+                                       "status": "waiting", "waiting_at": story.now(), "wait_s": 110})
+        self.assertEqual(story.state(story.events(self.d), True), "asking")
+        i = mod.load_intent(self.d, "q1")
+        mod.save_intent(self.d, "q1", {**i, "wait_s": 0})
+        self.assertEqual(story.state(story.events(self.d), True), "asked", "it stopped waiting; the question is still open")
+        self.hook("make it 100")  # the answer, in the chat: not a new task
+        ev = story.events(self.d)
+        self.assertEqual([e["kind"] for e in ev], ["task", "fence", "ask", "answer"])
+        self.assertEqual(ev[-1]["text"], "make it 100")
+        with contextlib.redirect_stdout(io.StringIO()):
+            receipt.hook(json.dumps({"cwd": self.d, "session_id": "s", "last_assistant_message": "Done. The limit holds."}))
+        ev = story.events(self.d)
+        self.assertEqual((ev[-1]["kind"], ev[-1]["words"]), ("stop", "Done. The limit holds."))
+        self.assertEqual(story.state(ev, True), "stopped")
+
     def test_an_open_question_holds_edits_until_the_answer(self):
         # TinyDB probe: with no shell to wait in, the agent wrote its intent and edited the code anyway
         from modfence import mod
@@ -1160,6 +1183,27 @@ class ReceiptTest(unittest.TestCase):
 class WebTest(unittest.TestCase):
     """The page has no build step and no browser in CI: check what a typo or a cut too far would break."""
 
+    def test_the_agent_page_parses_and_keeps_its_voice(self):
+        web = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "modfence", "web")
+        with open(os.path.join(web, "agent.js"), encoding="utf-8") as f:
+            js = f.read()
+        with open(os.path.join(web, "agent.html"), encoding="utf-8") as f:
+            html = f.read()
+        node = shutil.which("node")
+        if node:
+            p = subprocess.run([node, "--check", "-"], input=js, capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(p.returncode, 0, p.stderr[-500:])
+        ids = set(re.findall(r'id="([\w-]+)"', html)) | set(re.findall(r'id="([\w-]+)"', js))
+        ids |= set(re.findall(r'\bid: "([\w-]+)"', js))  # elements the page builds itself
+        for ref in set(re.findall(r'\$\("#([\w-]+)"', js)):
+            self.assertIn(ref, ids, f"#{ref} is used in agent.js but not in agent.html")
+        # the page speaks as the agent, in plain words: none of modfence's own terms in what the page says at rest
+        shown = re.sub(r"<[^>]+>", " ", html).lower()
+        for word in ("fence", "intent", "crossed", "scope", "recommended"):
+            self.assertNotRegex(shown, rf"\b{word}", f"{word!r} is modfence's word, not the person's")
+        self.assertNotIn("recommend", js.lower(), "no option is ever marked as the one to pick")
+        self.assertNotRegex(js, r"(?<![.\w])(prompt|confirm|alert)\(", "VS Code's Simple Browser blocks dialogs")
+
     def test_app_js_parses_and_every_called_view_function_exists(self):
         js = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "modfence", "web", "app.js"), encoding="utf-8").read()
         node = shutil.which("node")
@@ -1167,14 +1211,14 @@ class WebTest(unittest.TestCase):
             p = subprocess.run([node, "--check", "-"], input=js, capture_output=True, text=True, encoding="utf-8")
             self.assertEqual(p.returncode, 0, p.stderr[-500:])
         defined = set(re.findall(r"^(?:async )?function (\w+)\(", js, re.M)) | set(re.findall(r"^const (\w+) = \(", js, re.M))
-        # functions the run log, the side bar and the map call by name: one cut too far broke a run's end once
-        for name in ("renderRequests", "renderChanges", "openFence", "filesOf", "twice", "showHand", "restoreHand", "rescan",
+        # functions the side bar and the map call by name: one cut too far broke the page once
+        for name in ("pick", "unpick", "paintWork", "pollWork", "pollAgent", "drawTask", "scopeOf", "showFile", "rescan",
                      "switchProject", "readEdge", "linkPhrase", "drawFrame", "drawChip", "stressLayout", "placeFree", "boxName", "moveTip"):
             self.assertIn(name, defined, f"{name} is called but not defined")
-        html = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "modfence", "web", "index.html"), encoding="utf-8").read()
+        html = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "modfence", "web", "map.html"), encoding="utf-8").read()
         ids = set(re.findall(r'id="([\w-]+)"', html)) | set(re.findall(r'id="([\w-]+)"', js))
         for ref in set(re.findall(r'\$\("#([\w-]+)"', js)):  # an element the page uses but the HTML lost
-            self.assertIn(ref, ids, f"#{ref} is used in app.js but not in index.html")
+            self.assertIn(ref, ids, f"#{ref} is used in app.js but not in map.html")
         self.assertNotRegex(js, r"(?<![.\w])(prompt|confirm|alert)\(", "VS Code's Simple Browser blocks dialogs: those buttons did nothing")
 
 
@@ -1286,9 +1330,71 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(json.loads(data)["projects"][0]["path"], os.path.abspath(self.d))
         s, data = self.req("GET", "/api/graph?p=0")
         self.assertEqual(len(json.loads(data)["modules"]), 6)
-        s, data = self.req("GET", "/")
-        self.assertEqual(s, 200)
-        self.assertIn("modfence", data)
+        for page in ("/", "/map.html", "/mod.html", "/index.html"):  # the agent opens first; old addresses still land
+            s, data = self.req("GET", page)
+            self.assertEqual(s, 200, page)
+        self.assertIn("agent.js", self.req("GET", "/")[1])
+        self.assertIn("app.js", self.req("GET", "/map.html")[1])
+
+    def test_the_agent_page_gets_the_story_and_an_undo_puts_a_file_back(self):
+        from modfence import jit, story
+        d = project()
+        write(os.path.join(d, "MODULES.md"), "# Modules\n\n## core\nValues.\n- app/core/\n\n## api\n- app/api/\n")
+        write(os.path.join(d, "app/core/values.py"), '"""Values."""\nLIMIT = 3\n\ndef double_value(x):\n    return min(2 * x, LIMIT)\n')
+        i = json.loads(self.req("POST", "/api/projects/add", {"path": d}, {"X-Modfence": "1"})[1])["i"]
+        with contextlib.redirect_stdout(io.StringIO()):
+            jit.hook(json.dumps({"cwd": d, "session_id": "s1", "prompt": "double_value should respect the limit when doubling a value"}))
+        before = open(os.path.join(d, "app/api/handlers.py"), encoding="utf-8").read()
+        self.assertIn("say why", jit.check_edit("app/api/handlers.py", d))
+        self.assertIsNone(jit.check_edit("app/api/handlers.py", d), "second try: through")
+        write(os.path.join(d, "app/api/handlers.py"), "broken = True\n")  # the agent's edit
+        self.assertIsNone(jit.check_edit("app/api/handlers.py", d), "a file it crossed into stays open for this task")
+        ev = json.loads(self.req("GET", f"/api/story?p={i}")[1])
+        self.assertEqual([e["kind"] for e in ev["events"]], ["task", "fence", "cross"])
+        cross = ev["events"][-1]
+        self.assertEqual((cross["path"], cross["module"], cross["can_undo"], cross["undone"]), ("app/api/handlers.py", "api", True, False))
+        self.assertEqual(ev["events"][1]["modules"], ["core"])
+        work = json.loads(self.req("GET", f"/api/work?p={i}")[1])
+        self.assertEqual((work["may"], work["crossed"]), (["app/core/"], [{"path": "app/api/handlers.py", "undone": False}]))
+        self.assertEqual(self.req("POST", f"/api/undo?p={i}", {"n": cross["n"]})[0], 403, "only from the page")
+        s_, data = self.req("POST", f"/api/undo?p={i}", {"n": cross["n"]}, {"X-Modfence": "1"})
+        self.assertEqual(s_, 200, data)
+        self.assertEqual(open(os.path.join(d, "app/api/handlers.py"), encoding="utf-8").read(), before, "the file is back")
+        self.assertIn("undid your earlier edit", jit.check_edit("app/api/handlers.py", d), "and the agent may not edit it again")
+        self.assertIn("undid your earlier edit", jit.check_edit("app/api/handlers.py", d), "however often it tries")
+        self.assertIn("undid your edit to app/api/handlers.py", story.take_notices(d), "the agent is told once")
+        self.assertIsNone(story.take_notices(d))
+        self.assertEqual(self.req("POST", f"/api/undo?p={i}", {"n": cross["n"]}, {"X-Modfence": "1"})[0], 400, "once")
+        ev = json.loads(self.req("GET", f"/api/story?p={i}")[1])["events"]
+        self.assertTrue(ev[-1]["undone"] and not ev[-1]["can_undo"])
+        # a new task: the file the person took back stays closed, until they name it themselves
+        with contextlib.redirect_stdout(io.StringIO()):
+            jit.hook(json.dumps({"cwd": d, "session_id": "s1", "prompt": "double_value should respect the limit again when doubling a value"}))
+        self.assertIn("undid your earlier edit", jit.check_edit("app/api/handlers.py", d))
+        with contextlib.redirect_stdout(io.StringIO()):
+            jit.hook(json.dumps({"cwd": d, "session_id": "s1", "prompt": "double_value: respect the limit when doubling a value, and fix handlers.py too"}))
+        self.assertIn("say why", jit.check_edit("app/api/handlers.py", d), "named by the person: soft again, and the old crossing is history")
+
+    def test_a_task_given_from_the_map_keeps_the_boxes_picked_there(self):
+        from modfence import jit
+        d = project()
+        write(os.path.join(d, "MODULES.md"), "# Modules\n\n## core\nValues.\n- app/core/\n\n## api\n- app/api/\n")
+        write(os.path.join(d, "app/core/values.py"), '"""Values."""\nLIMIT = 3\n\ndef double_value(x):\n    return min(2 * x, LIMIT)\n')
+        i = json.loads(self.req("POST", "/api/projects/add", {"path": d}, {"X-Modfence": "1"})[1])["i"]
+        self.assertEqual(self.req("POST", f"/api/dispatch?p={i}", {"files": []}, {"X-Modfence": "1"})[0], 400)
+        s_, data = self.req("POST", f"/api/dispatch?p={i}", {"files": ["@module:api"], "label": "api", "task": "tidy the handlers"}, {"X-Modfence": "1"})
+        self.assertEqual((s_, json.loads(data)["line"]), (200, "tidy the handlers"))
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):  # the task's words point at core; the person pointed at api
+            jit.hook(json.dumps({"cwd": d, "session_id": "s1", "prompt": "double_value should respect the limit when doubling a value"}))
+        self.assertIn("the user picked where this task belongs: api", json.loads(buf.getvalue())["hookSpecificOutput"]["additionalContext"])
+        f = load(os.path.join(d, ".modfence", "fence.json"))
+        self.assertEqual((f["files"], f["by"], f["pending"]), (["@module:api"], "map", False))
+        self.assertIsNone(jit.check_edit("app/api/handlers.py", d))
+        self.assertIn("say why", jit.check_edit("app/core/values.py", d), "soft, as a fence picked from the task")
+        self.assertIsNone(jit.check_edit("app/core/values.py", d))
+        ev = json.loads(self.req("GET", f"/api/story?p={i}")[1])["events"]
+        self.assertEqual([(e["kind"], e.get("by")) for e in ev], [("task", None), ("fence", "map"), ("cross", None)])
 
     def test_a_new_agent_session_is_followed(self):
         # an agent session in a project the page has not opened: the hook reports it, the server adds it, the page follows

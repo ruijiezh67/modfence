@@ -715,3 +715,31 @@ body[data-view="history"] :is(.crumbs, .legend, .zoom, .hint) { display: none; }
 .agent pre { white-space: pre-wrap; font-size: 12px; margin: 6px 0 0; }
 .agent .bad { color: var(--bad); }
 .handtext.line { min-height: 0; height: auto; }
+
+/* the project's name (a list only when the server holds several), the task given from the map, and where the agent
+   changed a file outside its place */
+.proj { position: relative; }
+.project { all: unset; font: 600 13px var(--mono); color: var(--text); padding: 4px 8px; border-radius: var(--r); cursor: pointer; }
+.project:disabled { cursor: default; }
+.project:not(:disabled)::after { content: " ▾"; color: var(--text-3); }
+.project:not(:disabled):hover { background: var(--sunken); }
+.project:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.projects { position: absolute; top: 100%; left: 0; z-index: 30; margin: 4px 0 0; padding: 4px; list-style: none; min-width: 180px; background: var(--surface); border: 1.5px solid var(--line-2); border-radius: var(--r); box-shadow: 3px 3px 0 var(--ink); }
+.projects[hidden] { display: none; }
+.projects button { all: unset; display: block; width: 100%; box-sizing: border-box; padding: 5px 8px; font: 13px var(--mono); border-radius: 4px; cursor: pointer; }
+.projects button:hover, .projects button:focus-visible { background: var(--sunken); }
+.task { position: absolute; left: 50%; bottom: 58px; transform: translateX(-50%); z-index: 20; width: min(560px, calc(100% - 32px)); display: grid; gap: 8px; padding: 12px;
+  background: var(--surface); border: 1.5px solid var(--ink); border-radius: 10px; box-shadow: 4px 4px 0 var(--ink); }
+.task[hidden] { display: none; }
+.task .tboxes { display: flex; flex-wrap: wrap; gap: 6px; }
+.task .tbox { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 8px; border-radius: 999px; background: var(--fence-soft); border: 1px solid var(--fence-line); font: 600 12.5px var(--mono); }
+.task .tbox button { all: unset; cursor: pointer; padding: 0 5px; border-radius: 50%; color: var(--text-2); }
+.task .tbox button:hover { background: var(--sunken); color: var(--text); }
+.task textarea { width: 100%; box-sizing: border-box; resize: vertical; font: 14px/1.45 var(--font); color: var(--text); background: var(--bg); border: 1.5px solid var(--line-2); border-radius: 6px; padding: 8px 10px; }
+.task textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.task .tact { display: flex; align-items: center; gap: 10px; }
+.task .tact .meta { flex: 1; min-width: 0; font-size: 12.5px; color: var(--text-2); }
+.node.basket .card { stroke: var(--fence); stroke-width: 2.5; }
+.node.crossed .card { stroke: var(--fence); stroke-width: 2.5; stroke-dasharray: 5 4; }
+.node .tag.cross { fill: var(--fence-ink); font-weight: 700; }
+.runbar a.others { color: var(--fence-ink); font-weight: 650; }

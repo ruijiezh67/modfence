@@ -236,6 +236,11 @@ def hook(raw):
     if event.get("stop_hook_active"):
         return 0
     root = event.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
+    from .jit import project_root
+    here = project_root(root)
+    if here:  # the agent's own last words, for the Agent page
+        from . import story
+        story.add(here, "stop", event.get("session_id"), words=str(event.get("last_assistant_message") or "")[:4000])
     try:
         root = _git(root, "rev-parse", "--show-toplevel").decode().strip()
     except RuntimeError:

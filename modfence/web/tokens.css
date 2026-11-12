@@ -1,0 +1,149 @@
+/* modfence design tokens: one language for the Agent page and the Map.
+
+   The idea is ink on warm paper. Surfaces are sheets of the same paper at slightly different heights, told apart by
+   tone and a soft shadow, never by an outline. Ink carries everything: text, the person's own words, the selected
+   state, focus. Pink is the only colour, and it means exactly one thing: it is the person's move.
+
+   Rules the tokens assume:
+   - Separate with space and tone first; a hairline (--hair) only between rows that share one surface.
+   - Radii grow with the size of the thing (--r-s control, --r-m field, --r-l bubble or sheet).
+   - Motion is a spring. --spring (no overshoot) for anything that moves or resizes; --spring-soft (a small overshoot)
+     only for something arriving that asks for attention. Fades use --ease-out. Under reduced motion every duration
+     collapses to --dur-fade and nothing travels.
+   - Type is the system face at its optical sizes. Tracking tightens as size grows; it is part of each step.
+
+   Names are by role, not by value, so a page never reaches for a hex. */
+
+:root {
+  color-scheme: light;
+
+  /* ---- paper: surfaces, lowest to highest ---- */
+  --paper-sunk: #ebe5d7;      /* wells: a pressed row, a code span */
+  --paper: #f3eee3;           /* the page */
+  --paper-raised: #fbf8f1;    /* a sheet resting on the page: the agent's bubble, a field, a panel */
+  --paper-float: rgba(251, 248, 241, 0.82); /* a sheet above content, used with --blur */
+
+  /* ---- ink: text and everything drawn ---- */
+  --ink: #22201c;             /* 14.1:1 on paper */
+  --ink-2: #4c473e;           /* secondary text, 8.0:1 */
+  --ink-3: #6b6558;           /* quiet text, 5.0:1; the floor for anything that must be read */
+  --ink-4: #a39b89;           /* marks only (dots, disabled glyphs), never text */
+  --on-ink: #fbf8f1;          /* text on an ink surface */
+  --hair: rgba(34, 32, 28, 0.10);   /* hairline between rows on one surface */
+  --hair-2: rgba(34, 32, 28, 0.20); /* a field's edge when tone alone is not enough */
+  --wash: rgba(34, 32, 28, 0.05);   /* hover on a row */
+  --wash-2: rgba(34, 32, 28, 0.09); /* pressed, selected row */
+
+  /* ---- the one accent: it is your move ---- */
+  --accent: #ff48b0;          /* marks and fills, never text on paper (2.7:1) */
+  --accent-ink: #b5136f;      /* pink as text, 5.5:1 on paper */
+  --accent-wash: rgba(255, 72, 176, 0.14);
+
+  /* ---- focus: ink, so it works on every surface ---- */
+  --focus: var(--ink);
+  --focus-ring: 0 0 0 2px var(--paper), 0 0 0 4px var(--focus);
+
+  /* ---- type ---- */
+  --font: "Segoe UI Variable Text", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-display: "Segoe UI Variable Display", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+
+  /* a 1.2 scale on 16px; each step is size / line-height / tracking, used together */
+  --t-micro: 0.75rem;     --lh-micro: 1.35;  --tr-micro: 0.01em;    /* 12: key hints */
+  --t-small: 0.8125rem;   --lh-small: 1.4;   --tr-small: 0.005em;   /* 13: quiet lines, times */
+  --t-ui: 0.875rem;       --lh-ui: 1.4;      --tr-ui: 0;            /* 14: controls */
+  --t-body: 1rem;         --lh-body: 1.45;   --tr-body: 0;          /* 16: anything said */
+  --t-lead: 1.1875rem;    --lh-lead: 1.35;   --tr-lead: -0.008em;   /* 19 */
+  --t-title: 1.4375rem;   --lh-title: 1.2;   --tr-title: -0.015em;  /* 23 */
+  --t-display: clamp(1.75rem, 1.18rem + 2.4vw, 2.75rem); --lh-display: 1.06; --tr-display: -0.028em; /* 28 to 44 */
+  --w-regular: 400; --w-medium: 550; --w-bold: 650;
+
+  /* ---- space: a 4px grid ---- */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px; --s-8: 64px;
+  --gutter: clamp(16px, 4vw, 32px);  /* page edge */
+  --measure: 44rem;                  /* the text column */
+
+  /* ---- shape ---- */
+  --r-s: 8px;      /* small controls, code */
+  --r-m: 14px;     /* fields, menus */
+  --r-l: 22px;     /* bubbles, sheets */
+  --r-pill: 999px;
+
+  /* ---- depth: warm, low, never grey ---- */
+  --shadow-1: 0 1px 1px rgba(60, 48, 24, 0.05), 0 2px 6px -2px rgba(60, 48, 24, 0.07);          /* resting on the page */
+  --shadow-2: 0 1px 1px rgba(60, 48, 24, 0.06), 0 10px 28px -10px rgba(60, 48, 24, 0.22);       /* floating: composer, toast */
+  --shadow-3: 0 2px 4px rgba(60, 48, 24, 0.08), 0 24px 56px -16px rgba(60, 48, 24, 0.30);       /* lifted: a thing in flight */
+  --blur: blur(18px) saturate(1.5);
+
+  /* ---- motion ---- */
+  /* a critically damped spring, sampled: no overshoot, long soft tail */
+  --spring: linear(0, 0.0571, 0.1793, 0.3192, 0.4533, 0.571, 0.6691, 0.7483, 0.8106, 0.8587, 0.8954, 0.9231, 0.9437,
+    0.959, 0.9703, 0.9785, 0.9845, 0.9889, 0.992, 0.9943, 0.9959, 0.9971, 0.9979, 0.9985, 1);
+  /* damping 0.72: overshoots by about 4%, for arrivals */
+  --spring-soft: linear(0, 0.0536, 0.179, 0.335, 0.4939, 0.6388, 0.7611, 0.8578, 0.9297, 0.9796, 1.0114, 1.0293, 1.0372,
+    1.0382, 1.035, 1.0297, 1.0235, 1.0176, 1.0122, 1.0079, 1.0045, 1.002, 1.0003, 0.9993, 0.9987, 0.9985, 0.9986, 0.9987, 1);
+  --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-in: cubic-bezier(0.55, 0, 0.78, 0.4);
+  --dur-press: 110ms;   /* feedback under the pointer */
+  --dur-fade: 180ms;    /* colour, opacity */
+  --dur-move: 560ms;    /* a spring that moves or resizes one thing */
+  --dur-arrive: 720ms;  /* --spring-soft arrivals, and things that fly across the page */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper-sunk: #0f0e0c; --paper: #161513; --paper-raised: #22201c; --paper-float: rgba(34, 32, 28, 0.80);
+    --ink: #f1ece1; --ink-2: #c7c0b2; --ink-3: #9d9688; --ink-4: #6b6558; --on-ink: #1b1a17;
+    --hair: rgba(241, 236, 225, 0.10); --hair-2: rgba(241, 236, 225, 0.22);
+    --wash: rgba(241, 236, 225, 0.06); --wash-2: rgba(241, 236, 225, 0.11);
+    --accent: #ff5cbc; --accent-ink: #ff7cc9; --accent-wash: rgba(255, 92, 188, 0.16);
+    --shadow-1: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 2px 6px -2px rgba(0, 0, 0, 0.5);
+    --shadow-2: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 12px 32px -10px rgba(0, 0, 0, 0.7);
+    --shadow-3: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 28px 60px -16px rgba(0, 0, 0, 0.8);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper-sunk: #0f0e0c; --paper: #161513; --paper-raised: #22201c; --paper-float: rgba(34, 32, 28, 0.80);
+  --ink: #f1ece1; --ink-2: #c7c0b2; --ink-3: #9d9688; --ink-4: #6b6558; --on-ink: #1b1a17;
+  --hair: rgba(241, 236, 225, 0.10); --hair-2: rgba(241, 236, 225, 0.22);
+  --wash: rgba(241, 236, 225, 0.06); --wash-2: rgba(241, 236, 225, 0.11);
+  --accent: #ff5cbc; --accent-ink: #ff7cc9; --accent-wash: rgba(255, 92, 188, 0.16);
+  --shadow-1: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 2px 6px -2px rgba(0, 0, 0, 0.5);
+  --shadow-2: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 12px 32px -10px rgba(0, 0, 0, 0.7);
+  --shadow-3: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 28px 60px -16px rgba(0, 0, 0, 0.8);
+}
+
+/* People who ask for less motion get fades only: every travelling duration becomes the fade. */
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-move: var(--dur-fade); --dur-arrive: var(--dur-fade); --spring: ease; --spring-soft: ease; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root { --paper-float: var(--paper-raised); --blur: none; }
+}
+@media (prefers-contrast: more) {
+  :root { --ink-3: var(--ink-2); --hair: var(--hair-2); }
+}
+
+/* ---- the base every page shares ---- */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font: var(--w-regular) var(--t-body)/var(--lh-body) var(--font);
+  font-optical-sizing: auto; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+}
+button, input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit; }
+button { -webkit-tap-highlight-color: transparent; }
+:focus { outline: 0; }
+:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
+::selection { background: var(--accent-wash); }
+.sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* Moving between Agent and Map is one continuous place: shared elements (a file's name, the page switch) travel. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  ::view-transition-group(*) { animation-duration: var(--dur-move); animation-timing-function: var(--spring); }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--dur-fade); }
+}

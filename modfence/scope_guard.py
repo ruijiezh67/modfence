@@ -140,6 +140,12 @@ def decide(event, root, scope, fence=None, asked=None):
         held = _held(root, paths)
         if held:
             return held
+        locked = set((_read_json(os.path.join(root, FENCE_FILE)) or {}).get("locked", ()))
+        hit = next((p for p in paths if _rel(p, root) in locked), None)
+        if hit:  # the person undid a crossing into this file on the page: hard from then on
+            return (f"modfence: the user undid your earlier edit to {_rel(hit, root)} and does not want it edited. Leave it "
+                    "as it is. If the task cannot be done without it, stop and tell the user why in one line; it opens again "
+                    "when they name the file themselves.")
         path = next((p for p in paths if not allowed(p, root, scope)), None)
         if path is None:
             return None
@@ -195,28 +201,39 @@ def log_ask(root, path):
 def soft(root):
     """A fence the task picked (JIT) is soft: it guessed the module from words, and a wrong guess cost whole tasks. A
     fence the person set is hard."""
-    return (_read_json(os.path.join(root, FENCE_FILE)) or {}).get("by") == "jit"
+    return (_read_json(os.path.join(root, FENCE_FILE)) or {}).get("by") in ("jit", "map")
 
 
 def cross(root, path, scope):
-    """Second try at a file a soft fence denied: let it through and record it (the map and the receipt show it)."""
+    """Second try at a file a soft fence denied: let it through and record it, with the file as it was, so the person
+    can undo it on the page. A file already crossed in this task goes through without a new record."""
+    if path in crossed(root):
+        return True
     if path not in pending_asks(root, scope):
         return False
+    snap = _story().snapshot(root, path, len(_crossings(root)))
     with open(os.path.join(root, CROSSED_FILE), "a", encoding="utf-8", newline="\n") as f:
-        f.write(json.dumps({"path": path, "at": datetime.now().astimezone().isoformat(timespec="seconds")}) + "\n")
+        f.write(json.dumps({"path": path, "at": datetime.now().astimezone().isoformat(timespec="seconds"), **snap}) + "\n")
     return True
 
 
-def crossed(root):
+def _crossings(root):
+    """Every crossing ever recorded here, oldest first (the Agent page tells them as history)."""
     try:
         with open(os.path.join(root, CROSSED_FILE), encoding="utf-8") as f:
-            return [json.loads(line)["path"] for line in f if line.strip()]
-    except (OSError, ValueError, KeyError):
+            return [json.loads(line) for line in f if line.strip()]
+    except (OSError, ValueError):
         return []
 
 
-SOFT = ("This fence was picked from your task's words and may be wrong. If the task needs this file, say why in one "
-        "line, then make the same edit again: it will go through, and the user sees it.")
+def crossed(root):
+    """The files crossed into under the fence set now: an older task's crossings do not open this one's fence."""
+    start = (_read_json(os.path.join(root, FENCE_FILE)) or {}).get("crossed_from", 0)
+    return [c["path"] for c in _crossings(root)[start:] if "path" in c]
+
+
+SOFT = ("Where this task belongs was picked from its words and may be wrong. If the task needs this file, say why in "
+        "one line, then make the same edit again: it will go through, and the user sees it.")
 
 
 def pending_asks(root, scope, answered=()):
@@ -230,7 +247,21 @@ def pending_asks(root, scope, answered=()):
     return [p for p in dict.fromkeys(paths) if p not in answered and p not in gone and not allowed(p, root, scope)]
 
 
+def _story():
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # also when run as a file
+    from modfence import story
+    return story
+
+
+def _notices(root):
+    try:
+        return _story().take_notices(root) if root else None
+    except Exception:  # noqa: BLE001 - a notice never costs the agent an edit
+        return None
+
+
 def main():
+    fence = None
     try:
         event = json.load(sys.stdin)
     except ValueError:
@@ -249,8 +280,13 @@ def main():
             reason += log_ask(fence[0], asked[0])
     except Exception as e:  # fail closed
         reason = f"modfence scope guard error ({type(e).__name__}: {e}); blocked."
+    told = _notices(fence[0] if fence else None)
     if not reason:
+        if told:  # what the person did on the page, said without blocking this edit
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": told}}))
         return 0
+    if told:
+        reason += "\n" + told
     # Claude Code and Cursor read hookSpecificOutput, Copilot and others the top-level keys; exit 2 with stderr blocks in all
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                              "permissionDecisionReason": reason},
@@ -291,7 +327,8 @@ def arm(root, files, sealed, label="", hook=True, extra=None):
     settings = _read_json(settings_path)
     made = (_read_json(fence_path) or {}).get("made_settings", settings is None)  # kept across re-arms
     _write_json(fence_path, {"files": sorted({f.split("::")[0] for f in files}), "sealed": bool(sealed), "label": label,
-                             "since": datetime.now().astimezone().isoformat(timespec="seconds"), "made_settings": made, **(extra or {})})
+                             "since": datetime.now().astimezone().isoformat(timespec="seconds"), "made_settings": made,
+                             "crossed_from": len(_crossings(root)), **(extra or {})})  # a new fence: earlier crossings are history
     gi = os.path.join(root, ".modfence", ".gitignore")
     if not os.path.exists(gi):  # as runner.state_dir does: modfence's state stays out of git
         with open(gi, "w", newline="\n") as f:

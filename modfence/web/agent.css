@@ -1,0 +1,263 @@
+/* The Agent page: one conversation with the agent at work in this project, read at a glance.
+   Three regions and nothing else: the header (which project, which page), the agent's one-line state in large type,
+   and the conversation. The composer exists only while a question is open. Values come from tokens.css. */
+
+html, body { height: 100%; }
+body { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; overflow: clip; }
+
+/* the text column: every region sits on it */
+.status, .thread, .composer {
+  width: min(100%, calc(var(--measure) + 2 * var(--gutter))); margin-inline: auto; padding-inline: var(--gutter);
+}
+
+/* ---------- header ---------- */
+.bar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--s-3); height: 56px; padding-inline: var(--gutter); }
+.where { display: flex; align-items: center; gap: var(--s-2); margin: 0; min-width: 0; font-size: var(--t-ui); font-weight: var(--w-bold); letter-spacing: -0.005em; }
+.proj { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mark { flex: none; width: 20px; height: 20px; }
+.mark .rail { fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; }
+.mark .post { fill: var(--ink); stroke: var(--ink); stroke-width: 1; stroke-linejoin: round; }
+
+.switch { display: inline-flex; padding: 3px; border-radius: var(--r-pill); background: var(--wash); }
+.switch a {
+  padding: 5px 15px 6px; border-radius: var(--r-pill); color: var(--ink-2); text-decoration: none;
+  font-size: var(--t-ui); line-height: var(--lh-ui); font-weight: var(--w-medium);
+  transition: color var(--dur-fade) var(--ease-out), background-color var(--dur-fade) var(--ease-out);
+}
+.switch a:hover { color: var(--ink); }
+.switch a[aria-current="page"] { background: var(--paper-raised); color: var(--ink); box-shadow: var(--shadow-1); view-transition-name: switch-thumb; }
+
+.tools { display: flex; justify-content: flex-end; min-width: 0; }
+.notify {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 0; border-radius: var(--r-pill); background: none;
+  color: var(--ink-3); font-size: var(--t-small); line-height: var(--lh-small); cursor: pointer; white-space: nowrap;
+  transition: color var(--dur-fade) var(--ease-out), background-color var(--dur-fade) var(--ease-out), transform var(--dur-press) var(--ease-out);
+}
+.notify svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.notify:hover { color: var(--ink); background: var(--wash); }
+.notify:active { transform: scale(0.96); }
+.notify[aria-pressed="true"] { color: var(--ink-2); }
+.notify[aria-pressed="true"] .bell { fill: currentColor; }
+.notify:disabled { cursor: default; background: none; color: var(--ink-3); transform: none; }
+@media (max-width: 540px) {
+  .notify .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .notify { padding: 8px; }
+}
+
+/* ---------- the state, in the agent's words ---------- */
+.status { position: relative; padding-top: clamp(10px, 3.2vh, 30px); }
+.now {
+  position: relative; display: grid; margin: 0; min-height: calc(var(--t-display) * var(--lh-display));
+  font: var(--w-bold) var(--t-display)/var(--lh-display) var(--font-display); letter-spacing: var(--tr-display); text-wrap: balance;
+  transition: padding-left var(--dur-move) var(--spring);
+}
+.now > span { grid-area: 1 / 1; }
+/* the one pink mark on the page: it is your move */
+.now::before {
+  content: ""; position: absolute; top: calc(var(--t-display) * var(--lh-display) / 2 - 0.16em); left: -0.66em; width: 0.32em; height: 0.32em;
+  border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 0 var(--accent-wash);
+  opacity: 0; transform: scale(0.2); transition: opacity var(--dur-fade) var(--ease-out), transform var(--dur-arrive) var(--spring-soft);
+}
+.top[data-state="asking"] .now::before, .top[data-state="asked"] .now::before { opacity: 1; transform: none; }
+.top[data-state="asked"] .now::before { background: none; box-shadow: inset 0 0 0 0.075em var(--accent); }
+.top[data-state="asking"] .now::before { animation: ping 2.4s var(--ease-out) infinite; }
+@keyframes ping { 0% { box-shadow: 0 0 0 0 var(--accent-wash); } 55%, 100% { box-shadow: 0 0 0 0.34em transparent; } }
+@media (max-width: 54rem) { /* no margin to hang the mark in: it sits before the words */
+  .now::before { left: 0; }
+  .top[data-state="asking"] .now, .top[data-state="asked"] .now { padding-left: 0.62em; }
+}
+
+.sub { margin: var(--s-2) 0 0; min-height: calc(var(--t-body) * var(--lh-body)); color: var(--ink-2); text-wrap: pretty; }
+.sub:empty:has(+ .aside:not(:empty)) { display: none; } /* the line is kept even when empty, so the conversation starts at one height */
+.sub .num { font-variant-numeric: tabular-nums; color: var(--ink); font-weight: var(--w-medium); }
+.aside { margin: var(--s-1) 0 0; color: var(--ink-3); font-size: var(--t-small); line-height: var(--lh-small); }
+.aside:empty { display: none; }
+.aside button {
+  padding: 0; border: 0; background: none; color: var(--ink-2); font-weight: var(--w-medium); cursor: pointer; border-radius: 4px;
+  text-decoration: underline; text-decoration-color: var(--hair-2); text-underline-offset: 3px;
+}
+.aside button:hover { color: var(--ink); text-decoration-color: currentColor; }
+
+/* how long the agent still waits: a pink line that runs out */
+.wait { height: 2px; margin-top: var(--s-4); border-radius: 2px; background: transparent; overflow: hidden; transition: background-color var(--dur-fade) var(--ease-out); }
+.wait i { display: block; height: 100%; border-radius: 2px; background: var(--accent); transform: scaleX(0); transform-origin: left; }
+.top[data-state="asking"] .wait { background: var(--hair); }
+
+/* ---------- conversation ---------- */
+.stage { position: relative; min-height: 0; overflow: clip; } /* clip: the composer waits below the edge and must not make the page scrollable */
+/* column-reverse: the scroll origin is the bottom, so the newest message stays put while things above it resize */
+.scroller {
+  position: absolute; inset: 0; display: flex; flex-direction: column-reverse; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: var(--hair-2) transparent; scrollbar-gutter: stable both-edges;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 40px, #000 calc(100% - 14px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 40px, #000 calc(100% - 14px), transparent 100%);
+}
+@media (max-width: 54rem) { .scroller { scrollbar-width: none; scrollbar-gutter: auto; } } /* a side pane has no room for a gutter */
+.scroller:focus-visible { box-shadow: none; }
+.scroller:focus-visible .thread { box-shadow: inset 2px 0 0 var(--ink); }
+.thread { flex: none; padding-top: 26px; padding-bottom: 40px; transition: padding-bottom var(--dur-move) var(--spring); }
+.stage.answering .thread { padding-bottom: calc(var(--composer-h, 96px) + 26px); }
+
+.row { display: flex; align-items: flex-start; padding-top: 3px; }
+.row.agent { justify-content: flex-start; }
+.row.you { justify-content: flex-end; }
+.row.agent + .row.you, .row.you + .row.agent { padding-top: 14px; }
+.row.when { justify-content: center; padding: 34px 0 12px; color: var(--ink-3); font-size: var(--t-small); line-height: var(--lh-small); letter-spacing: var(--tr-small); }
+.row.when:first-child { padding-top: 0; }
+
+.bubble {
+  position: relative; min-width: 0; max-width: min(34rem, 88%); padding: 9px 15px 10px; border-radius: var(--r-l);
+  overflow-wrap: anywhere; text-wrap: pretty;
+}
+.agent .bubble { background: var(--paper-raised); box-shadow: var(--shadow-1); border-bottom-left-radius: 7px; transform-origin: 0 100%; }
+.you .bubble, .bubble.mine { background: var(--ink); color: var(--on-ink); border-bottom-right-radius: 7px; transform-origin: 100% 100%; white-space: pre-wrap; }
+.row.agent + .row.agent .bubble { border-top-left-radius: 7px; }
+.row.you + .row.you .bubble { border-top-right-radius: 7px; }
+.bubble p { margin: 0; }
+.words > * + * { margin-top: 0.5em; }
+.words ul, .words ol { margin-bottom: 0; padding-left: 1.25em; }
+.words li + li { margin-top: 0.15em; }
+.bubble code, .bubble pre { font-family: var(--font-mono); font-size: 0.84em; }
+.bubble code { padding: 1px 5px 2px; border-radius: 5px; background: var(--wash); }
+.bubble pre { margin: 0; padding: 8px 10px; border-radius: var(--r-s); background: var(--wash); overflow-x: auto; white-space: pre; }
+.bubble pre code { padding: 0; background: none; font-size: 1em; }
+.you .bubble ::selection { background: rgba(255, 72, 176, 0.45); }
+
+/* a file's name: a way to the Map */
+.file {
+  padding: 1px 6px 2px; border-radius: 6px; background: var(--wash); color: inherit; text-decoration: none;
+  font-family: var(--font-mono); font-size: 0.84em; -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  transition: background-color var(--dur-fade) var(--ease-out);
+}
+.file:hover { background: var(--wash-2); }
+.file:active { background: var(--hair-2); }
+
+/* quiet controls inside a bubble */
+.btn {
+  display: inline-flex; align-items: center; padding: 6px 15px 7px; border: 0; border-radius: var(--r-pill); background: var(--wash-2); color: var(--ink);
+  font-size: var(--t-ui); line-height: var(--lh-ui); font-weight: var(--w-medium); cursor: pointer;
+  transition: background-color var(--dur-fade) var(--ease-out), color var(--dur-fade) var(--ease-out), transform var(--dur-press) var(--ease-out), opacity var(--dur-fade);
+}
+.btn:hover { background: var(--ink); color: var(--on-ink); }
+.btn:active { transform: scale(0.96); }
+.btn:disabled { opacity: 0.5; cursor: default; background: var(--wash-2); color: var(--ink); transform: none; }
+.text-btn {
+  padding: 4px 8px; margin: 0 -8px; border: 0; border-radius: var(--r-pill); background: none; color: var(--ink-3);
+  font-size: var(--t-small); line-height: var(--lh-small); font-weight: var(--w-medium); cursor: pointer;
+  transition: color var(--dur-fade) var(--ease-out), background-color var(--dur-fade) var(--ease-out);
+}
+.text-btn:hover { color: var(--ink); background: var(--wash); }
+.acts { display: flex; align-items: center; gap: var(--s-3); margin-top: 9px; padding-bottom: 2px; }
+.note { margin-top: 6px !important; color: var(--ink-3); font-size: var(--t-small); line-height: var(--lh-small); }
+
+/* ---------- a question ---------- */
+.bubble.q { width: min(36rem, 100%); max-width: 100%; padding: 0; overflow: hidden; }
+.q-text { padding: 10px 16px 12px; }
+.opts { list-style: none; margin: 0; padding: 0; }
+.opts li { border-top: 1px solid var(--hair); transition: background-color var(--dur-fade) var(--ease-out); }
+@media (hover: hover) { .opts li:hover { background: var(--wash); } }
+.opts li:has(.opt:active), .opts li:has(.opt[aria-pressed="true"]) { background: var(--wash-2); }
+.opt {
+  display: grid; grid-template-columns: 22px minmax(0, 1fr); column-gap: 12px; width: 100%; padding: 11px 16px 12px; border: 0; background: none;
+  text-align: left; cursor: pointer;
+}
+.opt:focus-visible { box-shadow: inset 0 0 0 2px var(--ink); }
+.key {
+  display: grid; place-items: center; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--hair-2);
+  color: var(--ink-2); font-size: var(--t-micro); line-height: 1; font-weight: var(--w-bold); font-variant-numeric: tabular-nums;
+  transition: background-color var(--dur-fade) var(--ease-out), color var(--dur-fade) var(--ease-out), box-shadow var(--dur-fade) var(--ease-out), transform var(--dur-arrive) var(--spring-soft);
+}
+.opt[aria-pressed="true"] .key { background: var(--ink); color: var(--on-ink); box-shadow: inset 0 0 0 1.5px var(--ink); transform: scale(1.08); }
+.opt > span:not(.key) { grid-column: 2; }
+.name { font-weight: var(--w-bold); letter-spacing: -0.005em; }
+.desc { color: var(--ink-2); }
+.pairs { display: flex; flex-wrap: wrap; gap: 0 14px; margin-top: 3px; font-size: var(--t-small); line-height: var(--lh-small); color: var(--ink-3); }
+.pairs b { color: var(--ink-2); font-weight: var(--w-medium); }
+.opts li:has(.opt[aria-pressed="true"]) .pairs { color: var(--ink-2); } /* quiet ink is too faint on a tinted row */
+/* why the agent thinks so: one level of disclosure, for all options at once */
+.ev { display: grid; grid-template-rows: 0fr; visibility: hidden; padding: 0 16px 0 50px; font-size: var(--t-small); line-height: var(--lh-small); color: var(--ink-3);
+  transition: grid-template-rows var(--dur-move) var(--spring), visibility 0s var(--dur-move); }
+.ev > div { min-height: 0; overflow: hidden; }
+.ev p { margin-top: -6px; padding-bottom: 12px; opacity: 0; transition: opacity var(--dur-fade) var(--ease-out); }
+.q.why .ev { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows var(--dur-move) var(--spring), visibility 0s; }
+.q.why .ev p { opacity: 1; transition-delay: 80ms; }
+.q-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: 6px 16px 7px; border-top: 1px solid var(--hair); }
+.q-foot .text-btn { margin-left: -8px; }
+.q-foot .keys { color: var(--ink-3); font-size: var(--t-micro); line-height: var(--lh-micro); }
+
+.bubble.q.settled { width: auto; max-width: min(36rem, 88%); } /* same widest line as when it was open, so the words do not re-wrap as it settles */
+.q-were { padding: 0 16px 11px; margin-top: -6px !important; color: var(--ink-3); font-size: var(--t-small); line-height: 1.5; }
+.q-were b { color: var(--ink); font-weight: var(--w-medium); }
+
+/* ---------- the agent's closing words, when long ---------- */
+.clamp { max-height: 13.2em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 calc(100% - 3.2em), transparent); mask-image: linear-gradient(#000 calc(100% - 3.2em), transparent); }
+
+/* ---------- the agent is at work ---------- */
+.typing .bubble { display: flex; align-items: center; gap: 5px; padding: 15px 16px; }
+.typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); animation: dot 1.25s var(--ease-out) infinite both; }
+.typing i:nth-child(2) { animation-delay: 0.16s; }
+.typing i:nth-child(3) { animation-delay: 0.32s; }
+@keyframes dot { 0%, 60%, 100% { transform: none; opacity: 0.38; } 28% { transform: translateY(-4px); opacity: 1; } }
+
+/* ---------- composer: only while a question is open ---------- */
+.composer {
+  position: absolute; left: 0; right: 0; bottom: 0; padding-bottom: 14px; pointer-events: none;
+  opacity: 0; transform: translateY(calc(100% + 8px)); visibility: hidden;
+  transition: transform var(--dur-move) var(--ease-in), opacity var(--dur-fade) var(--ease-out), visibility 0s var(--dur-move);
+}
+.stage.answering .composer { opacity: 1; transform: none; visibility: visible; transition: transform var(--dur-arrive) var(--spring-soft), opacity var(--dur-fade) var(--ease-out), visibility 0s; }
+.field {
+  display: flex; align-items: flex-end; gap: var(--s-2); padding: 6px 6px 6px 20px; border-radius: 27px; pointer-events: auto;
+  background: var(--paper-float); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+  box-shadow: var(--shadow-2), inset 0 0 0 1px var(--hair);
+  transition: box-shadow var(--dur-fade) var(--ease-out);
+}
+.field:focus-within { box-shadow: var(--shadow-2), inset 0 0 0 1.5px var(--ink); }
+.field textarea {
+  flex: 1; min-width: 0; height: 40px; max-height: 128px; padding: 9px 0; border: 0; background: none; resize: none; outline: 0; box-shadow: none;
+  line-height: 22px; scrollbar-width: thin;
+}
+.field textarea::placeholder { color: var(--ink-3); opacity: 1; }
+.send {
+  flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--ink); color: var(--on-ink); cursor: pointer;
+  transition: background-color var(--dur-fade) var(--ease-out), color var(--dur-fade) var(--ease-out), transform var(--dur-press) var(--ease-out);
+}
+.send svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.send:active { transform: scale(0.9); }
+.send:disabled { background: var(--wash-2); color: var(--ink-4); cursor: default; transform: none; }
+.hint { margin: 7px 0 0; min-height: calc(var(--t-micro) * var(--lh-micro)); text-align: center; color: var(--ink-3); font-size: var(--t-micro); line-height: var(--lh-micro); letter-spacing: var(--tr-micro); pointer-events: auto; }
+.hint.bad { color: var(--accent-ink); }
+
+.jump {
+  position: absolute; left: 50%; bottom: 20px; display: inline-flex; align-items: center; gap: 5px; padding: 6px 13px 7px 10px; border: 0; border-radius: var(--r-pill);
+  background: var(--paper-float); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--shadow-2), inset 0 0 0 1px var(--hair);
+  color: var(--ink-2); font-size: var(--t-small); line-height: var(--lh-small); font-weight: var(--w-medium); cursor: pointer;
+  transform: translate(-50%, 0); transition: opacity var(--dur-fade) var(--ease-out), transform var(--dur-move) var(--spring), bottom var(--dur-move) var(--spring);
+}
+.jump svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.jump[hidden] { display: inline-flex; opacity: 0; transform: translate(-50%, 10px); pointer-events: none; visibility: hidden; transition: opacity var(--dur-fade) var(--ease-out), transform var(--dur-fade) var(--ease-in), visibility 0s var(--dur-fade); }
+.stage.answering .jump { bottom: calc(var(--composer-h, 96px) + 10px); }
+
+/* the option that becomes your answer, in flight */
+.ghost { position: fixed; z-index: 10; left: 0; top: 0; margin: 0; pointer-events: none; max-width: none; will-change: transform; }
+
+/* ---------- arriving: one quiet moment when the page opens ---------- */
+body:not(.ready) .status > *, body:not(.ready) .thread { opacity: 0; }
+.ready .status > *, .ready .thread { animation: arrive var(--dur-arrive) var(--spring) both; }
+.ready .sub { animation-delay: 40ms; }
+.ready .thread { animation-delay: 90ms; }
+@keyframes arrive { from { opacity: 0; transform: translateY(10px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  @keyframes arrive { from { opacity: 0; } }
+  @keyframes dot { 0%, 100% { opacity: 0.4; } 50% { opacity: 0.9; } }
+  .typing i { animation-duration: 2.4s; }
+  .top[data-state="asking"] .now::before { animation: none; }
+  .composer, .stage.answering .composer { transform: none; }
+  .now::before, .key, .jump, .jump[hidden] { transform: none; }
+  .jump, .jump[hidden] { transform: translate(-50%, 0); }
+  .now, .thread { transition: none; }
+}
+@media (prefers-contrast: more) {
+  .agent .bubble, .field { box-shadow: inset 0 0 0 1px var(--ink-3); }
+}

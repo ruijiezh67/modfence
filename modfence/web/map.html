@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>modfence</title>
+<title>Map · modfence</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg transform='translate(1 .8)' fill='none' stroke='%23ff48b0' stroke-width='2.2' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M2 13.5H30M2 21.5H30'/%3E%3Cpath d='M5 28V10.5L7 7L9 10.5V28ZM14 28V9.5L16 6L18 9.5V28ZM23 28V10.5L25 7L27 10.5V28Z'/%3E%3C/g%3E%3Cpath d='M2 13.5H30M2 21.5H30' stroke='%2322201c' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M5 28V10.5L7 7L9 10.5V28ZM14 28V9.5L16 6L18 9.5V28ZM23 28V10.5L25 7L27 10.5V28Z' fill='%23fbf8f1' stroke='%2322201c' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="app.css">
 </head>
@@ -13,11 +13,9 @@
     <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><defs><filter id="pencil" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.3" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="1.1"/></filter></defs><g filter="url(#pencil)"><g class="mis" transform="translate(1 .8)"><path d="M2 13.5H30M2 21.5H30"/><path d="M5 28V10.5L7 7L9 10.5V28ZM14 28V9.5L16 6L18 9.5V28ZM23 28V10.5L25 7L27 10.5V28Z"/></g><path class="rail" d="M2 13.5H30M2 21.5H30"/><path class="pk" d="M5 28V10.5L7 7L9 10.5V28ZM14 28V9.5L16 6L18 9.5V28ZM23 28V10.5L25 7L27 10.5V28Z"/></g></svg>
     <span class="name">modfence</span>
   </div>
-  <label class="sr" for="picker">Project</label>
-  <select id="picker" class="picker"></select>
-  <input id="addpath" class="picker addpath" hidden placeholder="Full path of a project folder, then Enter" aria-label="Open another project">
+  <div class="proj"><button type="button" id="project" class="project" aria-haspopup="true" aria-expanded="false" aria-controls="projects"></button><ul id="projects" class="projects" hidden></ul></div>
+  <nav class="tabs2" aria-label="Pages"><a id="toAgent" class="tab2" href="/" title="What your agent is doing, and what it asks you">Agent</a><a class="tab2" aria-current="page" href="/map.html">Map</a></nav>
   <span id="stats" class="stats mono"></span>
-  <nav class="tabs2" aria-label="Pages"><a class="tab2" aria-current="page" href="/">Map</a><a id="intents" class="tab2" href="/mod.html" title="What your agent is doing, and what it waits for you to decide">Intents</a></nav>
   <div class="search" role="search">
     <label class="sr" for="find">Find a module</label>
     <input id="find" type="search" autocomplete="off" placeholder="Find module" aria-controls="findlist" aria-expanded="false" aria-autocomplete="list">
@@ -47,20 +45,7 @@
   <nav class="crumbs" id="crumbs" aria-label="Open folder" hidden></nav>
   <aside class="pick" id="pick" aria-label="Selected box" hidden></aside>
 
-  <aside class="panel" id="panel" aria-label="Module" inert>
-    <div class="grip" id="grip" role="separator" aria-orientation="vertical" aria-label="Resize panel" tabindex="0"></div>
-    <div class="phead">
-      <div class="ptitle">
-        <h2 class="mid mono" id="mname"></h2>
-        <p class="mdoc" id="mdoc"></p>
-        <p class="mfacts mono" id="mfacts"></p>
-      </div>
-      <button class="btn icon" id="close" type="button" aria-label="Close panel (Esc)" title="Close (Esc)"><svg viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>
-    </div>
-    <div class="pbody" id="pbody">
-      <section class="view" id="v-talk" aria-live="polite"></section>
-    </div>
-  </aside>
+  <form class="task" id="task" aria-label="A task for your agent" hidden onsubmit="return false"></form>
 </main>
 
 <div class="tip" id="tip" role="tooltip"></div>

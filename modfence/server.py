@@ -7,11 +7,13 @@ import atexit, json, os, subprocess, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import analyze, brief, docs, handoff, mod, modules, purpose, receipt, roles, runner, scope_guard, skills
+from . import analyze, brief, docs, handoff, mod, modules, purpose, receipt, roles, runner, scope_guard, skills, story
 
 ACTIVE_FOR = 1800  # s: a session that reported within this is shown as active
 
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
+# two pages: the agent (what it does, what it asks) opens first; the map is the project. Old addresses still land.
+PAGES = {"/": "agent.html", "": "agent.html", "/mod.html": "agent.html", "/map": "map.html", "/index.html": "map.html"}
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
          ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon"}
 
@@ -83,10 +85,36 @@ def make_handler(app, port):
             u = urlparse(self.path)
             q = parse_qs(u.query)
             try:
-                if u.path == "/api/projects":
+                if u.path == "/api/projects":  # a folder deleted since (a test's temp project) is not offered
                     return self.send_json({"projects": [{"i": i, "name": os.path.basename(p), "path": p}
-                                                        for i, p in enumerate(app.projects)],
+                                                        for i, p in enumerate(app.projects) if os.path.isdir(p)],
                                            "claude": app.claude or None})
+                if u.path == "/api/story":  # the Agent page: what the agent did here, in order, and who works where now
+                    root, now = app.project(q), time.time()
+                    mods = modules.load(root) or []
+                    evs = story.events(root)
+                    for e in evs:
+                        if e["kind"] == "cross":
+                            e["module"] = modules.owner(mods, e["path"] or "")
+                    s = app.sessions.get(root) or {}
+                    others = [{"i": app.projects.index(r), "name": os.path.basename(r)} for r, x in app.sessions.items()
+                              if r != root and r in app.projects and os.path.isdir(r) and now - x["at"] < ACTIVE_FOR]
+                    return self.send_json({"name": os.path.basename(root), "events": evs, "others": others,
+                                           "state": story.state(evs, bool(s) and now - s["at"] < ACTIVE_FOR, now),
+                                           "active": bool(s) and now - s["at"] < ACTIVE_FOR, "since": s.get("since"), "seen": s.get("at")})
+                if u.path == "/api/work":  # the map: where the agent may edit, what it changed, where it crossed
+                    root = app.project(q)
+                    f = scope_guard._read_json(os.path.join(root, scope_guard.FENCE_FILE)) or {}
+                    try:
+                        changed = [c["path"] for c in receipt.changes(root)]
+                    except RuntimeError:  # not a git work tree
+                        changed = []
+                    mods = modules.load(root) or []
+                    by = {m["name"]: m for m in mods}
+                    may = [p for x in f.get("files", []) for p in (by.get(x[8:], {}).get("paths", []) if x.startswith("@module:") else [x])]
+                    evs = [e for e in story.events(root) if e["kind"] == "cross"]
+                    return self.send_json({"may": may, "label": f.get("label", ""), "by": f.get("by"), "task": f.get("task", ""),
+                                           "changed": changed, "crossed": [{"path": e["path"], "undone": e["undone"]} for e in evs]})
                 if u.path == "/api/activity":  # which projects an agent session works in now, newest first
                     now = time.time()
                     rows = [{"i": app.projects.index(r), "name": os.path.basename(r), **s, "active": now - s["at"] < ACTIVE_FOR}
@@ -173,7 +201,7 @@ def make_handler(app, port):
                 return self.send_json({"error": f"{type(e).__name__}: {e}"}, 500)
 
         def static(self, path):
-            rel = "index.html" if path in ("/", "") else path.lstrip("/")
+            rel = PAGES.get(path, path.lstrip("/"))
             full = os.path.realpath(os.path.join(WEB, rel))
             if os.path.commonpath([full, os.path.realpath(WEB)]) != os.path.realpath(WEB) or not os.path.isfile(full):
                 return self.send_json({"error": "not found"}, 404)
@@ -244,6 +272,21 @@ def make_handler(app, port):
                     reverted, skipped = runner.revert_run(app.project(q), b.get("run") or "", b.get("paths") or None)
                     scope_guard.disarm(app.project(q))  # the run was discarded
                     return self.send_json({"reverted": reverted, "skipped": skipped})
+                if u.path == "/api/undo":  # the person undoes an edit the agent made outside its fence
+                    try:
+                        return self.send_json({"path": story.undo(app.project(q), b.get("n"))})
+                    except (ValueError, OSError) as e:
+                        return self.send_json({"error": str(e)}, 400)
+                if u.path == "/api/dispatch":  # a task given from the map: a soft fence on the boxes picked, and the words to paste
+                    root = app.project(q)
+                    files = sorted({x for x in b.get("files") or [] if isinstance(x, str) and x})
+                    if not files:
+                        return self.send_json({"error": "pick a box on the map first"}, 400)
+                    label = str(b.get("label") or ", ".join(files))[:120]
+                    old = scope_guard._read_json(os.path.join(root, scope_guard.FENCE_FILE)) or {}
+                    locked = [p for p in old.get("locked", []) if not scope_guard.allowed(p, root, files)]  # picked here: open again
+                    scope_guard.arm(root, files, False, label, hook=False, extra={"by": "map", "pending": True, "locked": locked})
+                    return self.send_json({"line": str(b.get("task") or "").strip(), "label": label})
                 if u.path == "/api/activity":  # a hook: an agent session started or is working in this project
                     root = os.path.abspath(str(b.get("root") or ""))
                     try:
@@ -334,7 +377,7 @@ def make_handler(app, port):
                     if f is None:
                         return self.send_json({"error": "no fence is set"}, 404)
                     scope = [x for x in b.get("scope") or f["files"] if isinstance(x, str) and x]
-                    keep = {k: v for k, v in f.items() if k not in ("files", "sealed", "label", "since", "made_settings")}
+                    keep = {k: v for k, v in f.items() if k not in ("files", "sealed", "label", "made_settings")}  # the same task goes on
                     keep["refused"] = sorted(set(f.get("refused", [])) | {x for x in b.get("refuse") or [] if isinstance(x, str)})
                     label = " + ".join(x.replace("@module:", "") for x in scope if x.startswith("@module:")) or f.get("label", "")
                     scope_guard.arm(root, scope, bool(f.get("sealed")), label, hook=False, extra=keep)

@@ -1,5 +1,5 @@
 """.mod: modfence's own files for what an agent must not guess (golden rules 1, 4 and 6). People never read them; the
-page (web/mod.html) shows them, and agents read a compact rendering instead of long conversation memory.
+page (web/agent.html) shows them, and agents read a compact rendering instead of long conversation memory.
 
     <project>/.mod/project.mod          the modules, settings the person confirmed, remembered facts with their dates
     <project>/.mod/intents/<id>.mod     one per intent: the person's words, 2-3 readings, every setting with its
@@ -233,7 +233,7 @@ def undelivered(root):
     return None
 
 
-PAGE = "http://127.0.0.1:8765/mod.html"
+PAGE = "http://127.0.0.1:8765/"
 
 
 def report(root, session, event):
@@ -348,6 +348,9 @@ def main(argv):
         if here:
             root = here
             report(root, ev.get("session_id"), "start")  # the page follows this session
+            from . import story
+            if ev.get("source") in (None, "startup", "clear"):  # a resume or a compaction is the same story going on
+                story.add(root, "start", ev.get("session_id"), source=ev.get("source") or "")
         plugin = os.environ.get("CLAUDE_PLUGIN_ROOT")
         text = context(root, f'python "{plugin.replace(os.sep, "/")}/plugin/cli.py"' if plugin else "modfence")
         if text:

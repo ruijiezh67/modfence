@@ -4,8 +4,9 @@ to start. No model: the task's words against each module's function names and co
 and the other candidates (in Claude Code and on the map), and switch with one command or click. A fence you set
 yourself is never replaced; a short follow-up ("continue", "approved") keeps the fence it has."""
 import json, math, os, re, sys
+from datetime import datetime
 
-from . import analyze, mod, modules, scope_guard
+from . import analyze, mod, modules, scope_guard, story
 from .runner import _words, is_test
 
 DEF = re.compile(r"^[ \t]*(?:async[ \t]+)?(?:def|class)[ \t]+(\w+)|^(?: {4})?([A-Za-z_]\w*)[ \t]*(?::[^=\n]+)?=(?!=)", re.M)
@@ -14,6 +15,7 @@ DEF = re.compile(r"^[ \t]*(?:async[ \t]+)?(?:def|class)[ \t]+(\w+)|^(?: {4})?([A
 MIN_SCORE = 8      # ponytail: below this the task names nothing in the code; calibrated on the rich and lab tasks
 SECOND = 0.5       # a second module at half the first's score is fenced too: a wrong deny costs the whole task (TinyDB T3,
                    # rich r3: a catch-all module outscored the right one 46 to 26), a looser fence costs little
+PENDING_FOR = 600  # s: boxes picked on the map wait this long for the task; ponytail: a guess, 10 minutes
 WHERE = 3          # likely places shown to the agent; more is a search it does better itself
 NAMED = 4          # per task word in a module's name or purpose: the person's (or the map's) own words for it
 # Words about how to work and how to answer, not what to work on: "do not run the tests, reply in English" moved rich r1
@@ -87,7 +89,24 @@ def project_root(cwd):
 def apply(root, task):
     """Fence for this task, as the hook does. Returns (picked modules or None, candidates, current fence file)."""
     f = scope_guard._read_json(os.path.join(root, scope_guard.FENCE_FILE))
-    if f is not None and f.get("by") != "jit":  # the person set this fence: theirs to change
+    locked = (f or {}).get("locked") or []  # files whose edit the person undid: closed until they name the file themselves
+    if locked:
+        t = task.lower().replace("\\", "/")
+        still = [p for p in locked if p.lower() not in t and os.path.basename(p).lower() not in t]
+        if still != locked:
+            f = {**f, "locked": still}
+            scope_guard._write_json(os.path.join(root, scope_guard.FENCE_FILE), f)
+        locked = still
+    if f is not None and f.get("by") == "map" and f.get("pending"):  # the task the person gave from the map: its fence
+        try:
+            fresh = (datetime.now().astimezone() - datetime.fromisoformat(f.get("since", ""))).total_seconds() < PENDING_FOR
+        except ValueError:
+            fresh = False
+        if fresh:
+            scope_guard._write_json(os.path.join(root, scope_guard.FENCE_FILE), {**f, "pending": False, "task": task[:300]})
+            return None, [], {**f, "taken": True}
+        f = {**f, "by": "jit"}  # picked on the map but never used: this task gets its own
+    if f is not None and f.get("by") not in ("jit", "map"):  # the person set this fence: theirs to change
         return None, [], f
     cands = candidates(root, task)
     pick = choose(cands)
@@ -97,15 +116,15 @@ def apply(root, task):
         except OSError:
             pass
         scope_guard.arm(root, ["@module:" + m for m in pick], False, " + ".join(pick), hook=False,
-                        extra={"by": "jit", "task": task[:300], "candidates": cands})
+                        extra={"by": "jit", "task": task[:300], "candidates": cands, **({"locked": locked} if locked else {})})
     return pick, cands, f
 
 
 def message(pick, cands):
     """(for the agent, for the person). Short: the agent reads it on every turn of the task."""
     names = lambda c: ", ".join(dict.fromkeys(w[2] for w in c["where"]))
-    agent = (f"modfence: for this task you may edit only module {' and '.join(pick)} (and tests); an edit "
-             "elsewhere is blocked until the user approves it, so try it and say why. Likely start: "
+    agent = (f"modfence: this task belongs in {' and '.join(pick)} (and tests), so edit there. An edit elsewhere is "
+             "stopped on the first try; if the task needs it, say why in one line and make the same edit again. Likely start: "
              + "; ".join(f"{p}:{n} {name}" for c in cands if c["module"] in pick for p, n, name in c["where"][:2]))  # each fenced module's
     others = [c for c in cands if c["module"] not in pick]
     person = (f"modfence fenced this task to {' + '.join(pick)} ({names(cands[0])})"
@@ -156,12 +175,22 @@ def hook(raw):
     root = project_root(ev.get("cwd"))
     if not root:
         return 0
-    mod.report(root, ev.get("session_id"), "prompt")  # the page shows this project as active
+    sid = ev.get("session_id")
+    mod.report(root, sid, "prompt")  # the page shows this project as active
     answer = mod.undelivered(root)  # answered on the page after the agent stopped waiting: hand it over now
-    mod.answer_in_chat(root, ev.get("prompt"))  # or this message is the answer: the open intent no longer holds edits
-    pick, cands, _ = apply(root, ev.get("prompt") or "")
+    if not mod.answer_in_chat(root, ev.get("prompt")):  # or this message is the answer: the open intent no longer holds edits
+        story.add(root, "task", sid, text=str(ev.get("prompt") or "")[:2000])
+    pick, cands, f = apply(root, ev.get("prompt") or "")
     agent, person = message(pick, cands) if pick else (None, None)
-    agent = "\n".join(x for x in (answer, agent) if x)
+    if pick:
+        story.add(root, "fence", sid, modules=pick, by="jit",
+                  where=[w for c in cands if c["module"] in pick for w in c["where"][:2]])
+    elif f and f.get("taken"):
+        story.add(root, "fence", sid, modules=[x.replace("@module:", "") for x in f["files"]], label=f.get("label", ""), by="map")
+        agent = (f"modfence: the user picked where this task belongs: {f.get('label') or ', '.join(f['files'])} (and tests). Edit "
+                 "there. An edit elsewhere is blocked on the first try; if the task needs it, say why in one line and "
+                 "make the same edit again: it goes through, and the user sees it.")
+    agent = "\n".join(x for x in (answer, story.take_notices(root), agent) if x)
     if not agent:
         return 0
     out = {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": agent}}
