@@ -83,7 +83,7 @@ chat) has nothing to block: there the receipt, from git, is the check.
 | Purposes | `purpose.py` | Docstring first line, else a one-line summary from a small model, cached by file hash. |
 | Server | `server.py` | `http.server` on 127.0.0.1 only; requests need a localhost `Host`, writes an `X-Modfence` header. Plain HTML, CSS and JS in `web/`, no build step: `agent.html` (opens first), `map.html`, and `tokens.css`, the design language both share. |
 
-**State** lives in `<project>/.modfence/` (git-ignored automatically): roles, sessions and run logs per fence, `runs/<id>/` with each version's files before and after, caches.
+**State** lives in `<project>/.modfence/` (git-ignored automatically): roles, sessions and run logs per fence, `runs/<id>/` with each version's files before and after, caches. The Agent page's story is there too: `log.jsonl` holds your prompts (up to 2,000 characters each) and the agent's last message of each turn (up to 4,000), cut back to the newest 400 events when it passes 800; `undo/` holds each file as it was before an edit outside the agent's place. Nothing leaves the machine.
 
 ## Settings
 

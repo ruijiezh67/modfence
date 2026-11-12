@@ -1,5 +1,6 @@
 /* The map: the project's structure, where your agent is working in it (may edit, changed, changed outside where it
-   said it would stay), and a task given from boxes picked here. The conversation with the agent is the Agent page. */
+   said it would stay), and a task given from boxes picked here. The conversation with the agent is the Agent page.
+   The look is app.css on tokens.css, shared with the Agent page; what the page says is in the agent's first person. */
 "use strict";
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -43,12 +44,36 @@ async function boot() {
   fillPicker();
   await loadGraph(true);
   if (hp.get("at")) showFile(hp.get("at")); // a file named in the agent's conversation: its box
+  window.mapReady = true; // from here on a reveal (back from the Agent page, say) brings no chip: nothing would land it
   pollWork(); setInterval(pollWork, 3000); // ponytail: a 3 s poll of small files; an event stream when it matters
   pollAgent(); setInterval(pollAgent, 5000);
 }
 function showFile(path) {
   const m = S.graph.modules.find((x) => x.files?.includes(path)) || S.graph.modules.find((x) => x.members?.some((id) => mod(id)?.files?.includes(path)));
-  if (m) { pick(m.id); revealNode(m.id); }
+  const flight = window.flight; window.flight = null;
+  if (!m) { flight?.chip.remove(); return; }
+  pick(m.id); revealNode(m.id);
+  const row = [...document.querySelectorAll("#pick li[data-f]")].find((li) => li.dataset.f === path); // the file itself, in the card
+  if (row) { row.classList.add("at"); const d = row.closest("details"); if (d) d.open = true; row.scrollIntoView({ block: "nearest" }); }
+  landOn(m.id, flight);
+}
+// The chip that carries the file's name (made in map.html when the page is revealed inside a view transition) goes to
+// the file's box and dissolves into it. The box moves while the camera settles, so the chip follows it frame by frame;
+// the transition's own group follows the chip. Without a chip (no transition, reduced motion) the box only answers.
+function landOn(id, flight) {
+  const node = document.querySelector(`.node[data-id="${CSS.escape(id)}"]`), card = node && $(".card", node);
+  const answer = () => { if (!node) return; node.classList.add("landed"); setTimeout(() => node.classList.remove("landed"), 900); };
+  if (!flight || !card) { flight?.chip.remove(); answer(); return; }
+  const chip = flight.chip, a = chip.getBoundingClientRect(), x0 = a.left + a.width / 2, y0 = a.top + a.height / 2, t0 = performance.now(), D = 720;
+  const step = (now) => {
+    const t = Math.min(1, (now - t0) / D), e = 1 - (1 + 9 * t) * Math.exp(-9 * t), r = card.getBoundingClientRect(); // a critically damped spring, as --spring
+    chip.style.left = x0 + (r.left + r.width / 2 - x0) * e + "px";
+    chip.style.top = y0 + (r.top + r.height / 2 - y0) * e + "px";
+    chip.style.opacity = t < 0.5 ? 1 : Math.max(0, 1 - (t - 0.5) / 0.4);
+    if (t < 1) requestAnimationFrame(step); else chip.remove();
+    if (t >= 0.5 && !chip.dataset.said) { chip.dataset.said = "1"; answer(); }
+  };
+  requestAnimationFrame(step);
 }
 
 async function loadGraph(fit) {
@@ -63,7 +88,7 @@ async function loadGraph(fit) {
   else if (S.roles?.roles.length && !S.roles.areas?.length && S.claude && !S.proposedAreas) { S.proposedAreas = true; proposeAreas(); }
   updateStats();
   if (fit) fitView(false);
-  paintWork();
+  paintWork(); paintStatus();
 }
 
 function mod(id) { return S.graph && (S.graph.modules.find((m) => m.id === id) || S.full.modules.find((m) => m.id === id)); }
@@ -105,7 +130,7 @@ function viewGraph(full, focus) {
     const gid = k + "/";
     ms.forEach((m) => (idOf[m.id] = gid));
     modules.push({ id: gid, group: true, kind: ms.every((m) => m.kind === "tests") ? "tests" : "group", members: ms.map((m) => m.id),
-      files: ms.flatMap((m) => m.files), lines: ms.reduce((a, m) => a + m.lines, 0), names: [], doc: `${ms.length} modules`, mtime: 0 });
+      files: ms.flatMap((m) => m.files), lines: ms.reduce((a, m) => a + m.lines, 0), names: [], doc: `${ms.length} parts in this folder`, mtime: 0 });
   });
   const edges = new Map();
   full.edges.forEach((e) => {
@@ -188,7 +213,7 @@ function boxName(m) {
 }
 function roleGraph() {
   const fr = fileRoles(), rs = [...S.roles.roles];
-  if (S.roles.unassigned.length) rs.push({ id: "?", name: "not placed yet", purpose: "New files: place them in a role.", files: S.roles.unassigned });
+  if (S.roles.unassigned.length) rs.push({ id: "?", name: "not placed yet", purpose: "New files, not in any part yet.", files: S.roles.unassigned });
   const area = S.area && (S.roles.areas || []).find((a) => a.id === S.area), inArea = area && new Set(area.roles);
   // Inside an area, a role's links often lead out of it: the roles at the other end are drawn too, faded ("ghosts",
   // labelled with their area), so every box shows what it is tied to. Click one to go there.
@@ -212,7 +237,7 @@ function roleGraph() {
   });
   const fns = new Map(areaBoxes().map((b) => [b.id, b]));
   const ghosts = [...new Set([...merged.values()].flatMap((e) => [e.source, e.target]).filter((id) => !mine.has(id)))]
-    .filter((id) => fns.has(id)).map((id) => ({ ...fns.get(id), ghost: true, meta: "another function" }));
+    .filter((id) => fns.has(id)).map((id) => ({ ...fns.get(id), ghost: true, meta: "elsewhere in the project" }));
   return { ...S.full, edges: [...merged.values()].filter((e) => mine.has(e.source) || fns.has(e.source)),
     modules: [...all.filter((b) => mine.has(b.id)), ...ghosts], frame: area.name };
 }
@@ -232,61 +257,71 @@ function partGraph(rid) {
   S.outside = aggregate((f) => (mine.has(f) ? "in" : fr[f] ? "out" : null)).reduce((a, e) => a + e.receipts.length, 0);
   return { ...S.full, modules: nodes, edges };
 }
-function pick(id) { // a click only selects; the card below says what it is and opens it on purpose
+const ICON = { // drawn at 16 or 12 px, stroked in the current colour
+  x: `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>`,
+  check: `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 8.4l3.1 3.1 6.5-7"/></svg>`,
+  copy: `<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.6" y="5.6" width="8" height="8" rx="2"/><path d="M10.4 3.2A1.6 1.6 0 0 0 9 2.4H4a1.6 1.6 0 0 0-1.6 1.6v5c0 .6.3 1.1.8 1.4"/></svg>`,
+};
+function pick(id) { // a click only selects; the card says what the box is, and holds the one thing to do with it
   S.picked = id;
-  const m = mod(id), card = $("#pick"), area = id.startsWith("area:"), role = id.startsWith("role:") || area, folder = !!m.group, plain = S.level === "modules";
-  const name = m.label || shown(id);
-  // a side bar, read top to bottom: what it is, what to do, then the facts behind it (uses, used by, files)
-  // each link in a few plain words, strongest first; the names behind it are in the hover text, not here
+  const m = mod(id), card = $("#pick"), area = id.startsWith("area:"), role = id.startsWith("role:") || area, folder = !!m.group;
+  const name = m.label || shown(id), mine = S.basket.has(id);
+  // read top to bottom: what it is, what to do, then the facts behind it (uses, used by, files)
+  // each link in a few plain words, strongest first; the names behind it are in the line's hover text, not here
   const link = (e, other) => `<li><button type="button" class="lk" data-go="${esc(other)}">${esc(shown(other))}</button><span>${esc(linkPhrase(e))}</span></li>`;
   const strong = (a, b) => b.receipts.length - a.receipts.length;
   const out = (S.graph.edges || []).filter((e) => e.source === id).sort(strong), inn = (S.graph.edges || []).filter((e) => e.target === id).sort(strong);
-  const mine = new Set(m.files), shared = [...new Set(S.full.edges.flatMap((e) => e.receipts).filter((r) => mine.has(r.file) && kindOf(r.target_file) === "shared").map((r) => r.target_file))].sort();
+  const own = new Set(m.files), shared = [...new Set(S.full.edges.flatMap((e) => e.receipts).filter((r) => own.has(r.file) && kindOf(r.target_file) === "shared").map((r) => r.target_file))].sort();
   const doc = folder ? "" : m.doc || mdoc(m);
   const fdoc = (f) => S.full.files[f]?.doc || "";
-  card.innerHTML = `<div class="pk"><b>${esc(name)}</b><button type="button" class="btn quiet" data-x aria-label="Close">×</button></div>`
-    + `<div class="pm mono">${plural(m.files.length, "file")} · ${m.lines.toLocaleString()} ln</div>`
-    + (doc ? `<p>${esc(doc)}</p>` : `<p class="none">No description in the code.</p>`)
-    // golden rule 3: say what to change right here; the box is the fence, the map stays where it is
-    + `<div class="pa"><button type="button" class="btn primary" data-task aria-pressed="${S.basket.has(id)}">${S.basket.has(id) ? "Picked for the task" : "Give a task here"}</button>`
-      + `${role || folder ? `<button type="button" class="btn" data-open>${area ? "Open roles" : role ? "Open parts" : "Open folder"} ▸</button>` : ""}</div>`
+  card.innerHTML = `<header class="pk"><h2>${esc(name)}</h2><button type="button" class="x" data-x aria-label="Close">${ICON.x}</button></header>`
+    + `<p class="pm">${plural(m.files.length, "file")} · ${m.lines.toLocaleString()} ${m.lines === 1 ? "line" : "lines"}</p>`
+    + (doc ? `<p class="pd">${esc(doc)}</p>` : `<p class="pd none">${folder ? `A folder of ${plural(m.members.length, "part")}.` : "Nothing is written about it in the code."}</p>`)
+    // the one thing to do here: give the agent a task in this box (and in any other box added to it)
+    + `<div class="pa">${mine ? `<button type="button" class="btn" data-task aria-pressed="true">${ICON.check}In the task</button>`
+        : `<button type="button" class="btn primary" data-task aria-pressed="false">${S.basket.size ? "Add to the task" : "Give me a task here"}</button>`}`
+      + `${role || folder ? `<button type="button" class="btn" data-open>Look inside</button>` : ""}</div>`
+    + (mine ? `<p class="ph">Press again to take it out.</p>` : "")
     + (out.length ? `<h4>Uses <i>${out.length}</i></h4><ul class="pl">${out.map((e) => link(e, e.target)).join("")}</ul>` : "")
     + (inn.length ? `<h4>Used by <i>${inn.length}</i></h4><ul class="pl">${inn.map((e) => link(e, e.source)).join("")}</ul>` : "")
-    + (area ? `<h4>Roles <i>${m.roles.length}</i></h4><ul class="pf">${m.roles.map((r) => `<li><span class="mono">${esc(r.name)}</span><span>${esc(r.purpose || "")}</span></li>`).join("")}</ul>` : "")
-    + (m.doors?.length ? `<h4>Start files and routes <i>${m.doors.length}</i></h4><ul class="pf">${m.doors.map((f) => `<li><span class="mono">${esc(f)}</span><span>${kindOf(f) === "entry" ? "starts the program" : "HTTP routes into it"} · read-only by default</span></li>`).join("")}</ul>` : "")
-    + (shared.length ? `<h4>Shared config it reads <i>${shared.length}</i></h4><ul class="pf">${shared.map((f) => `<li><span class="mono">${esc(f)}</span><span>${esc(S.full.files[f]?.doc || "")} · read-only by default</span></li>`).join("")}</ul>` : "")
+    + (area ? `<h4>Inside <i>${m.roles.length}</i></h4><ul class="pf">${m.roles.map((r) => `<li><span class="mono">${esc(r.name)}</span><span>${esc(r.purpose || "")}</span></li>`).join("")}</ul>` : "")
+    + (m.doors?.length ? `<h4>Start files and routes <i>${m.doors.length}</i></h4><ul class="pf">${m.doors.map((f) => `<li><span class="mono">${esc(f)}</span><span>${kindOf(f) === "entry" ? "starts the program" : "HTTP routes into it"} · I only read it</span></li>`).join("")}</ul>` : "")
+    + (shared.length ? `<h4>Shared config it reads <i>${shared.length}</i></h4><ul class="pf">${shared.map((f) => `<li><span class="mono">${esc(f)}</span><span>${esc(S.full.files[f]?.doc || "")} · I only read it</span></li>`).join("")}</ul>` : "")
     + `<h4>Files <i>${m.files.length}</i></h4>` + (m.files.length <= 8 ? fileList(m.files, fdoc) : fileGroups(m).map(([title, fs]) => `<details class="fg"><summary>${esc(title)} <i>${fs.length}</i></summary>`
       + fileList(fs, fdoc) + `</details>`).join(""));
   const opening = card.hidden;
   card.hidden = false; card.scrollTop = 0;
   if (opening && !S.userCam) fitView();
-  card.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => pick(b.dataset.go)));
-  $("[data-task]", card).onclick = () => { S.basket.has(id) ? S.basket.delete(id) : S.basket.add(id); pick(id); drawTask(); };
+  card.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => { pick(b.dataset.go); revealNode(b.dataset.go); }));
+  $("[data-task]", card).onclick = () => toggleTask(id, true);
   $("[data-open]", card)?.addEventListener("click", () => { unpick(); area ? openArea(id.slice(5)) : role ? openRole(id.slice(5)) : (S.focus = id.slice(0, -1), regroup(), fitView()); });
   $("[data-x]", card).onclick = () => { unpick(); document.querySelector(`.node[data-id="${CSS.escape(id)}"]`)?.focus(); };
   paintSelection();
 }
-async function editModules() { // the project's modules (.mod/project.mod), edited beside the map they draw
+async function editModules() { // the project's parts (.mod/project.mod), edited beside the map they draw
   const card = $("#pick");
   let p;
   try { p = (await api(`/api/mod?${q()}`)).project || { modules: [] }; } catch (e) { toast(e.message, false); return; }
+  if (S.picked) { S.picked = null; paintSelection(); }
   const draw = (mods) => {
-    card.innerHTML = `<div class="pk"><b>Modules</b><button type="button" class="btn quiet" data-x aria-label="Close">×</button></div>`
-      + `<p class="meta">What the fence and your agent use. One folder or file per line; the longest matching line wins.</p>`
-      + mods.map((m, k) => `<div class="modc" data-k="${k}"><input class="name" value="${esc(m.name)}" aria-label="Module name">`
-        + `<textarea class="purpose" rows="2" placeholder="What it does, in one line" aria-label="Purpose">${esc(m.purpose || "")}</textarea>`
-        + `<textarea class="paths" rows="${Math.min(6, Math.max(2, (m.paths || []).length))}" aria-label="Folders and files, one per line">${esc((m.paths || []).join("\n"))}</textarea></div>`).join("")
-      + `<div class="pa"><button type="button" class="btn" data-add>Add a module</button><button type="button" class="btn primary" data-save>Save modules</button></div>`;
+    card.innerHTML = `<header class="pk"><h2>Parts</h2><button type="button" class="x" data-x aria-label="Close">${ICON.x}</button></header>`
+      + `<p class="pm">The parts I work by. A name, what it does, then one folder or file per line; the longest matching line wins.</p>`
+      + mods.map((m, k) => `<div class="modc" data-k="${k}"><input class="name" value="${esc(m.name)}" aria-label="Name">`
+        + `<textarea class="purpose" rows="1" placeholder="What it does, in one line" aria-label="What it does">${esc(m.purpose || "")}</textarea>`
+        + `<textarea class="paths" rows="${Math.min(6, Math.max(1, (m.paths || []).length))}" placeholder="folder/ or file.py" aria-label="Folders and files, one per line">${esc((m.paths || []).join("\n"))}</textarea></div>`).join("")
+      + `<div class="pa end"><button type="button" class="btn" data-add>Add a part</button><button type="button" class="btn primary" data-save>Save parts</button></div>`;
     const read = () => [...card.querySelectorAll(".modc")].map((c) => ({ name: $(".name", c).value, purpose: $(".purpose", c).value, paths: $(".paths", c).value.split("\n").map((x) => x.trim()).filter(Boolean) }));
     $("[data-x]", card).onclick = () => unpick();
-    $("[data-add]", card).onclick = () => draw([...read(), { name: "new module", purpose: "", paths: [] }]);
+    $("[data-add]", card).onclick = () => { draw([...read(), { name: "new part", purpose: "", paths: [] }]); const last = [...card.querySelectorAll(".modc .name")].pop(); last.focus(); last.select(); };
     $("[data-save]", card).onclick = async () => {
       try { await api(`/api/mod/project?${q()}`, { modules: read() }); } catch (e) { toast(e.message, false); return; }
-      toast("Modules saved. The map and the fence follow."); unpick(); await loadGraph(true);
+      toast("Saved. The map follows."); unpick(); await loadGraph(true);
     };
   };
   draw(p.modules || []);
+  const opening = card.hidden;
   card.hidden = false; card.scrollTop = 0;
+  if (opening && !S.userCam) fitView();
 }
 function unpick() { const was = !$("#pick").hidden; S.picked = null; $("#pick").hidden = true; paintSelection(); if (was && !S.userCam) fitView(); }
 function openRole(rid) {
@@ -304,13 +339,13 @@ async function rolesDo(action, body, okText) {
 }
 async function proposeRoles() {
   $("#crumbs").hidden = false;
-  $("#crumbs").innerHTML = `<em>Grouping the project into roles: folders and file names first, then one small-model call names them…</em>`;
-  if (await rolesDo("propose", {}, null)) { S.level = "roles"; regroup(); fitView(); toast(`Roles proposed (${S.roles.how}${S.roles.cost_usd != null ? `, $${S.roles.cost_usd.toFixed(3)}` : ""}). Rename, move files, then confirm.`); proposeAreas(); }
+  $("#crumbs").innerHTML = `<em>Grouping the project into parts: folders and file names first, then one small-model call names them…</em>`;
+  if (await rolesDo("propose", {}, null)) { S.level = "roles"; regroup(); fitView(); toast(`I grouped the files (${S.roles.how}${S.roles.cost_usd != null ? `, $${S.roles.cost_usd.toFixed(3)}` : ""}).`); proposeAreas(); }
 }
 async function proposeAreas() { // the first level: at most 7 areas of roles, one model call with the imports as evidence
   $("#crumbs").hidden = false;
-  $("#crumbs").innerHTML = `<em>Grouping the roles into about 7 modules…</em>`;
-  if (await rolesDo("areas", {}, null)) { S.level = "areas"; S.area = null; regroup(); fitView(); toast(`Modules proposed (${S.roles.areas_how}${S.roles.areas_cost_usd != null ? `, $${S.roles.areas_cost_usd.toFixed(3)}` : ""}). Rename a module or move a role any time.`); }
+  $("#crumbs").innerHTML = `<em>Grouping these into about 7 parts…</em>`;
+  if (await rolesDo("areas", {}, null)) { S.level = "areas"; S.area = null; regroup(); fitView(); toast(`I grouped the project into ${plural(S.roles.areas?.length || 0, "part")} (${S.roles.areas_how}${S.roles.areas_cost_usd != null ? `, $${S.roles.areas_cost_usd.toFixed(3)}` : ""}).`); }
 }
 const areaOf = () => Object.fromEntries((S.roles?.areas || []).flatMap((a) => a.roles.map((r) => [r, a.id])));
 function openArea(aid) { S.area = aid; S.level = "roles"; regroup(); fitView(); }
@@ -352,33 +387,30 @@ function linked(boxes, edges, nodeOf, roleBox) {
   });
   return all;
 }
-// The fence for a box without leaving the map: the run panel opens beside it and the level stays as it is.
 function fileList(files, fdoc) {
-  return `<ul class="pf">${files.map((f) => `<li><span class="mono">${esc(f.split("/").pop())}</span>${fdoc(f) ? `<span>${esc(fdoc(f))}</span>` : ""}</li>`).join("")}</ul>`;
+  return `<ul class="pf">${files.map((f) => `<li data-f="${esc(f)}"><span class="mono">${esc(f.split("/").pop())}</span>${fdoc(f) ? `<span>${esc(fdoc(f))}</span>` : ""}</li>`).join("")}</ul>`;
 }
 function renderCrumbs() {
   const c = $("#crumbs"), big = S.full.modules.length > GROUP_AT, has = S.roles && S.roles.roles.length;
-  const step = (n, text, attrs, cur) => `<button type="button" ${attrs}${cur ? ' aria-current="true"' : ""}>${esc(text)}</button>`; // a path, not numbered steps
+  const step = (text, attrs, cur) => `<button type="button" ${attrs}${cur ? ' aria-current="true"' : ""}>${esc(text)}</button>`; // a path from the project down, as in a file's path
   let h = "";
   if (S.level === "modules") {
     if (!big && !has && S.full.modules.length <= ROLE_AT) { c.hidden = true; return; }
     const parts = S.focus ? S.focus.split("/") : [];
-    h = (has ? step(1, S.roles.areas?.length ? "Modules" : "Roles", `data-lv="${S.roles.areas?.length ? "areas" : "roles"}"`) + `<span>/</span>` : "") + `<button type="button" data-f="" aria-current="${!S.focus}">${esc(S.full.name)}</button>`
-      + parts.map((p, i) => `<span>/</span><button type="button" data-f="${esc(parts.slice(0, i + 1).join("/"))}">${esc(p)}</button>`).join("")
+    h = (has ? step("Parts", `data-lv="${S.roles.areas?.length ? "areas" : "roles"}"`) + `<span>/</span>` : "") + `<button type="button" data-f="" aria-current="${!S.focus}">${esc(S.full.name)}</button>`
+      + parts.map((p, i) => `<span>/</span><button type="button" data-f="${esc(parts.slice(0, i + 1).join("/"))}" aria-current="${i === parts.length - 1}">${esc(p)}</button>`).join("")
       + (big ? `<em>${plural(S.full.modules.length, "folder")} and files</em>` : "");
   } else {
     const r = S.roles.roles.find((x) => x.id === S.role), A = (S.roles.areas || []).find((a) => a.id === S.area);
-    let n = 1;
     if (S.roles.areas?.length) {
-      h = step(n++, S.level === "areas" ? plural(S.roles.areas.length, "module") : "All modules", 'data-lv="areas"', S.level === "areas");
-      if (S.level !== "areas" && A) h += `<span>/</span>` + step(n++, A.name, `data-area="${esc(A.id)}"`, S.level === "roles");
-    } else h = step(n++, "Roles", 'data-lv="roles"', S.level === "roles");
-    if (S.level === "parts") h += `<span>/</span>` + step(n, S.role === "?" ? "not placed yet" : rname(S.role), `data-role="${esc(S.role)}"`, true);
-    if (S.level === "areas") h += `${S.roles.modules_file ? `<button type="button" class="act q" data-editmods title="Rename, split or merge the modules">Edit modules</button>` : `<button type="button" class="act" data-savemods title="Keep these modules for the fence and your agent (in .mod/project.mod)">Save modules</button>`}`;
-    if (S.hiddenLinks && !S.dense) h += `<em title="Strongest ${KEEP_LINKS} links per box">${S.hiddenLinks} weak links hidden</em>`;
-    if (S.level === "roles" && !A) h += `<em title="${esc(S.roles.how || "")}">${S.roles.status === "confirmed" ? "Confirmed" : "Proposed"}</em>`
-;
-    if (S.level === "parts" && r && S.outside) h += `<em title="${esc(r.purpose || "")}">${S.outside} imports to other roles</em>`;
+      h = step(S.full.name, 'data-lv="areas"', S.level === "areas");
+      if (S.level !== "areas" && A) h += `<span>/</span>` + step(A.name, `data-area="${esc(A.id)}"`, S.level === "roles");
+    } else h = step(S.full.name, 'data-lv="roles"', S.level === "roles");
+    if (S.level === "parts") h += `<span>/</span>` + step(S.role === "?" ? "not placed yet" : rname(S.role), `data-role="${esc(S.role)}"`, true);
+    if (S.level === "areas") h += `<em>${plural(S.graph.modules.length, "part")}</em>`;
+    if (S.hiddenLinks && !S.dense) h += `<em title="Each box keeps its ${KEEP_LINKS} strongest links">${S.hiddenLinks} weak links hidden</em>`;
+    if (S.level === "roles" && !A) h += `<em title="${esc(S.roles.how || "")}">${S.roles.status === "confirmed" ? "Grouping confirmed" : "Grouping proposed"}</em>`;
+    if (S.level === "parts" && r && S.outside) h += `<em title="${esc(r.purpose || "")}">${plural(S.outside, "import")} to other parts</em>`;
   }
   c.hidden = false;
   c.innerHTML = h + roundLine();
@@ -386,8 +418,6 @@ function renderCrumbs() {
   c.querySelectorAll("[data-lv]").forEach((b) => (b.onclick = () => { S.level = b.dataset.lv; regroup(); fitView(); }));
   c.querySelectorAll("[data-role]").forEach((b) => (b.onclick = () => openRole(b.dataset.role)));
   c.querySelectorAll("[data-area]").forEach((b) => (b.onclick = () => openArea(b.dataset.area)));
-  $("[data-editmods]", c)?.addEventListener("click", editModules);
-  $("[data-savemods]", c)?.addEventListener("click", () => rolesDo("save_modules", {}, "Modules saved. Edit them any time with Edit modules; the map and the fence follow."));
 }
 
 const inSet = (set, id) => set.has(id) || !!(mod(id)?.members && mod(id).members.some((x) => set.has(x))) || !!(id.includes(":") && mod(id)?.files.some((f) => set.has(f)));
@@ -466,7 +496,9 @@ function placeFree(g, all, ids0, rank) {
     row.forEach((i) => { P[i].x = Math.round(P[i].x + shift); P[i].y = b * (NODE_H + GAP_Y * 1.6) + (ghost.size && b > 0 ? 40 : 0) + (ghost.size && b === rows.length - 1 && b > 0 ? 40 : 0); });
   });
   const ys = ids.map((i) => P[i].y), xs = ids.map((i) => P[i].x), x0 = xs.length ? Math.min(...xs) : 0, y1 = ys.length ? Math.max(...ys) + NODE_H : 0;
-  lone.forEach((i, k) => (P[i] = { x: x0 + k * (CHIP_W + 12), y: y1 + GAP_Y + 34, chip: true }));
+  // Chips wrap under the structure, about as wide as it is (alone, in a block): one unbroken row of many ran off the stage.
+  const span = xs.length ? Math.max(...xs) + NODE_W - x0 : 0, per = Math.max(3, Math.floor((span + 12) / (CHIP_W + 12)) || Math.ceil(Math.sqrt(lone.length * 2)));
+  lone.forEach((i, k) => (P[i] = { x: x0 + (k % per) * (CHIP_W + 12), y: y1 + GAP_Y + 34 + Math.floor(k / per) * (CHIP_H + 12), chip: true }));
   S.pos = P; S.rows = rows.filter((r) => r.length); S.lone = lone;
 }
 // Stress majorization (Gansner, Koren and North 2004), the per-node update with weights d^-2: boxes that import each
@@ -589,43 +621,58 @@ const el = (tag, attrs = {}, parentEl) => {
   return n;
 };
 
-const CHIP_W = 170, CHIP_H = 40;
-function drawFrame(eg) { // the function around its roles, so inside and outside read at a glance
+const CHIP_W = 170, CHIP_H = 40, RX = 16; // a box's corner; a chip is a pill
+function drawFrame(eg) { // the part around its own boxes, so inside and outside read at a glance
   const ids = S.graph.modules.filter((m) => !m.ghost && !S.pos[m.id]?.chip).map((m) => m.id);
   if (!S.graph.frame || !ids.length) return;
-  const xs = ids.map((i) => S.pos[i].x), ys = ids.map((i) => S.pos[i].y), pad = 26;
-  const x = Math.min(...xs) - pad, y = Math.min(...ys) - pad - 18, w = Math.max(...xs) + NODE_W + pad - x, h = Math.max(...ys) + NODE_H + pad - y;
-  el("rect", { class: "frame", x, y, width: w, height: h, rx: 14 }, eg);
-  el("text", { class: "frame-name", x: x + 14, y: y + 20 }, eg).textContent = S.graph.frame;
+  const xs = ids.map((i) => S.pos[i].x), ys = ids.map((i) => S.pos[i].y), pad = 28;
+  const x = Math.min(...xs) - pad, y = Math.min(...ys) - pad - 20, w = Math.max(...xs) + NODE_W + pad - x, h = Math.max(...ys) + NODE_H + pad - y;
+  el("rect", { class: "frame", x, y, width: w, height: h, rx: 30 }, eg);
+  el("text", { class: "frame-name", x: x + 20, y: y + 24 }, eg).textContent = S.graph.frame;
+}
+// What every box is made of, back to front: the breath of a box the agent works in, its shadow, the sheet, its tint, the ring of the
+// box being read, the revision bar. They sit in one group so the box can answer a press as one thing.
+function boxBody(n, w, h, rx, stack) {
+  const b = el("g", { class: "body" }, n);
+  el("rect", { class: "halo", width: w, height: h, rx }, b);
+  el("rect", { class: "shade", y: 2, width: w, height: h, rx }, b); // a contact shadow that costs nothing; the soft one is a filter on the sheet
+  if (stack) el("rect", { class: "stack", x: 5, y: 6, width: w, height: h, rx }, b);
+  el("rect", { class: "card", width: w, height: h, rx }, b);
+  el("rect", { class: "fill", width: w, height: h, rx }, b);
+  el("rect", { class: "ring", x: -4.5, y: -4.5, width: w + 9, height: h + 9, rx: rx + 4.5 }, b);
+  el("rect", { class: "gut", x: 7, y: h > 50 ? 16 : 11, width: 3, height: h - (h > 50 ? 32 : 22), rx: 1.5 }, b);
+  return b;
+}
+function wireBox(n, id) {
+  n.addEventListener("pointerdown", (ev) => ev.stopPropagation());
+  n.addEventListener("click", (ev) => onNodeClick(id, ev));
+  n.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); onNodeClick(id, ev); } });
 }
 function drawChip(m, ng) { // a box with no link: a small chip under the map, not a vertex of it
   const { x, y } = S.pos[m.id];
   const n = el("g", { class: "node chip", transform: `translate(${x},${y})`, tabindex: 0, role: "button", "data-id": m.id }, ng);
-  el("rect", { class: "ring", x: -3, y: -3, width: CHIP_W + 6, height: CHIP_H + 6, rx: 8 }, n);
-  el("rect", { class: "card", width: CHIP_W, height: CHIP_H, rx: 6 }, n);
-  el("rect", { class: "fill", width: CHIP_W, height: CHIP_H, rx: 6 }, n);
-  el("text", { class: "name", x: 10, y: 25 }, n).textContent = clip(boxName(m), 18);
-  el("text", { class: "tag", x: CHIP_W - 8, y: 12, "text-anchor": "end", "data-tag": "" }, n);
+  const b = boxBody(n, CHIP_W, CHIP_H, CHIP_H / 2);
+  el("text", { class: "name", x: 17, y: 25 }, b).textContent = boxName(m);
+  el("text", { class: "tag", x: CHIP_W - 14, y: 25, "text-anchor": "end", "data-tag": "" }, b);
   el("title", {}, n).textContent = `${boxName(m)}: no import, call, copy or shared history with the rest`;
-  n.addEventListener("pointerdown", (ev) => ev.stopPropagation());
-  n.addEventListener("click", (ev) => onNodeClick(m.id, ev));
-  n.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); onNodeClick(m.id, ev); } }); // as the boxes
+  wireBox(n, m.id);
 }
 function drawGraph() {
   const g = S.graph, eg = $("#edges"), ng = $("#nodes"), mx = maxLines();
   eg.innerHTML = ""; ng.innerHTML = "";
+  $("#canvas").classList.toggle("many", g.modules.length > 24); // soft shadows are filters: too many of them and the camera stutters
   if (S.free) drawFrame(eg);
   if (S.lone?.length) {
     const x0 = Math.min(...S.lone.map((i) => S.pos[i].x)), y0 = S.pos[S.lone[0]].y;
-    el("text", { class: "lone-cap", x: x0, y: y0 - 10 }, eg).textContent = "Standalone: no import, call, copy or shared history with the rest";
+    el("text", { class: "lone-cap", x: x0, y: y0 - 12 }, eg).textContent = "On their own: no import, call, copy or shared history with the rest";
   }
   routeEdges(g);
   const counts = g.edges.map((e) => e.receipts.length).sort((x, y) => x - y), weak = counts[Math.floor(counts.length / 2)] || 0, wmax = counts[counts.length - 1] || 1;
   g.edges.forEach((e) => {
     const d = e._d;
-    e._back = !S.free && S.back.has(e); // closes a loop: drawn red, the cheapest import to cut (layered maps only)
+    e._back = !S.free && S.back.has(e); // closes a loop: the cheapest import to cut (layered maps only)
     e._base = (mod(e.source).kind === "tests" ? "edge from-tests" : "edge") + (e._back ? " back" : "") + (e.kind ? " " + e.kind : "") + (S.free && !e.kind && e.receipts.length < weak ? " weak" : "");
-    const sw = S.free ? 1 + 3 * Math.sqrt(e.receipts.length / wmax) : 1.3 + Math.min(2, Math.log2(e.receipts.length)); // free: grows with every import
+    const sw = S.free ? 1 + 2.2 * Math.sqrt(e.receipts.length / wmax) : 1.2 + Math.min(1.6, Math.log2(e.receipts.length) * 0.8); // free: grows with every import
     e._sw = sw;
     e._el = el("path", { d, class: e._base, "marker-end": "url(#ah)", style: `stroke-width:${sw.toFixed(2)}px` }, eg); // inline: the .edge CSS rule would override an attribute
     const hit = (e._hit = el("path", { d, class: "edge-hit" }, eg));
@@ -635,30 +682,22 @@ function drawGraph() {
     hit.addEventListener("pointerleave", () => { hideTip(); hotEdge(e, false); });
     hit.addEventListener("click", () => pick(e.target));
   });
-  g.modules.forEach((m) => {
+  g.modules.forEach((m, k) => {
     if (S.pos[m.id]?.chip) return drawChip(m, ng);
     const { x, y } = S.pos[m.id];
-    const n = el("g", { class: `node${m.kind === "tests" ? " tests" : ""}`, transform: `translate(${x},${y})`, tabindex: 0, role: "button", "data-id": m.id }, ng);
-    el("rect", { class: "ring", x: -3, y: -3, width: NODE_W + 6, height: NODE_H + 6, rx: 10 }, n);
-    if (m.group) { n.classList.add("group"); el("rect", { class: "stack", x: 5, y: 5, width: NODE_W, height: NODE_H, rx: 7 }, n); }
+    const n = el("g", { class: `node${m.kind === "tests" ? " tests" : ""}`, transform: `translate(${x},${y})`, tabindex: 0, role: "button", "data-id": m.id, style: `--i:${Math.min(k, 24)}` }, ng);
+    if (m.group) n.classList.add("group");
     if (m.ghost) n.classList.add("ghost");
-    el("rect", { class: "card", width: NODE_W, height: NODE_H, rx: 7 }, n);
-    el("rect", { class: "fill", width: NODE_W, height: NODE_H, rx: 7 }, n);
-    const name = el("text", { class: "name", x: 12, y: 25 }, n);
-    name.textContent = clip(boxName(m), 22);
-    const meta = el("text", { class: "meta", x: 12, y: 45 }, n);
-    meta.textContent = clip(m.meta ? m.meta : m.group ? plural(m.members.length, "module") : `${parent(m.id) ? parent(m.id) + "/ · " : ""}${plural(m.files.length, "file")}`, 30);
-    el("rect", { class: "bar-bg", x: 12, y: 57, width: NODE_W - 24, height: 5, rx: 2.5 }, n);
-    el("rect", { class: "bar", x: 12, y: 57, width: Math.max(3, (NODE_W - 24) * (m.lines / mx)), height: 5, rx: 2.5 }, n);
-    const lines = el("text", { class: "meta", x: NODE_W - 12, y: 45, "text-anchor": "end" }, n);
-    lines.textContent = `${m.lines} ln`;
-    el("text", { class: "tag", x: NODE_W - 12, y: 25, "text-anchor": "end", "data-tag": "" }, n);
+    const b = boxBody(n, NODE_W, NODE_H, RX, m.group);
+    el("text", { class: "name", x: 18, y: 31 }, b).textContent = boxName(m);
+    const what = m.meta ? m.meta : m.group ? plural(m.members.length, "part") : `${parent(m.id) ? parent(m.id) + "/ · " : ""}${plural(m.files.length, "file")}`;
+    el("text", { class: "meta", x: 18, y: 50 }, b).textContent = m.ghost ? what : clip(`${what} · ${m.lines.toLocaleString()} ${m.lines === 1 ? "line" : "lines"}`, 36);
+    el("rect", { class: "size-bg", x: 18, y: 60, width: NODE_W - 36, height: 3, rx: 1.5 }, b); // how big it is, beside the biggest box here
+    el("rect", { class: "size", x: 18, y: 60, width: Math.max(3, (NODE_W - 36) * (m.lines / mx)), height: 3, rx: 1.5 }, b);
+    el("text", { class: "tag", x: NODE_W - 16, y: 31, "text-anchor": "end", "data-tag": "" }, b);
     if (m.files.some((f) => S.graph.files[f].error)) n.classList.add("error");
-    n.addEventListener("pointerdown", (ev) => ev.stopPropagation());
-    n.addEventListener("click", (ev) => onNodeClick(m.id, ev));
-    if (m.kind === "fn" || m.kind === "edge") n.classList.add(m.kind);
     if (m.doc) el("title", {}, n).textContent = m.doc;
-    n.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); onNodeClick(m.id, ev); } });
+    wireBox(n, m.id);
     n.addEventListener("pointerenter", () => hoverNode(m.id, true));
     n.addEventListener("pointerleave", () => hoverNode(m.id, false));
     n.addEventListener("focus", () => hoverNode(m.id, true));
@@ -685,8 +724,7 @@ function stateWords(id, rel, focus) {
   if (focus && rel.dep.has(id)) w.push(`${shown(focus)} uses it`);
   if (focus && rel.use.has(id)) w.push(`uses ${shown(focus)}`);
   const st = S.marks.stats[id];
-  if (S.marks.changed.has(id)) w.push(st ? `changed, ${st.plus} added and ${st.minus} removed lines` : "changed");
-  else if (S.marks.ripple.has(id)) w.push("uses changed code");
+  if (inSet(S.marks.changed, id)) w.push(st ? `changed, ${st.plus} added and ${st.minus} removed lines` : "changed");
   return w;
 }
 function diffTag(id) { // a box's added and removed lines; an area, role or part adds up its modules
@@ -697,44 +735,60 @@ function roundLine() { // golden rule 5: which boxes at this level the last run 
   if (!S.marks.changed.size) return "";
   const at = (set) => S.graph.modules.filter((m) => inSet(set, m.id)).map((m) => shown(m.id));
   const ch = at(S.marks.changed), rp = at(S.marks.ripple).filter((x) => !ch.includes(x));
-  return `<em class="round">Changed <b>${esc(ch.join(", ") || "nothing on this level")}</b>${rp.length ? ` · uses changed code: ${esc(rp.join(", "))}` : ""}</em>`;
+  return `<em class="round">I changed <b>${esc(ch.join(", ") || "nothing on this level")}</b>${rp.length ? ` · uses changed code: ${esc(rp.join(", "))}` : ""}</em>`;
 }
 
+function fitName(n, m) { // a box's name gives way to the word beside it, never runs under it
+  const name = $(".name", n), tag = $("[data-tag]", n), key = tag.textContent;
+  if (n.dataset.fit === key) return;
+  n.dataset.fit = key;
+  const room = (n.classList.contains("chip") ? CHIP_W - 31 : NODE_W - 34) - (key ? tag.getComputedTextLength() + 10 : 0);
+  let t = boxName(m);
+  name.textContent = t;
+  while (t.length > 2 && name.getComputedTextLength() > room) { t = t.slice(0, -1); name.textContent = t.trimEnd() + "…"; }
+}
 function paintSelection(hover) {
   if (!S.graph) return;
   const focus = hover || S.picked;
   const rel = focus ? related(focus) : { dep: new Set(), use: new Set() };
   document.querySelectorAll(".node").forEach((n) => {
     const id = n.dataset.id, m = mod(id);
+    const here = fenced(id), out = crossedInto(id), ch = inSet(S.marks.changed, id);
     n.classList.toggle("selected", id === S.picked);
     n.classList.toggle("basket", S.basket.has(id));
-    n.classList.toggle("fenced", fenced(id));
-    n.classList.toggle("crossed", crossedInto(id));
+    n.classList.toggle("fenced", here);
+    n.classList.toggle("crossed", out);
     n.classList.toggle("dep", !!focus && rel.dep.has(id));
     n.classList.toggle("use", !!focus && rel.use.has(id));
-    const ch = inSet(S.marks.changed, id), rp = inSet(S.marks.ripple, id);
-    n.classList.toggle("faded", !!focus && id !== focus && !rel.dep.has(id) && !rel.use.has(id) && !fenced(id) && !ch);
+    n.classList.toggle("faded", !!focus && id !== focus && !rel.dep.has(id) && !rel.use.has(id) && !here && !ch && !S.basket.has(id));
     n.classList.toggle("changed", ch);
-    n.classList.toggle("ripple", rp && !ch);
-    const tag = $("[data-tag]", n);
-    const d = diffTag(id);
-    const x = crossedInto(id);
-    tag.setAttribute("class", `tag ${x ? "cross" : d ? "plus" : fenced(id) ? "fence" : ""}`);
-    tag.textContent = x ? "outside" : d || (S.basket.has(id) ? "for the task" : fenced(id) ? "working here" : focus && rel.dep.has(id) ? "selected uses" : focus && rel.use.has(id) ? "uses selected" : "");
-    n.setAttribute("aria-label", `Module ${shown(id)}, ${plural(m.files.length, "file")}, ${m.lines} lines${stateWords(id, rel, focus).length ? ", " + stateWords(id, rel, focus).join(", ") : ""}`);
+    // one word beside the name, with the mark that goes with it: where the agent works, what it changed, what it changed
+    // outside where it said it would stay. Which boxes a box uses is said by the lit lines and their arrows.
+    const chip = n.classList.contains("chip"); // a chip has room for its name and a mark, not for words
+    const tag = $("[data-tag]", n), word = chip ? (out ? "outside" : here ? " " : "") : out ? "changed outside" : here ? "working here" : ch ? diffTag(id) || "changed" : "";
+    if (tag.dataset.word !== word) {
+      tag.dataset.word = word;
+      tag.setAttribute("class", `tag ${out ? "cross" : here ? "fence" : ""}`);
+      tag.textContent = "";
+      if (here && !out) el("tspan", { class: "dot" }, tag).textContent = "\u25CF ";
+      tag.append(word.trim());
+    }
+    fitName(n, m);
+    const words = stateWords(id, rel, focus);
+    n.setAttribute("aria-label", `${shown(id)}, ${plural(m.files.length, "file")}, ${m.lines} lines${words.length ? ", " + words.join(", ") : ""}`);
   });
   document.querySelectorAll("#edges .flow").forEach((f) => f.remove());
   S.graph.edges.forEach((e) => {
     if (!e._el) return; // a graph not drawn yet (a project switch repaints before its first draw)
     const k = !focus ? "" : e.source === focus ? "dep" : e.target === focus ? "use" : "faded";
-    // a dense map draws only the focused box's edges; a loop edge among them stays red (the cheapest import to cut)
+    // a dense map draws only the focused box's edges
     const quiet = S.dense && (k === "" || k === "faded");
     e._el.setAttribute("class", `${e._base} ${k}${quiet ? " quiet" : ""}`); e._hit.classList.toggle("quiet", quiet);
     e._el.setAttribute("marker-end", k === "dep" ? "url(#ah-dep)" : k === "use" ? "url(#ah-use)" : "url(#ah)");
-    // A short pulse travels each highlighted edge in import direction. pathLength=100 makes the dash the same share of any edge.
+    // A short glint travels each lit line in import direction. pathLength=100 makes it the same share of any line.
     if (k === "dep" || k === "use") el("path", { d: e._d, class: `flow ${k}`, pathLength: 100 }, $("#edges"));
   });
-  renderLegend(!!focus);
+  renderLegend();
 }
 let hoverT = 0;
 function hoverNode(id, on) {
@@ -742,18 +796,22 @@ function hoverNode(id, on) {
   if (on) paintSelection(id);
   else hoverT = setTimeout(() => paintSelection(), 120);
 }
-function renderLegend(focus) {
-  const items = [];
-  if (focus) items.push(["var(--select)", "", "selected"], ["var(--dep)", "", "selected uses"], ["var(--use)", "", "uses selected"]);
-  if (S.free && S.graph.edges.some((e) => e.kind)) items.push(["var(--text-3)", "line", "imports"], ["var(--text-3)", "dash", "calls over HTTP or starts"], ["var(--text-3)", "dashdot", "copied code"], ["var(--text-3)", "dot", "changed together (git)"]);
-  if (S.fenceSet.size) items.push(["var(--fence)", "hatch", "your agent works here"]);
-  if (S.marks.changed.size) items.push(["var(--ok)", "", "changed"]);
-  if (S.crossSet.size) items.push(["var(--accent)", "", "changed outside where it works"]);
-  if (S.marks.ripple.size) items.push(["var(--warn)", "", "uses changed code"]);
-  const DASH = { line: "", dash: "6 4", dashdot: "8 3 2 3", dot: "2 3" }; // a link is shown as a line, a box as a box
-  $("#legend").innerHTML = items.map(([c, cls, t]) => `<span>${cls in DASH
-    ? `<svg class="ln" width="24" height="8" aria-hidden="true"><line x1="0" y1="4" x2="24" y2="4" stroke="${c}" stroke-width="2" stroke-dasharray="${DASH[cls]}"/></svg>`
-    : `<i class="${cls}" style="border-color:${c}"></i>`}${esc(t)}</span>`).join("");
+function renderLegend() { // only what is on the map now; a box's mark is drawn as on the box, a link's as the line
+  const items = [], edges = S.graph.edges;
+  if (S.fenceSet.size) items.push(["k work", "I\u2019m working here"]);
+  if (S.marks.changed.size) items.push(["k chg", "I changed it"]);
+  if (S.crossSet.size) items.push(["k out", "I changed it, outside where I said I\u2019d stay"]);
+  if (S.basket.size) items.push(["k mine", "picked for the task"]);
+  const has = (kind) => edges.some((e) => e.kind === kind), kinds = has("runtime") || has("copy") || has("cochange");
+  if (edges.some((e) => !e.kind)) items.push(["arrow", kinds ? "imports" : "uses"]);
+  if (has("runtime")) items.push(["dash", "calls over HTTP or starts"]);
+  if (has("copy")) items.push(["dashdot", "copied code"]);
+  if (has("cochange")) items.push(["dot", "changed together"]);
+  if (edges.some((e) => e._back)) items.push(["loop", "closes a loop"]);
+  const DASH = { arrow: "", dash: "6 4", dashdot: "8 3 2 3", dot: "1.5 4", loop: "10 4" };
+  $("#legend").innerHTML = items.map(([c, t]) => `<span>${c in DASH
+    ? `<svg width="26" height="8" viewBox="0 0 26 8" aria-hidden="true"><path d="M1 4H${c === "arrow" ? 20 : 25}" fill="none" stroke="var(${c === "loop" ? "--ink-2" : "--ink-3"})" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="${DASH[c]}"/>${c === "arrow" ? `<path d="M18 1l7 3-7 3 1.8-3z" fill="var(--ink-3)"/>` : ""}</svg>`
+    : `<i class="${c}"></i>`}${esc(t)}</span>`).join("");
 }
 
 /* ---------------- camera: 1:1 pan, zoom at pointer, critically damped spring for fit/focus ---------------- */
@@ -762,6 +820,7 @@ function springTo(target) {
   S.camTarget = target;
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) { Object.assign(S.cam, target); S.camV = { x: 0, y: 0, k: 0 }; applyCam(); return; }
   if (S.raf) return;
+  $("#canvas").classList.add("moving"); // soft shadows rest while the camera moves
   let last = performance.now();
   const response = 0.62, stiff = (2 * Math.PI / response) ** 2, damp = (4 * Math.PI) / response;
   const step = (now) => {
@@ -775,24 +834,27 @@ function springTo(target) {
     }
     applyCam();
     if (moving) S.raf = requestAnimationFrame(step);
-    else { Object.assign(S.cam, S.camTarget); S.camV = { x: 0, y: 0, k: 0 }; applyCam(); S.raf = 0; }
+    else { Object.assign(S.cam, S.camTarget); S.camV = { x: 0, y: 0, k: 0 }; applyCam(); S.raf = 0; $("#canvas").classList.remove("moving"); }
   };
   S.raf = requestAnimationFrame(step);
 }
-function stopSpring() { if (S.raf) cancelAnimationFrame(S.raf); S.raf = 0; S.camV = { x: 0, y: 0, k: 0 }; }
+function stopSpring() { if (S.raf) cancelAnimationFrame(S.raf); S.raf = 0; S.camV = { x: 0, y: 0, k: 0 }; $("#canvas").classList.remove("moving"); }
 function bounds() {
   const xs = Object.values(S.pos);
   if (!xs.length) return { x0: 0, y0: 0, x1: 1, y1: 1 };
   return { x0: Math.min(...xs.map((p) => p.x)) - 30, y0: Math.min(...xs.map((p) => p.y)) - 24,
            x1: Math.max(...xs.map((p) => p.x + NODE_W)) + 30, y1: Math.max(...xs.map((p) => p.y + NODE_H)) + 24 };
 }
-function viewport() { // the side bar covers the right of the canvas, so the graph fits in what is left
-  const c = $("#canvas").getBoundingClientRect(), side = $("#pick").hidden ? 0 : $("#pick").offsetWidth;
-  return { w: (c.width || innerWidth) - side, h: c.height || innerHeight, bottom: 52 };
+function viewport() { // what is left for the graph: beside the card (above it on a narrow page), above the composer and the legend
+  const c = $("#canvas").getBoundingClientRect(), card = $("#pick"), task = $("#task"), foot = $("#foot");
+  const w = c.width || innerWidth, h = c.height || innerHeight, open = !card.hidden, sheet = open && card.offsetWidth > w * 0.7;
+  const taskH = task.hidden ? 0 : task.offsetHeight, footH = foot.offsetParent ? foot.offsetHeight + 12 : 0;
+  return { w: w - (open && !sheet ? card.offsetWidth + 14 : 0), h, bottom: Math.max(20, taskH + (sheet ? card.offsetHeight + 14 : footH) + 10) };
 }
 function fitView(animate = true) {
-  const b = bounds(), v = viewport(), top = $("#crumbs").hidden ? 16 : $("#crumbs").offsetHeight + 24; // below the path bar
-  const k = Math.min(1.2, Math.max(0.35, Math.min((v.w - 40) / (b.x1 - b.x0), (v.h - v.bottom - top - 4) / (b.y1 - b.y0))));
+  const b = bounds(), v = viewport(), top = $("#crumbs").hidden ? 10 : $("#crumbs").offsetHeight + 14; // below the path
+  const most = S.graph.modules.length <= 8 ? 1.4 : 1.2; // a handful of boxes may fill the stage; more than that keep their reading size
+  const k = Math.min(most, Math.max(0.35, Math.min((v.w - 28) / (b.x1 - b.x0), (v.h - v.bottom - top) / (b.y1 - b.y0))));
   const t = { k, x: v.w / 2 - ((b.x0 + b.x1) / 2) * k, y: top + (v.h - v.bottom - top) / 2 - ((b.y0 + b.y1) / 2) * k };
   if (animate) springTo(t); else { stopSpring(); Object.assign(S.cam, t); applyCam(); }
 }
@@ -802,7 +864,8 @@ function revealNode(id) {
   const sx = S.cam.x + p.x * k, sy = S.cam.y + p.y * k, w = NODE_W * k, h = NODE_H * k;
   let dx = 0, dy = 0;
   if (sx < 20) dx = 20 - sx; else if (sx + w > v.w - 20) dx = v.w - 20 - (sx + w);
-  if (sy < 16) dy = 16 - sy; else if (sy + h > v.h - v.bottom) dy = v.h - v.bottom - (sy + h);
+  const top = $("#crumbs").hidden ? 16 : $("#crumbs").offsetHeight + 14;
+  if (sy < top) dy = top - sy; else if (sy + h > v.h - v.bottom) dy = v.h - v.bottom - (sy + h);
   if (dx || dy) springTo({ x: S.cam.x + dx, y: S.cam.y + dy, k });
 }
 function zoomAt(f, cx, cy) {
@@ -862,7 +925,7 @@ function readEdge(e) {
     const runs = uniq(r.filter((x) => x.name.startsWith("runs ")).map((x) => x.name.slice(5)));
     return [http.length && `${a} calls ${plural(http.length, "HTTP route")} of ${b}: ${few(http)}.`,
       runs.length && `${a} starts ${few(runs)} from ${b}.`,
-      `If ${b} changes them, ${a} breaks with no import error to warn you. Fence both, or keep them as they are.`].filter(Boolean);
+      `If ${b} changes them, ${a} breaks with no import error to warn you. Give me both, or leave them as they are.`].filter(Boolean);
   }
   if (e.kind === "copy") {
     const files = uniq(r.map((x) => x.file.split("/").pop()));
@@ -871,11 +934,11 @@ function readEdge(e) {
   if (e.kind === "cochange") {
     const n = e.n || 0;
     return [`${a} and ${b} were changed in the same commit ${n === 1 ? "once" : `${n} times`}.`,
-      n < 3 ? "Weak evidence: no import or call links them, so they mostly change apart." : "They tend to change together: consider fencing both."];
+      n < 3 ? "Weak evidence: no import or call links them, so they mostly change apart." : "They tend to change together: a task in one often needs the other."];
   }
   const names = takes(e);
   return [`${a} uses ${names.length ? `${plural(names.length, "name")} from ${b}: ${few(names)}` : `${b} as a whole`} (${plural(r.length, "import line")}).`,
-    `Editing ${b} can break ${a}. Fencing ${a} keeps ${b} read-only, so the agent sees only its interface.`];
+    `Editing ${b} can break ${a}. With a task in ${a} alone, I read ${b} but leave it as it is.`];
 }
 function showEdgeTip(ev, e) {
   const t = $("#tip");
@@ -909,15 +972,26 @@ function moveTip(ev) { const t = $("#tip"); t.style.left = Math.min(ev.clientX +
 function hideTip() { $("#tip").classList.remove("show"); }
 
 /* ---------------- where the agent works, and a task given from here ---------------- */
-function onNodeClick(id) { pick(id); }
+function onNodeClick(id, ev) { // a click reads the box; with Shift (or Ctrl, Cmd) it goes into the task, or out of it
+  if (ev && (ev.shiftKey || ev.ctrlKey || ev.metaKey)) toggleTask(id);
+  else pick(id);
+}
+function toggleTask(id, fromCard) {
+  const adding = !S.basket.has(id);
+  adding ? S.basket.add(id) : S.basket.delete(id);
+  const sheet = fromCard && adding && $("#pick").offsetWidth > $("#canvas").offsetWidth * 0.7; // a narrow page: the card makes way for the composer
+  if (sheet) unpick(); else if (S.picked) pick(S.picked); // the card's button follows
+  drawTask();
+  if (adding) { if (S.userCam) revealNode(id); if (fromCard && !sheet) $("#tasktext")?.focus({ preventScroll: true }); }
+}
 const fwd = (s) => String(s || "").replace(/\\/g, "/");
 async function pollAgent() { // the switch to the Agent page says when it waits for you there
   if (document.hidden) return;
   let r;
   try { r = await api(`/api/story?${q()}`); } catch { return; }
   const waits = r.state === "asking" || r.state === "asked", a = $("#toAgent");
-  a.classList.toggle("waiting", waits);
-  a.textContent = waits ? "Agent · waiting for you" : "Agent";
+  a.classList.toggle("waiting", waits); // a pink mark inside the pill: the header keeps the Agent page's measure
+  a.title = waits ? "I\u2019m waiting for your answer" : "";
 }
 async function pollWork() {
   if (document.hidden || !S.full) return;
@@ -928,20 +1002,41 @@ async function pollWork() {
   S.workKey = key; S.work = r; paintWork();
 }
 function paintWork() { // the boxes the agent may edit, the ones it changed, and the ones it changed outside its place
-  const w = S.work, bar = $("#runbar");
+  const w = S.work;
   if (!w || !S.full) return;
   const under = (paths) => new Set(Object.keys(S.full.files).filter((f) => paths.some((p) => { p = fwd(p).replace(/\/$/, ""); return f === p || f.startsWith(p + "/") || (p === "." && !f.includes("/")); })));
   S.fenceSet = under(w.may);
   S.crossSet = new Set(w.crossed.filter((c) => !c.undone).map((c) => c.path));
   S.marks = { changed: new Set([...w.changed, ...w.changed.filter((f) => f.endsWith(".py")).map((f) => moduleOf(f))]), ripple: new Set(), stats: {} };
-  paintSelection(); renderCrumbs();
-  const out = S.crossSet.size, on = !!w.may.length;
-  bar.hidden = !on; bar.classList.toggle("still", on); document.body.classList.toggle("running", on);
-  if (!on) return;
-  bar.innerHTML = `<span class="dot" aria-hidden="true"></span><span role="status">I'm working in <b>${esc(w.label || w.may.join(", "))}</b>${w.task ? ` · “${esc(clip(w.task, 70))}”` : ""}`
-    + `${w.changed.length ? ` · ${plural(w.changed.length, "file")} changed` : ""}</span>`
-    + (out ? `<a class="others" href="/#p=${S.p}">${plural(out, "change")} outside it. See what I did</a>` : "");
-  document.body.style.setProperty("--runbar-h", bar.offsetHeight + "px"); // the map starts below the bar, however tall it wrapped
+  paintSelection(); renderCrumbs(); paintStatus();
+}
+// One line under the header, in the agent's words, as the Agent page's state line: where it works and what it changed;
+// that it is idle; or, in a project whose parts were never saved, the question that starts everything (it can only stay
+// in a part once the project has parts on file).
+let statusWas = null;
+function paintStatus() {
+  const bar = $("#runbar"), w = S.work, on = !!w?.may.length, fresh = !!w && !on && S.roles?.modules_file === false; // asked only once it is known the agent is not at work
+  $("#editparts").hidden = !S.full || fresh;
+  const state = !S.full || !w ? "" : fresh ? "new" : on ? "working" : "idle";
+  const n = (k, word) => `<span class="num">${k}</span> ${word}${k === 1 ? "" : "s"}`;
+  let h = "";
+  if (state === "new") h = `<p class="now">I don\u2019t know this project yet.</p><span class="sub">Are these its parts?</span>`
+    + `<button type="button" class="btn primary" data-save>Yes, save them</button><span class="sub quiet">You can rename, split or merge them later.</span>`;
+  else if (state === "working") {
+    const out = S.crossSet.size;
+    h = `<p class="now">I\u2019m working in ${esc(w.label || w.may.join(", "))}.</p>`
+      + `<span class="sub">${[w.task && `\u201C${esc(clip(w.task, 90))}\u201D`, w.changed.length && `${n(w.changed.length, "file")} changed`].filter(Boolean).join(" · ")}</span>`
+      + (out ? `<a class="others" href="/#p=${S.p}">${plural(out, "change")} outside it.<span class="go"> See what I did</span></a>` : "");
+  } else if (state === "idle") h = `<p class="now">I\u2019m not working right now.</p>`
+    + `<span class="sub">Pick a box and give me a task there.${w.changed.length ? ` · ${n(w.changed.length, "file")} changed` : ""}</span>`;
+  if (h === statusWas) return; // the same words: nothing arrives again
+  statusWas = h; bar.dataset.state = state; bar.innerHTML = h;
+  $("[data-save]", bar)?.addEventListener("click", async (ev) => {
+    ev.currentTarget.disabled = true;
+    if (await rolesDo("save_modules", {}, "Saved. I\u2019ll work by these parts. Change them any time with Edit parts.")) await loadGraph(false);
+    paintStatus();
+  });
+  if (S.graph && !S.userCam) fitView(); // the line may have changed the stage's height
 }
 /* Boxes picked on the map and one sentence: the task you paste into Claude Code. The agent stays in those boxes; if the
    task needs a file outside them it says why and goes on, and the Agent page shows it with an undo. */
@@ -951,27 +1046,63 @@ function scopeOf(id) { // what a box means to the guard: a module of .mod/projec
   if (id.includes(":") || m?.group) return m.files;
   return [id.endsWith("/") ? id.slice(0, -1) : id];
 }
+// The composer is the Agent page's: one field, one ink button. The boxes it is for sit in the field as ink chips. Once
+// the task is copied the boxes are the agent's (pink on the map, pink here) and the field keeps the line until closed.
+const T = { draft: "", sent: null, chips: new Set() };
+const allOf = (xs) => (xs.length < 2 ? xs[0] || "" : xs.length === 2 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 function drawTask() {
-  const el = $("#task"), ids = [...S.basket].filter((id) => mod(id));
-  el.hidden = !ids.length;
+  const form = $("#task"), ids = [...S.basket].filter((id) => mod(id));
+  if (ids.length) T.sent = null; // picking again starts a new task
+  const open = !!(ids.length || T.sent), was = !form.hidden;
+  form.hidden = !open; $("#stage").classList.toggle("tasking", open);
   paintSelection();
-  if (!ids.length) return;
-  const kept = $("#tasktext")?.value || "";
-  el.innerHTML = `<div class="tboxes">${ids.map((id) => `<span class="tbox">${esc(mod(id).label || shown(id))}<button type="button" data-drop="${esc(id)}" aria-label="Remove ${esc(shown(id))}">×</button></span>`).join("")}</div>`
-    + `<textarea id="tasktext" rows="2" placeholder="What should I do here?" aria-label="The task for your agent"></textarea>`
-    + `<div class="tact"><span class="meta" id="tasknote">I'll stay in ${ids.length > 1 ? "these" : "this"}. If the task needs more, I'll say why.</span><button type="button" class="btn primary" id="tasksend">Copy for Claude Code</button></div>`;
-  $("#tasktext").value = kept;
-  el.querySelectorAll("[data-drop]").forEach((b) => (b.onclick = () => { S.basket.delete(b.dataset.drop); if (S.picked === b.dataset.drop) pick(S.picked); drawTask(); }));
+  if (!open) { T.chips.clear(); taskRoom(); return; }
+  const names = T.sent ? T.sent.names : ids.map((id) => mod(id).label || shown(id)), where = allOf(names);
+  if (T.sent) {
+    const { line, ok } = T.sent;
+    form.innerHTML = `<div class="field sent"><div class="in"><span class="tboxes">${names.map((x) => `<span class="tbox there"><span>${esc(x)}</span></span>`).join("")}</span>`
+      + `<textarea id="tasktext" rows="1" readonly aria-label="The line to paste into Claude Code"></textarea></div>`
+      + (line ? `<button type="button" class="send done" id="tasksend" title="Copy it again">${ICON.check}<span>Copied</span></button>` : "") + `</div>`
+      + `<p class="hint" id="tasknote">${!line ? `Now tell me what to do in Claude Code. I\u2019ll stay in ${esc(where)}.` : ok ? `Copied. Paste it into Claude Code. I\u2019ll stay in ${esc(where)}.` : `Press Ctrl+C, then paste it into Claude Code. I\u2019ll stay in ${esc(where)}.`}`
+      + ` <button type="button" class="text-btn" data-done>Close</button></p>`;
+    const t = $("#tasktext");
+    t.value = line; growTask(t);
+    if ($("#tasksend")) $("#tasksend").onclick = () => { t.select(); try { document.execCommand("copy"); } catch {} };
+    $("[data-done]", form).onclick = () => { T.sent = null; drawTask(); };
+    taskRoom();
+    return;
+  }
+  form.innerHTML = `<div class="field"><div class="in"><span class="tboxes">${ids.map((id, k) => `<span class="tbox${T.chips.has(id) ? "" : " new"}"><span>${esc(names[k])}</span>`
+      + `<button type="button" data-drop="${esc(id)}" aria-label="Take ${esc(names[k])} out of the task">${ICON.x}</button></span>`).join("")}</span>`
+    + `<textarea id="tasktext" rows="1" placeholder="${esc(ids.length > 2 ? "What should I do in these?" : `What should I do in ${where}?`)}" aria-label="What your agent should do there"></textarea></div>`
+    + `<button type="button" class="send" id="tasksend" title="Copy for Claude Code (Enter)">${ICON.copy}<span>Copy for Claude Code</span></button></div>`
+    + `<p class="hint" id="tasknote">I\u2019ll stay in ${esc(where)}. If the task needs more, I\u2019ll say why.<span class="more"> Shift-click a box to add it.</span></p>`;
+  T.chips = new Set(ids);
+  const t = $("#tasktext");
+  t.value = T.draft; growTask(t);
+  t.addEventListener("input", () => { T.draft = t.value; growTask(t); });
+  t.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("#tasksend").click(); } });
+  form.querySelectorAll("[data-drop]").forEach((b) => (b.onclick = () => { S.basket.delete(b.dataset.drop); if (S.picked) pick(S.picked); drawTask(); }));
   $("#tasksend").onclick = async () => {
-    const label = ids.map((id) => mod(id).label || shown(id)).join(" + ");
+    const label = names.join(" + ");
     let r;
-    try { r = await api(`/api/dispatch?${q()}`, { files: [...new Set(ids.flatMap(scopeOf))], label, task: $("#tasktext").value }); }
+    try { r = await api(`/api/dispatch?${q()}`, { files: [...new Set(ids.flatMap(scopeOf))], label, task: t.value }); }
     catch (e) { toast(e.message, false); return; }
     let ok = false;
-    if (r.line) { const t = $("#tasktext"); t.value = r.line; t.select(); try { ok = document.execCommand("copy"); } catch {} } // works where the async clipboard is not allowed (an editor's web view)
-    $("#tasknote").textContent = !r.line ? `Now tell me what to do in Claude Code. I'll stay in ${label}.` : ok ? `Copied. Paste it into Claude Code. I'll stay in ${label}.` : `Press Ctrl+C, then paste it into Claude Code. I'll stay in ${label}.`;
+    if (r.line) { t.value = r.line; t.select(); try { ok = document.execCommand("copy"); } catch {} } // works where the async clipboard is not allowed (an editor's web view)
+    T.sent = { names, line: r.line || "", ok }; T.draft = "";
+    S.basket.clear(); if (S.picked) pick(S.picked); // handed over: the boxes are the agent's now
+    drawTask();
+    if (r.line && !ok) $("#tasktext").select();
     S.workKey = null; pollWork();
   };
+  if (!was) taskRoom();
+}
+function growTask(t) { t.style.height = "40px"; t.style.height = Math.min(128, t.scrollHeight) + "px"; }
+function taskRoom() { // the map keeps clear of the composer: the stage knows its height, and a view the person has not moved fits again
+  const form = $("#task"), h = form.hidden ? 0 : form.offsetHeight;
+  document.documentElement.style.setProperty("--task-h", h + "px");
+  if (S.graph && !S.userCam) fitView();
 }
 
 /* ---------------- tests, toast, theme, search, resize ---------------- */
@@ -994,7 +1125,7 @@ function wireSearch() {
     if (!S.graph) return; // a big project's first scan is still running
     hits = S.graph.modules.filter((m) => !t || boxName(m).toLowerCase().includes(t) || (m.doc || "").toLowerCase().includes(t)).slice(0, 12); // the boxes on screen
     at = Math.min(at, Math.max(0, hits.length - 1));
-    list.innerHTML = hits.map((m, i) => `<li role="option" id="fo${i}" aria-selected="${i === at}" data-id="${esc(m.id)}">${esc(boxName(m))}<span>${m.lines} ln</span></li>`).join("") || `<li aria-disabled="true">No box matches</li>`;
+    list.innerHTML = hits.map((m, i) => `<li role="option" id="fo${i}" aria-selected="${i === at}" data-id="${esc(m.id)}">${esc(boxName(m))}<span>${m.lines.toLocaleString()} lines</span></li>`).join("") || `<li aria-disabled="true">No box by that name here.</li>`;
     list.hidden = false; input.setAttribute("aria-expanded", "true");
     input.setAttribute("aria-activedescendant", hits.length ? `fo${at}` : "");
   };
@@ -1015,8 +1146,8 @@ function wireSearch() {
 const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "") || document.activeElement?.isContentEditable;
 async function switchProject(p) {
   S.p = p; store.set("modfence.project", p); location.hash = `p=${p}`; fillPicker();
-  unpick(); S.basket.clear(); drawTask(); S.marks = { changed: new Set(), ripple: new Set(), stats: {} }; S.userCam = false; S.focus = ""; S.level = null; S.role = null; S.area = null; S.proposed = false; S.proposedAreas = false;
-  S.work = null; S.workKey = null; S.fenceSet = new Set(); S.crossSet = new Set(); $("#runbar").hidden = true; document.body.classList.remove("running"); pollAgent();
+  unpick(); S.basket.clear(); T.sent = null; T.draft = ""; drawTask(); S.marks = { changed: new Set(), ripple: new Set(), stats: {} }; S.userCam = false; S.focus = ""; S.level = null; S.role = null; S.area = null; S.proposed = false; S.proposedAreas = false;
+  S.work = null; S.workKey = null; S.fenceSet = new Set(); S.crossSet = new Set(); S.roles = null; paintStatus(); pollAgent();
   await loadGraph(true);
   pollWork();
 }
@@ -1033,14 +1164,17 @@ async function rescan() {
 }
 function wire() {
   wireCanvas(); wireSearch();
+  $("#editparts").onclick = editModules;
+  new ResizeObserver(taskRoom).observe($("#task")); // the field grows with what is typed and with the boxes added
   $("#project").onclick = () => { const l = $("#projects"); l.hidden = !l.hidden; $("#project").setAttribute("aria-expanded", String(!l.hidden)); };
-  addEventListener("click", (e) => { if (!e.target.closest(".proj")) { $("#projects").hidden = true; $("#project").setAttribute("aria-expanded", "false"); } });
+  addEventListener("click", (e) => { if (!e.target.closest(".where")) { $("#projects").hidden = true; $("#project").setAttribute("aria-expanded", "false"); } });
   addEventListener("focus", rescan);
   document.addEventListener("visibilitychange", rescan);
   addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       if (!$("#projects").hidden) { $("#projects").hidden = true; return; }
-      if (S.picked) unpick();
+      if (S.picked || !$("#pick").hidden) unpick();
+      else if (T.sent) { T.sent = null; drawTask(); }
       return;
     }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); $("#find").focus(); $("#find").select(); return; }
@@ -1050,4 +1184,4 @@ function wire() {
 }
 
 wire();
-boot().catch((e) => toast(`Could not load: ${e.message}`, false, 10000));
+boot().catch((e) => { window.flight?.chip.remove(); $("#loading").hidden = true; toast(`I could not read the project: ${e.message}`, false, 10000); });

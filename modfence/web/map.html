@@ -3,35 +3,56 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Map · modfence</title>
+<meta name="color-scheme" content="light dark">
+<title>Map</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg transform='translate(1 .8)' fill='none' stroke='%23ff48b0' stroke-width='2.2' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M2 13.5H30M2 21.5H30'/%3E%3Cpath d='M5 28V10.5L7 7L9 10.5V28ZM14 28V9.5L16 6L18 9.5V28ZM23 28V10.5L25 7L27 10.5V28Z'/%3E%3C/g%3E%3Cpath d='M2 13.5H30M2 21.5H30' stroke='%2322201c' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M5 28V10.5L7 7L9 10.5V28ZM14 28V9.5L16 6L18 9.5V28ZM23 28V10.5L25 7L27 10.5V28Z' fill='%23fbf8f1' stroke='%2322201c' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="app.css">
+<script>
+/* A file's name clicked in the conversation travels here (a cross-document view transition, name "file-fly"). The map is
+   drawn only after its data arrives, so the name lands on this chip first; app.js then carries the chip to the file's box
+   (landOn), and the transition follows it there. Without a transition there is no chip and the box is simply picked. */
+addEventListener("pagereveal", (e) => {
+  const at = new URLSearchParams(location.hash.slice(1)).get("at");
+  if (!e.viewTransition || !at || window.mapReady) return;
+  const chip = document.createElement("span");
+  chip.className = "fly"; chip.textContent = at; chip.setAttribute("aria-hidden", "true");
+  (document.body || document.documentElement).append(chip);
+  window.flight = { chip };
+});
+</script>
 </head>
 <body>
-<header class="top" role="banner">
-  <div class="brand">
-    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><defs><filter id="pencil" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.3" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="1.1"/></filter></defs><g filter="url(#pencil)"><g class="mis" transform="translate(1 .8)"><path d="M2 13.5H30M2 21.5H30"/><path d="M5 28V10.5L7 7L9 10.5V28ZM14 28V9.5L16 6L18 9.5V28ZM23 28V10.5L25 7L27 10.5V28Z"/></g><path class="rail" d="M2 13.5H30M2 21.5H30"/><path class="pk" d="M5 28V10.5L7 7L9 10.5V28ZM14 28V9.5L16 6L18 9.5V28ZM23 28V10.5L25 7L27 10.5V28Z"/></g></svg>
-    <span class="name">modfence</span>
+
+<header class="top">
+  <div class="bar">
+    <div class="where">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path class="rail" d="M2.5 13.5h27M2.5 21.5h27"/><path class="post" d="M4.5 28V10.5L7.5 6l3 4.5V28zM13 28V9.5L16 5l3 4.5V28zM21.5 28V10.5l3-4.5 3 4.5V28z"/></svg>
+      <span class="sr">Project: </span><button type="button" id="project" class="project" aria-haspopup="true" aria-expanded="false" aria-controls="projects"></button>
+      <ul id="projects" class="projects" hidden></ul>
+    </div>
+    <nav class="switch" aria-label="Pages">
+      <a id="toAgent" href="/">Agent</a>
+      <a id="toMap" href="/map.html" aria-current="page">Map</a>
+    </nav>
+    <div class="tools">
+      <div class="search" role="search">
+        <label class="sr" for="find">Find a box by name</label>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.3"/><path d="m10.3 10.3 3.2 3.2"/></svg>
+        <input id="find" type="search" autocomplete="off" placeholder="Find a box" aria-controls="findlist" aria-expanded="false" aria-autocomplete="list">
+        <kbd>/</kbd>
+        <ul id="findlist" class="findlist" role="listbox" hidden></ul>
+      </div>
+    </div>
   </div>
-  <div class="proj"><button type="button" id="project" class="project" aria-haspopup="true" aria-expanded="false" aria-controls="projects"></button><ul id="projects" class="projects" hidden></ul></div>
-  <nav class="tabs2" aria-label="Pages"><a id="toAgent" class="tab2" href="/" title="What your agent is doing, and what it asks you">Agent</a><a class="tab2" aria-current="page" href="/map.html">Map</a></nav>
-  <span id="stats" class="stats mono"></span>
-  <div class="search" role="search">
-    <label class="sr" for="find">Find a module</label>
-    <input id="find" type="search" autocomplete="off" placeholder="Find module" aria-controls="findlist" aria-expanded="false" aria-autocomplete="list">
-    <kbd>/</kbd>
-    <ul id="findlist" class="findlist" role="listbox" hidden></ul>
-  </div>
+
+  <div class="status" id="runbar" role="status" aria-live="polite"></div>
 </header>
 
-<div class="runbar" id="runbar" hidden role="status" aria-live="polite"></div>
-
 <main class="stage" id="stage">
-  <div id="canvas" class="canvas" aria-label="Module graph">
-    <svg id="graph" role="group" aria-label="Modules and their imports">
+  <div id="canvas" class="canvas" aria-label="The project, as boxes and the links between them">
+    <svg id="graph" role="group" aria-label="The parts of the project and what they use">
       <defs>
-        <pattern id="hatch" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="11" height="11" class="hatch-bg"/><line x1="0" y1="0" x2="0" y2="11" class="hatch-line"/></pattern>
-        <pattern id="dots" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.4" class="dot-fill"/></pattern>
         <marker id="ah" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="arrow" d="M0 1.5L10 5L0 8.5L2.6 5z"/></marker>
         <marker id="ah-dep" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="arrow dep" d="M0 1.5L10 5L0 8.5L2.6 5z"/></marker>
         <marker id="ah-use" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="arrow use" d="M0 1.5L10 5L0 8.5L2.6 5z"/></marker>
@@ -40,10 +61,13 @@
     </svg>
   </div>
 
-  <div class="loading" id="loading" hidden><b>Reading the project</b><span>Every Python file, its imports and its history. A big project takes a few seconds the first time.</span></div>
-  <div class="legend" id="legend" aria-label="Legend"></div>
-  <nav class="crumbs" id="crumbs" aria-label="Open folder" hidden></nav>
-  <aside class="pick" id="pick" aria-label="Selected box" hidden></aside>
+  <div class="loading" id="loading" hidden><b>I&rsquo;m reading the project</b><span>Every Python file, its imports and its history. A big project takes me a few seconds the first time.</span></div>
+  <nav class="crumbs" id="crumbs" aria-label="Where you are in the project" hidden></nav>
+  <div class="foot" id="foot">
+    <div class="legend" id="legend" aria-label="Legend"></div>
+    <p class="facts"><span id="stats"></span><button type="button" class="text-btn" id="editparts" hidden>Edit parts</button></p>
+  </div>
+  <aside class="pick" id="pick" aria-label="The box you picked" hidden></aside>
 
   <form class="task" id="task" aria-label="A task for your agent" hidden onsubmit="return false"></form>
 </main>

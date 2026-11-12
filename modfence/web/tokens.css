@@ -147,3 +147,11 @@ button { -webkit-tap-highlight-color: transparent; }
   ::view-transition-group(*) { animation-duration: var(--dur-move); animation-timing-function: var(--spring); }
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--dur-fade); }
 }
+
+/* ---- added for the Map: depth for shapes drawn in SVG, where box-shadow does not apply. Used as `filter: var(--shadow-drop)`;
+   it is --shadow-1 said as a filter, so a box on the Map rests on the page like a bubble on the Agent page. ---- */
+:root { --shadow-drop: drop-shadow(0 1px 1px rgba(60, 48, 24, 0.07)) drop-shadow(0 3px 5px rgba(60, 48, 24, 0.09)); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --shadow-drop: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45)); }
+}
+:root[data-theme="dark"] { --shadow-drop: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45)); }
