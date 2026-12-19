@@ -350,6 +350,28 @@ class PurposeTest(unittest.TestCase):
 
 
 class ScopeGuardTest(unittest.TestCase):
+    def test_which_fence_and_which_place(self):
+        # mutation testing 2026-11-29: these branches had no test
+        d, other = project(), project()
+        scope_guard.arm(d, ["@module:core"], True, "core", hook=False, extra={"by": "person", "sessions": {"S": {"files": ["@module:api"]}}})
+        self.assertEqual(scope_guard.load_fence(d, "S"), (d, ["@module:core"], ["@module:core"]),
+                         "a fence the person set is everyone's, and a sealed one is the third part")
+        scope_guard.arm(d, ["@module:core"], False, "core", hook=False, extra={"by": "jit"})
+        self.assertEqual(scope_guard.load_fence(d, "S"), (d, ["@module:core"], None), "no place of its own: the project's")
+        with mock_env(MODFENCE_ROOT=other, MODFENCE_SCOPE="app/api", MODFENCE_FENCE="app/api", MODFENCE_SEAL="1"):
+            self.assertEqual(scope_guard.load_fence(d, "S"), (other, ["app/api"], ["app/api"]), "a run's variables win")
+        self.assertIsNone(scope_guard.load_fence(other), "no fence file, no fence")
+        scope_guard.arm(other, ["@module:api"], False, "api", hook=False, extra={"by": "jit"})
+        here = os.getcwd()
+        try:
+            os.chdir(d)  # a relative path is no place to look from: the session's folder is
+            self.assertEqual(scope_guard.fence_root({"cwd": other, "tool_input": {"file_path": "app/core/values.py"}}), other)
+        finally:
+            os.chdir(here)
+        plain = project()
+        os.makedirs(os.path.join(plain, ".git"))  # a main checkout with no fence: the session's project's fence applies
+        self.assertEqual(scope_guard.fence_root({"cwd": other, "tool_input": {"file_path": os.path.join(plain, "x.py")}}), other)
+
     def test_allowed(self):
         d = project()
         self.assertTrue(scope_guard.allowed("app/core/values.py", d, ["app/core"]))
@@ -360,6 +382,26 @@ class ScopeGuardTest(unittest.TestCase):
         self.assertFalse(scope_guard.allowed("app/corel/x.py", d, ["app/core"]), "prefix of a name is not inside")
         self.assertTrue(scope_guard.allowed("README.md", d, ["."]))
         self.assertFalse(scope_guard.allowed("app/core/values.py", d, ["."]), "root scope does not include subfolders")
+        fence, errors = os.path.join(d, scope_guard.FENCE_FILE), []
+
+        def rearm():
+            for k in range(150):
+                scope_guard._write_json(fence, {"files": ["app/core"] * (1 + k % 40), "by": "jit"})
+        scope_guard._write_json(fence, {"files": ["app/core"], "by": "jit"})
+        t = threading.Thread(target=rearm)
+        t.start()
+        while t.is_alive():
+            try:
+                scope_guard.load_fence(d)
+            except Exception as e:  # noqa: BLE001 - any error here fails the guard closed
+                errors.append(repr(e))
+        t.join()
+        self.assertEqual(errors[:1], [], "another conversation re-arming the fence never makes this one's guard fail")
+        if os.name == "nt":  # another drive: outside the project, never an error that blocks every edit (2026-11-19)
+            other = ("Z:" if os.path.splitdrive(d)[0].upper() != "Z:" else "Y:") + "/notes/x.py"
+            self.assertFalse(scope_guard.allowed(other, d, ["."]))
+            from modfence import activity
+            self.assertIsNone(activity._relto(other, d))
 
     def hook(self, event, scope, raw=None):
         env = dict(os.environ, MODFENCE_ROOT=self.d, MODFENCE_SCOPE=os.pathsep.join(scope))
@@ -847,7 +889,7 @@ class ModTest(unittest.TestCase):
                   "scale": {"pick": "full", "runs": 60}}
         mod.save_intent(d, "r1", intent)
         self.assertEqual(mod.wait(d, "r1", seconds=0)[0], 3, "no answer yet: the agent stops instead of guessing")
-        up, mod.page_up = mod.page_up, lambda port=8765: False
+        up, mod.page_up = mod.page_up, lambda: False
         try:
             t0 = time.time()
             code, text = mod.wait(d, "r1", seconds=30)
@@ -898,8 +940,8 @@ class ModTest(unittest.TestCase):
         os.remove(mod.intent_path(d, "r0"))
         ctx = mod.context(d)
         self.assertIn("runs=2", ctx)
-        self.assertIn("mod wait", ctx)
-        self.assertLess(len(ctx) // 4, 400, "the agent's context stays a few hundred tokens")
+        self.assertNotIn("mod wait", ctx, "the rules for stopping come only with a task that leaves a value open")
+        self.assertLess(len(ctx) // 4, 150, "a session's start note stays small (golden rule 8)")
         self.assertTrue(os.path.isfile(os.path.join(d, ".mod", ".gitignore")), ".mod stays out of git unless the person shares it")
 
 
@@ -917,7 +959,7 @@ class JitTest(unittest.TestCase):
     def hook(self, prompt):
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            self.jit.hook(json.dumps({"cwd": os.path.join(self.d, "app"), "prompt": prompt}))
+            self.jit.hook(json.dumps({"cwd": os.path.join(self.d, "app"), "prompt": "/modfence " + prompt}))
         return buf.getvalue()
 
     def test_the_task_fences_its_module_and_says_why(self):
@@ -930,7 +972,10 @@ class JitTest(unittest.TestCase):
         self.assertIsNotNone(scope_guard.decide({"tool_name": "Edit", "tool_input": {"file_path": "app/api/handlers.py"}}, self.d, f["files"]))
         self.assertIsNone(scope_guard.decide({"tool_name": "Write", "tool_input": {"file_path": ".mod/intents/x.mod"}}, self.d, f["files"]),
                           "an intent can always be written: TinyDB K3, the fence blocked the question and the agent guessed")
-        self.assertEqual(self.hook("continue"), "", "a follow-up names nothing: the fence it has stays")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.jit.hook(json.dumps({"cwd": self.d, "prompt": "continue"}))
+        self.assertEqual(buf.getvalue(), "", "a follow-up without /modfence is recorded, not told; the place it has stays")
         self.assertEqual(load(self.fence)["files"], ["@module:core"])
 
     def test_an_agent_you_run_yourself_gets_the_same_fence(self):
@@ -940,8 +985,8 @@ class JitTest(unittest.TestCase):
         self.assertEqual(f["modules"], ["core"])
         self.assertIn("double_value", f["context"])
         self.assertIsNone(modfence.check_edit(os.path.join(self.d, "app/core/values.py"), self.d))
-        self.assertIn("outside", modfence.check_edit("app/api/handlers.py", self.d))
-        self.assertEqual(scope_guard.pending_asks(self.d, ["@module:core"]), ["app/api/handlers.py"], "the map shows it as a request")
+        self.assertIsNone(modfence.check_edit("app/api/handlers.py", self.d), "a place the task picked is shown, not enforced")
+        self.assertEqual(scope_guard.crossed(self.d), ["app/api/handlers.py"], "the page shows it, with Undo")
 
     def test_a_module_is_found_by_its_own_name_and_purpose(self):
         # TinyDB probe 2026-11-11: "add an update operation toggle(field)" went to the table code, whose functions are
@@ -958,17 +1003,68 @@ class JitTest(unittest.TestCase):
         self.assertEqual(self.jit.choose(self.jit.candidates(self.d, task + ". Do not run the tests; only read and edit the code.")),
                          self.jit.choose(self.jit.candidates(self.d, task)))
 
-    def test_a_task_fence_is_soft_and_a_person_fence_is_hard(self):
-        # five ways the picker guessed wrong denied the right edit and failed the task (2026-11-11): the person chose soft
+    def test_a_task_picks_where_to_start_and_only_a_person_fence_blocks(self):
+        # a deny costs a turn, and a wrong pick failed whole tasks: a place the task picked is shown, not enforced (rule 4)
         import modfence
         modfence.fence_for("double_value should respect the limit when doubling a value", os.path.join(self.d, "app"))
-        first = modfence.check_edit("app/api/handlers.py", self.d)
-        self.assertIn("say why", first, "first try: denied, with a way through")
-        self.assertIsNone(modfence.check_edit("app/api/handlers.py", self.d), "second try at the same file: through")
-        self.assertEqual(scope_guard.crossed(self.d), ["app/api/handlers.py"], "and recorded")
+        self.assertIsNone(modfence.check_edit("app/api/handlers.py", self.d), "outside the picked place: through at once")
+        self.assertIsNone(modfence.check_edit("app/api/handlers.py", self.d))
+        self.assertEqual(scope_guard.crossed(self.d), ["app/api/handlers.py"], "recorded once, for the page and its Undo")
         scope_guard.arm(self.d, ["@module:core"], False, "core")  # the person's own fence
         self.assertIn("outside", modfence.check_edit("app/cli/main.py", self.d))
         self.assertIn("outside", modfence.check_edit("app/cli/main.py", self.d) or "", "a person's fence stays hard")
+
+    def test_two_conversations_in_one_checkout_keep_their_own_place(self):
+        from modfence import mod
+        write(os.path.join(self.d, "app/api/handlers.py"), '"""Handlers."""\ndef handle_request(req):\n    """Answer a request as json."""\n    return req\n')
+        say = lambda sid, prompt: self.jit.hook(json.dumps({"cwd": self.d, "session_id": sid, "prompt": "/modfence " + prompt}))
+        with contextlib.redirect_stdout(io.StringIO()):
+            say("A", "double_value should respect the limit when doubling a value")
+            say("B", "handle_request should answer the request as json")
+        self.assertEqual(scope_guard.load_fence(self.d, "A")[1], ["@module:core"], "B's task did not move A's place")
+        self.assertEqual(scope_guard.load_fence(self.d, "B")[1], ["@module:api"])
+        api = os.path.join(self.d, "app/api/handlers.py")
+        self.assertIsNotNone(scope_guard.ask_cross(self.d, "app/api/handlers.py", "A"), "api is outside A's place: asked")
+        self.assertIsNone(scope_guard.decide({"session_id": "B", "tool_name": "Edit", "tool_input": {"file_path": api}}, self.d,
+                                             scope_guard.load_fence(self.d, "B")[1]), "inside B's, and A's question holds not B")
+        iid = next(i["id"] for i in mod.intents(self.d) if i["id"].startswith("cross-api"))
+        self.assertEqual(mod.owner(self.d, mod.load_intent(self.d, iid) | {"id": iid}), "A")
+        mod.answer(self.d, iid, {"kind": "pick", "index": 0}, None, "q1")
+        self.assertIsNone(scope_guard.ask_cross(self.d, "app/api/handlers.py", "A"))
+        places = load(self.fence)["sessions"]
+        self.assertEqual((places["A"]["approved"], places["B"]["approved"]), (["api"], []), "a yes for A is A's alone")
+
+    def test_a_crossing_question_answered_in_words_and_asked_by_a_subagent(self):
+        # independent review 2026-11-29: a chat answer closed the module for good; a subagent was told to wait
+        from modfence import activity, mod
+        write(os.path.join(self.d, "app/api/handlers.py"), '"""Handlers."""\ndef handle_request(req):\n    return req\n')
+        say = lambda prompt: self.jit.hook(json.dumps({"cwd": self.d, "session_id": "S", "prompt": prompt}))
+        with contextlib.redirect_stdout(io.StringIO()):
+            say("/modfence double_value should respect the limit when doubling a value")
+        sub = scope_guard.ask_cross(self.d, "app/api/handlers.py", "S", sub=True)
+        self.assertIn("tell the agent that started you", sub)
+        q = next(i for i in mod.intents(self.d) if i["id"].startswith("cross-api"))
+        self.assertEqual((q["questions"][0]["ask"], q["session"]), ("May I change api? I started in core.", "S"), "where it started, by name")
+        self.assertNotIn("run_in_background", sub, "a subagent cannot wait in the background")
+        api = os.path.join(self.d, "app/api/handlers.py")
+        held = scope_guard._held(self.d, [api], "S", sub=True)
+        self.assertIn("tell the agent that started you", held)
+        with contextlib.redirect_stdout(io.StringIO()):
+            say("yes, go ahead and change handle_request in app/api too")  # the answer, in the chat
+        self.assertEqual(load(self.fence)["files"], ["@module:core"], "an answer is no new task: the place stays")
+        self.assertIsNone(scope_guard.ask_cross(self.d, "app/api/handlers.py", "S"), "the agent read the answer: it goes on")
+        self.assertIsNone(scope_guard.ask_cross(self.d, "app/api/handlers.py", "S"), "and not closed for good")
+        iid = next(i["id"] for i in mod.intents(self.d) if i["id"].startswith("cross-api"))
+        mod.save_intent(self.d, iid, {**mod.load_intent(self.d, iid), "status": "answered", "choice": {"kind": "own", "text": "only the docstring"}})
+        self.assertIn("only the docstring", scope_guard.ask_cross(self.d, "app/api/handlers.py", "S"), "the person's own words: said once")
+        self.assertIsNone(scope_guard.ask_cross(self.d, "app/api/handlers.py", "S"), "then the agent follows them")
+        # an intent written by a shell command has an owner too
+        mod.save_intent(self.d, "by-shell", {"words": "w", "questions": [{"id": "q1", "ask": "a?", "options": [{"name": "x"}, {"name": "y"}]}]})
+        activity.append(*activity.record({"session_id": "T", "cwd": self.d, "tool_name": "Bash",
+                                          "tool_input": {"command": "cat > .mod/intents/by-shell.mod"}}))
+        self.assertEqual(mod.owner(self.d, mod.load_intent(self.d, "by-shell") | {"id": "by-shell"}), "T")
+        self.assertIsNone(scope_guard._held(self.d, [api], "S"), "T's question holds not S")
+        self.assertEqual([i["id"] for i in mod.intents(self.d, 1)], ["by-shell"], "the newest only, read alone")
 
     def test_the_story_is_what_the_hooks_saw_and_its_state(self):
         from modfence import mod, receipt, story
@@ -987,10 +1083,33 @@ class JitTest(unittest.TestCase):
         self.assertEqual([e["kind"] for e in ev], ["task", "fence", "ask", "answer"])
         self.assertEqual(ev[-1]["text"], "make it 100")
         with contextlib.redirect_stdout(io.StringIO()):
-            receipt.hook(json.dumps({"cwd": self.d, "session_id": "s", "last_assistant_message": "Done. The limit holds."}))
+            receipt.stopped(json.dumps({"cwd": self.d, "session_id": "s", "last_assistant_message": "Done. The limit holds."}))
         ev = story.events(self.d)
         self.assertEqual((ev[-1]["kind"], ev[-1]["words"]), ("stop", "Done. The limit holds."))
         self.assertEqual(story.state(ev, True), "stopped")
+        story.add(self.d, "receipt", "s", ok=True, files=1, changed=["core"], used_by=[], broken=[], new=[], outside=[], tests=[], text="")
+        self.assertEqual(story.state(story.events(self.d), True), "stopped", "the receipt lands after the stop: still stopped")
+
+    def test_an_answer_after_the_wait_ran_out_is_held_until_the_next_message(self):
+        # the page said "I'm working" with typing dots for 15 minutes after a late answer: the agent had stopped waiting
+        from datetime import datetime, timedelta
+        from modfence import mod, story
+        self.hook("double_value should respect the limit when doubling a value")
+        t0 = datetime.now().astimezone() - timedelta(seconds=200)
+        iso = lambda d: d.isoformat(timespec="seconds")
+        q = {"words": "the limit", "candidates": [{"name": "a", "evidence": "x"}, {"name": "b", "evidence": "y"}],
+             "status": "waiting", "waiting_at": iso(t0), "wait_s": 110}
+        mod.save_intent(self.d, "q1", q)
+        self.assertEqual(story.state(story.events(self.d), True), "asked")
+        mod.answer(self.d, "q1", {"kind": "pick", "index": 0})  # 200 s after it started waiting 110 s: nobody reads it
+        self.assertEqual(story.state(story.events(self.d), True), "answered", "the answer waits for the next message")
+        self.assertEqual(story.state(story.events(self.d), False), "answered", "whether or not the session is still active")
+        mod.undelivered(self.d)  # the next prompt hook hands it over
+        self.assertEqual(story.state(story.events(self.d), True), "working")
+        # an answer that came while it was still waiting is read by the agent itself: it is at work
+        mod.save_intent(self.d, "q2", {**q, "waiting_at": iso(t0 + timedelta(seconds=150)),
+                                       "status": "answered", "choice": {"kind": "pick", "index": 1, "at": iso(t0 + timedelta(seconds=160))}})
+        self.assertEqual(story.state(story.events(self.d), True), "working")
 
     def test_an_open_question_holds_edits_until_the_answer(self):
         # TinyDB probe: with no shell to wait in, the agent wrote its intent and edited the code anyway
@@ -1028,7 +1147,11 @@ class JitTest(unittest.TestCase):
         self.assertEqual(load(self.fence)["files"], ["@module:cli"])
         scope_guard.disarm(self.d)
         os.remove(os.path.join(self.d, "MODULES.md"))
-        self.assertEqual(self.hook("double_value should respect the limit"), "", "no MODULES.md: the hook stays out of the way")
+        self.assertIn("not following", self.hook("double_value should respect the limit"), "no modules: the person who asked is told")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.jit.hook(json.dumps({"cwd": self.d, "prompt": "double_value should respect the limit"}))
+        self.assertEqual(buf.getvalue(), "", "not asked for: silent")
 
 
 class FencePluginTest(unittest.TestCase):
@@ -1077,14 +1200,52 @@ class FencePluginTest(unittest.TestCase):
         self.assertEqual((edit(d, "app/core/values.py"), edit(d, "app/api/handlers.py")), (0, 2), "agent 1 holds core")
         self.assertEqual((edit(wt, "app/core/values.py"), edit(wt, "app/api/handlers.py")), (2, 0), "agent 2 holds the rest")
 
+    def test_a_worktree_is_its_own_project_on_its_main_checkouts_map(self):
+        # .mod is git-ignored, so an agent's worktree (.claude/worktrees/x) had no map and was filed under the main checkout
+        from modfence import activity, jit, mod, modules
+        d = project()
+        modules.save(d, [{"name": "core", "purpose": "Values.", "paths": ["app/core/"]}, {"name": "api", "paths": ["app/api/"]}])
+        write(os.path.join(d, ".gitignore"), ".mod/\n.modfence/\n")
+        write(os.path.join(d, "app/core/values.py"), '"""Values."""\ndef double_value(x):\n    """Double a value."""\n    return 2 * x\n')
+        git = lambda *a: subprocess.run(["git", "-C", d, *a], capture_output=True, check=True)
+        git("init", "-q", "-b", "main"); git("add", "-A")
+        git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "base")
+        wt = os.path.join(d, ".claude", "worktrees", "x")
+        git("worktree", "add", "-q", "-b", "worktree-x", wt)
+        self.assertFalse(os.path.exists(os.path.join(wt, ".mod")), "the map is not in git")
+        self.assertEqual(os.path.normcase(activity.main_checkout(wt)), os.path.normcase(d))
+        self.assertIsNone(activity.main_checkout(d), "a main checkout has a .git folder")
+        sub = os.path.join(d, "vendor", "lib")
+        os.makedirs(sub)
+        write(os.path.join(sub, ".git"), "gitdir: ../../.git/modules/lib\n")
+        self.assertIsNone(activity.main_checkout(sub), "a submodule's .git file is no worktree")
+        self.assertEqual(activity.project_of(os.path.join(wt, "app", "core")), wt, "its own project, not the main checkout")
+        self.assertEqual([m["name"] for m in modules.load(wt)], ["core", "api"], "on the main checkout's map")
+        with contextlib.redirect_stdout(io.StringIO()):
+            jit.hook(json.dumps({"cwd": wt, "session_id": "w", "prompt": "/modfence double_value should double a value"}))
+        self.assertTrue(os.path.isfile(os.path.join(wt, ".modfence", "fence.json")), "its fence is its own")
+        self.assertFalse(os.path.exists(os.path.join(d, ".modfence", "fence.json")), "and the main checkout has none")
+        self.assertTrue(mod.has_project(wt))
+        os.remove(os.path.join(wt, ".modfence", "fence.json"))
+        scope_guard.arm(d, ["@module:api"], False, "api", hook=False)  # the main checkout's own fence
+        ev = {"cwd": wt, "tool_name": "Edit", "tool_input": {"file_path": os.path.join(wt, "app", "core", "values.py")}}
+        self.assertEqual(os.path.normcase(scope_guard.fence_root(ev)), os.path.normcase(os.getcwd()), "not fenced by the checkout around it")
+        ev_main = {**ev, "cwd": d}  # the session sits in the main checkout and edits the worktree's file
+        self.assertEqual(os.path.normcase(scope_guard.fence_root(ev_main)), os.path.normcase(wt), "the file's own checkout")
+        from modfence import steer
+        steer.apply(d, "block", "core")  # closed on the main checkout's map
+        self.assertIn("does not want core changed", scope_guard._closed(ev), "closed in its worktree too")
+
     def test_the_plugin_points_at_files_that_exist(self):
         root = os.path.dirname(HERE)
         for f in (".claude-plugin/plugin.json", ".claude-plugin/marketplace.json", "hooks/hooks.json"):
             load(os.path.join(root, f))  # valid JSON
         hooks = analyze.read_text(os.path.join(root, "hooks", "hooks.json"))
-        self.assertIn("plugin/cli.py\\\" guard", hooks)
-        self.assertIn("plugin/cli.py\\\" receipt --hook", hooks)
-        for f in ("plugin/cli.py", "commands/receipt.md", "commands/fence.md"):
+        args = [x["args"] for g in load(os.path.join(root, "hooks", "hooks.json"))["hooks"].values() for x in g[0]["hooks"]]
+        self.assertIn(["-S", "${CLAUDE_PLUGIN_ROOT}/plugin/cli.py", "guard"], args, "no shell in between: python runs the hook")
+        self.assertIn(["-S", "${CLAUDE_PLUGIN_ROOT}/plugin/cli.py", "receipt", "--hook"], args)
+        self.assertEqual(sorted(os.listdir(os.path.join(root, "commands"))), ["modfence.md"], "one command, kept simple")
+        for f in ("plugin/cli.py", "commands/modfence.md"):
             self.assertTrue(os.path.exists(os.path.join(root, f)), f)
 
 
@@ -1177,8 +1338,603 @@ class ReceiptTest(unittest.TestCase):
         hook = lambda ev: (lambda buf: (contextlib.redirect_stdout(buf).__enter__(), receipt.hook(json.dumps(ev)), buf.getvalue())[2])(io.StringIO())
         self.assertEqual(hook({"cwd": d}), "", "no MODULES.md: the hook leaves the project alone")
         write(os.path.join(d, "MODULES.md"), "# Modules\n\n## core\n- app/core/\n\n## rest\n- app/\n")
-        self.assertEqual(json.loads(hook({"cwd": d}))["decision"], "block")
-        self.assertEqual(hook({"cwd": d, "stop_hook_active": True}), "", "the second stop goes through")
+        self.assertEqual(hook({"cwd": d}), "", "a break never sends the agent back: a second round costs more than reading it")
+        from modfence import story
+        r = [e for e in story.events(d) if e["kind"] == "receipt"][-1]
+        self.assertEqual((r["ok"], len(r["new"])), (False, 1), "the page shows the break instead")
+
+
+class MindTest(unittest.TestCase):
+    """The Agent page's mind map: computed from what the hooks saw, at no token cost (golden rule 8)."""
+
+    def setUp(self):
+        from modfence import jit
+        self.jit, self.d = jit, project()
+        write(os.path.join(self.d, "MODULES.md"), "# Modules\n\n## core\nValues.\n- app/core/\n\n## api\n- app/api/\n\n## cli\n- app/cli/\n")
+        write(os.path.join(self.d, "app/core/values.py"),
+              '"""Values."""\nLIMIT = 3\n\ndef double_value(x):\n    """Double a value, capped at the limit."""\n    return min(2 * x, LIMIT)\n')
+
+    def prompt(self, text):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.jit.hook(json.dumps({"cwd": self.d, "session_id": "s", "prompt": "/modfence " + text}))
+        return json.loads(buf.getvalue() or "{}").get("hookSpecificOutput", {}).get("additionalContext") or ""
+
+    def act(self, tool, cwd=None, **ti):
+        from modfence import activity
+        root, line = activity.record({"session_id": "s", "cwd": cwd or self.d, "tool_name": tool, "tool_input": ti})
+        if root:
+            activity.append(root, line)
+        return root, line
+
+    def test_the_rules_for_stopping_come_only_with_words_that_leave_a_value_open(self):
+        clear = self.prompt("double_value should respect the limit when doubling a value")
+        self.assertIn("likely start", clear)
+        self.assertNotIn("mod wait", clear)
+        self.assertLess(len(clear) // 4, 100, "a clear task costs the place and the ask for a task list with its choices")
+        self.assertIn("mod wait", self.prompt("make the limit bigger when doubling a value"))
+        self.assertNotIn("mod wait", self.prompt("make the limit 5 when doubling a value"), "a number settles it")
+        from modfence import activity
+        activity.deactivate("s")  # the task before has ended
+        self.assertEqual(self.prompt("把上限调大一点"), "", "no word of it is in the code: not followed (tasks are written in English)")
+
+    def test_each_tool_call_is_one_line_in_the_project_it_touched(self):
+        root, line = self.act("Read", file_path=os.path.join(self.d, "app/core/values.py"))
+        self.assertEqual((root, line["op"], line["path"]), (self.d, "read", "app/core/values.py"))
+        elsewhere = tempfile.mkdtemp(prefix="modfence-else-")
+        _dirs.append(elsewhere)
+        root, line = self.act("Edit", cwd=elsewhere, file_path=os.path.join(self.d, "app/api/handlers.py"))
+        self.assertEqual((root, line["op"], line["elsewhere"]), (self.d, "edit", elsewhere), "a session started elsewhere is seen")
+        self.assertEqual(self.act("Read", cwd=elsewhere, file_path=os.path.join(elsewhere, "x.py")), (None, None), "not a project")
+        self.assertEqual(self.act("Bash", command="python -m pytest -q", description="Run the tests")[1]["label"], "Run the tests")
+        line = self.act("Bash", command="git diff && cat app/core/values.py && echo ---", description="Show the values")[1]
+        self.assertEqual(line["files"], ["app/core/values.py"], "a file a command prints is a file it read")
+
+    def test_the_map_grows_branches_by_module_and_steps_fade_when_done(self):
+        from modfence import mind
+        self.prompt("double_value should respect the limit when doubling a value")
+        m = mind.build(self.d, active=True)
+        self.assertEqual([(b["id"], b["status"]) for b in m["branches"]], [("core", "next")], "where it will start, before it gets there")
+        self.act("TodoWrite", todos=[{"content": "Read the limit", "status": "in_progress"}, {"content": "Cap the double", "status": "pending"}])
+        self.act("Read", file_path=os.path.join(self.d, "app/core/values.py"))
+        self.act("Grep", pattern="double_value", path=self.d)
+        self.act("TodoWrite", todos=[{"content": "Read the limit", "status": "completed"}, {"content": "Cap the double", "status": "in_progress"}])
+        self.act("Edit", file_path=os.path.join(self.d, "app/api/handlers.py"))
+        m = mind.build(self.d, active=True)
+        self.assertEqual([(s["text"], s["status"]) for s in m["steps"]], [("Read the limit", "completed"), ("Cap the double", "in_progress")])
+        b = {x["id"]: x for x in m["branches"]}
+        self.assertEqual((b["core"]["status"], b["core"]["steps"], b["core"]["read"]), ("done", [0], 1), "its step is done: it fades")
+        self.assertEqual((b["api"]["status"], b["api"]["steps"], b["api"]["outside"]), ("active", [1], True))
+        self.assertEqual(m["looks"][0]["label"], "double_value", "a search of the whole project hangs on the centre")
+
+    def test_a_decision_is_asked_one_round_at_a_time(self):
+        from modfence import mind, mod
+        self.prompt("make the limit bigger")
+        opts = lambda a, b: [{"name": a, "evidence": "app/core/values.py:2"}, {"name": b, "evidence": "the user's words"}]
+        intent = {"words": "make the limit bigger", "questions": [
+            {"id": "q1", "ask": "Which limit?", "options": opts("LIMIT", "per call")},
+            {"id": "q2", "ask": "How big?", "after": ["q1"], "options": opts("5", "10")}]}
+        self.assertEqual(mod.problems(intent), [])
+        self.assertTrue(mod.problems({**intent, "questions": [{**intent["questions"][1], "after": ["q9"]}]}), "after: only earlier ids")
+        mod.save_intent(self.d, "t1", {**intent, "status": "waiting", "waiting_at": story_now(), "wait_s": 110})
+        qs = mind.build(self.d, active=True)["decision"]["questions"]
+        self.assertEqual([q["status"] for q in qs], ["open", "later"])
+        self.assertRaises(ValueError, mod.answer, self.d, "t1", {"kind": "pick", "index": 0}, None, "q2")
+        mod.answer(self.d, "t1", {"kind": "pick", "index": 0}, None, "q1")
+        self.assertNotEqual(mod.load_intent(self.d, "t1")["status"], "answered", "one round left")
+        self.assertEqual([q["status"] for q in mind.build(self.d, active=True)["decision"]["questions"]], ["answered", "open"])
+        mod.answer(self.d, "t1", {"kind": "pick", "index": 1}, None, "q2")
+        i = mod.load_intent(self.d, "t1")
+        self.assertEqual(i["status"], "answered")
+        self.assertIn('Which limit?: The user picked: "LIMIT"; How big?: The user picked: "10"', mod.reply(i))
+
+    def test_a_hook_set_twice_runs_once(self):
+        cli = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "plugin", "cli.py")
+        ev = json.dumps({"session_id": "dup", "cwd": self.d, "tool_name": "Read", "tool_use_id": "u-%f" % time.time(),
+                         "tool_input": {"file_path": os.path.join(self.d, "app/core/values.py")}})
+        for _ in range(2):
+            subprocess.run([sys.executable, "-S", cli, "act"], input=ev, capture_output=True, text=True, cwd=self.d)
+        from modfence import activity
+        self.assertEqual(len([a for a in activity.acts(self.d) if a["session"] == "dup"]), 1)
+
+
+    def test_hooks_read_utf8_on_every_platform(self):
+        # Windows read Claude Code's UTF-8 as GBK: a Chinese last message crashed the Stop hook (2026-11-12, real session)
+        cli = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "plugin", "cli.py")
+        ev = {"session_id": "zh-%f" % time.time(), "cwd": self.d, "last_assistant_message": "改好了，测试通过。"}
+        p = subprocess.run([sys.executable, "-S", cli, "receipt", "--stop"], input=json.dumps(ev, ensure_ascii=False).encode("utf-8"),
+                           capture_output=True, cwd=self.d)
+        self.assertEqual(p.returncode, 0, p.stderr.decode("utf-8", "replace"))
+        from modfence import story
+        self.assertEqual([e["words"] for e in story.events(self.d) if e["kind"] == "stop"], ["改好了，测试通过。"])
+
+
+    def test_a_session_started_elsewhere_follows_the_project_its_task_names(self):
+        # 2026-11-12: a session opened in another folder said "work the project named mistune in D:\...\clones": nothing showed
+        from modfence import activity, story
+        parent, elsewhere = os.path.dirname(self.d), tempfile.mkdtemp(prefix="modfence-else-")
+        _dirs.append(elsewhere)
+        name = os.path.basename(self.d)
+        self.assertEqual(activity.named_project(f"in {parent} work on the project named {name}, please"), self.d)
+        self.assertIsNone(activity.named_project("tidy up the code"))
+        sid = "far-%f" % time.time()
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.jit.hook(json.dumps({"cwd": elsewhere, "session_id": sid, "prompt": f"/modfence {parent} work the project named {name}: double_value should respect the limit"}))
+        self.assertIn("likely start", buf.getvalue())
+        self.assertEqual(activity.attached(sid), self.d)
+        root, line = activity.record({"session_id": sid, "cwd": elsewhere, "tool_name": "Bash", "tool_input": {"command": "ls", "description": "List files"}})
+        self.assertEqual((root, line["label"]), (self.d, "List files"), "a command with no file still lands in the project")
+        story.stopped(json.dumps({"cwd": elsewhere, "session_id": sid, "last_assistant_message": "Done."}))
+        self.assertEqual([e["kind"] for e in story.events(self.d) if e.get("session") == sid], ["task", "fence", "stop"])
+        self.assertIn("--project", buf.getvalue() + self.prompt_far(sid, elsewhere), "the wait command works from any folder")
+
+    def prompt_far(self, sid, cwd):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.jit.hook(json.dumps({"cwd": cwd, "session_id": sid, "prompt": "/modfence make the limit bigger"}))
+        return buf.getvalue()
+
+
+    def test_the_first_edit_in_another_part_asks_the_person(self):
+        from modfence import activity, mod
+        cli = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "plugin", "cli.py")
+        sid, env = "cross-%f" % time.time(), dict(os.environ, MODFENCE_PORT="1")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.jit.hook(json.dumps({"cwd": self.d, "session_id": sid, "prompt": "/modfence double_value should respect the limit"}))
+        edit = lambda: subprocess.run([sys.executable, "-S", cli, "guard"], capture_output=True, text=True, cwd=self.d, env=env, input=json.dumps(
+            {"session_id": sid, "cwd": self.d, "tool_name": "Edit", "tool_use_id": "e%f" % time.time(),
+             "tool_input": {"file_path": os.path.join(self.d, "app/api/handlers.py")}}))
+        elsewhere = os.path.join(tempfile.mkdtemp(), "notes.py")
+        p = subprocess.run([sys.executable, "-S", cli, "guard"], capture_output=True, text=True, cwd=self.d, env=env, input=json.dumps(
+            {"session_id": sid, "cwd": self.d, "tool_name": "Write", "tool_input": {"file_path": elsewhere}}))
+        self.assertEqual((p.returncode, p.stdout), (0, ""), "a file outside the project is no part of it: a picked place lets it through")
+        self.assertIn("asked before you change api", edit().stdout)
+        iid = next(i["id"] for i in mod.intents(self.d) if i["id"].startswith("cross-api"))
+        mod.answer(self.d, iid, {"kind": "pick", "index": 2}, None, "q1")  # tell me why first
+        self.assertIn("mod why", edit().stdout)
+        with contextlib.redirect_stdout(io.StringIO()), mock_env(MODFENCE_PORT="1"):
+            mod.main(["why", "--project", self.d, iid, "the", "handler", "doubles", "too"])
+        q = mod.load_intent(self.d, iid)["questions"][0]
+        self.assertTrue(q["ask"].endswith("Why: the handler doubles too"))
+        self.assertEqual(len(q["options"]), 2, "asked again, yes or no")
+        mod.answer(self.d, iid, {"kind": "pick", "index": 0}, None, "q1")
+        p = edit()
+        self.assertEqual((p.returncode, p.stdout), (0, ""), "yes: the edit goes through")
+        self.assertEqual(scope_guard.crossed(self.d), ["app/api/handlers.py"], "and is recorded, for Undo")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.jit.hook(json.dumps({"cwd": self.d, "session_id": "another", "prompt": "rename nothing, just look"}))
+        self.assertTrue(any(e.get("on") for e in __import__("modfence.story").story.events(self.d) if e.get("session") == "another"),
+                        "said once, the whole project is followed: another conversation in it too")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.jit.hook(json.dumps({"cwd": self.d, "session_id": sid, "prompt": "/modfence off"}))
+        self.assertFalse(activity.active(sid) or activity.project_on(self.d))
+
+
+class TitleTest(unittest.TestCase):
+    def test_a_task_is_shown_in_a_few_words(self):
+        from modfence.mind import title
+        self.assertEqual(title("In D:\\x\\clones, the project named mistune: find where heading ids are made. Change nothing."),
+                         "Find where heading ids are made")
+        self.assertEqual(title("D:\\x work the project named mistune in this folder, for me, how to redesign the flow /modfence"),
+                         "How to redesign the flow")
+        self.assertTrue(title("a b c d e f g h i").endswith("\u2026"), "at most seven words")
+
+    def test_the_wait_runs_in_the_background_until_the_person_answers(self):
+        from modfence import mod
+        self.assertIn("--seconds 3600", mod.wait_cmd("."))
+        self.assertIn("run_in_background", mod.PROTOCOL)
+
+
+class ProjectHistoryTest(unittest.TestCase):
+    def test_the_project_map_keeps_every_module_and_its_whole_history(self):
+        from modfence import activity, mind
+        d = project()
+        write(os.path.join(d, "MODULES.md"), "# Modules\n\n## core\nValues.\n- app/core/\n\n## api\n- app/api/\n\n## cli\n- app/cli/\n")
+        line = lambda i: json.dumps({"at": "2026-11-12T10:00:%02d-05:00" % (i % 60), "session": "s", "tool": "Edit", "op": "edit",
+                                     "path": "app/core/values.py", "label": ""}) + "\n"
+        activity.fold(d, [line(i) for i in range(5)])  # five edits trimmed from acts.jsonl long ago
+        root, l = activity.record({"session_id": "s", "cwd": d, "tool_name": "Edit", "tool_input": {"file_path": os.path.join(d, "app/core/values.py")}})
+        activity.append(root, l)
+        mods = {m["id"]: m for m in mind.build(d, active=True)["project"]["modules"]}
+        self.assertEqual(sorted(mods), ["api", "cli", "core"], "every module, touched or not")
+        self.assertEqual((mods["core"]["edits"], mods["api"]["edits"]), (6, 0), "folded history plus the recent line")
+
+
+class GoalsTest(unittest.TestCase):
+    def test_goals_grow_into_one_tree_with_steps_and_decisions(self):
+        from modfence import activity, goals, jit, mind, mod, story
+        d = project()
+        write(os.path.join(d, "MODULES.md"), "# Modules\n\n## core\nValues.\n- app/core/\n")
+        for text in ("/modfence double should cap at the limit", "<task-notification>done</task-notification>", "keep going"):
+            with contextlib.redirect_stdout(io.StringIO()):
+                jit.hook(json.dumps({"cwd": d, "session_id": "g", "prompt": text}))
+        root, line = activity.record({"session_id": "g", "cwd": d, "tool_name": "TodoWrite", "tool_input": {"todos": [
+            {"content": "Read the limit", "status": "completed"}, {"content": "Cap double", "status": "in_progress"}]}})
+        activity.append(root, line)
+        mod.save_intent(d, "q1", {"words": "the cap", "status": "answered", "delivered": True, "choice": {"kind": "pick", "index": 1},
+                                  "candidates": [{"name": "3", "evidence": "x"}, {"name": "5", "evidence": "y"}]})
+        self.assertFalse(goals.is_goal("keep going") or goals.is_goal("<agent-message from='x'>"))
+        story.stopped(json.dumps({"cwd": d, "session_id": "g", "last_assistant_message": "Capped double at 5. Tests pass.\n\nOutcome: Capped double at 5."}))
+        before = sorted(os.listdir(os.path.join(d, ".modfence")))
+        tree = mind.build(d, active=False)["goals"]
+        self.assertEqual(sorted(os.listdir(os.path.join(d, ".modfence"))), before, "viewing writes nothing")
+        self.assertEqual(len(tree), 1, "follow-ups and system messages are not goals")
+        g = tree[0]
+        self.assertEqual((g["title"], g["state"], g["outcome"], g["said"]), ("Double should cap at the limit", "done", "I changed no code.", "Capped double at 5"))
+        self.assertEqual([s["text"] for s in g["steps"]], ["Read the limit", "Cap double"])
+        self.assertEqual([(x["ask"], x["answer"], x["step"]) for x in g["decisions"]], [("the cap", "5", 1)],
+                         "a decision hangs on the step the agent was on when it asked")
+        self.assertEqual(len(goals.archived(d)), 1, "folded into one line at the stop")
+        story.add(d, "steer", None, act="direction", text="said after it ended")
+        self.assertEqual(mind.build(d, active=False)["goals"][0]["steers"], [], "what the person says after a goal ended is not its")
+
+    def test_a_question_stays_on_its_own_conversations_goal(self):
+        from modfence import jit, mind, mod
+        d = project()
+        write(os.path.join(d, "MODULES.md"), "# Modules\n\n## core\nValues.\n- app/core/\n")
+        for sid, text in (("A", "double should cap at the limit"), ("B", "handle should log the value")):
+            with contextlib.redirect_stdout(io.StringIO()):
+                jit.hook(json.dumps({"cwd": d, "session_id": sid, "prompt": text}))
+        time.sleep(1.05)  # the story keeps time to the second
+        mod.save_intent(d, "qa", {"words": "the cap", "session": "A", "asked_at": story_now(),
+                                  "questions": [{"id": "q1", "ask": "which cap?", "options": [{"name": "3"}, {"name": "5"}]}]})
+        g = {x.get("session"): x for x in mind.build(d, active=True)["goals"]}
+        self.assertEqual([x["ask"] for x in g["A"]["decisions"]], ["which cap?"], "A asked after B's task began: still A's")
+        self.assertEqual(g["B"]["decisions"], [])
+
+
+class ObjectiveTest(unittest.TestCase):
+    """The person's objective, checked by evidence from the code (the 2026-11-17 eval: the page showed the agent's own
+    plan and statuses, lost half of a two-part request, and never showed values or silent choices)."""
+
+    def test_the_request_is_split_into_what_was_asked(self):
+        from modfence.objective import asks
+        self.assertEqual(asks("Raise the discount threshold to 150, show the number of items in each line, and rename "
+                              "total to sum. Change nothing else."),
+                         ["Raise the discount threshold to 150", "show the number of items in each line", "rename total to sum"])
+        self.assertEqual(asks("/modfence make the price cache last longer"), ["make the price cache last longer"])
+
+    def test_each_part_is_checked_by_the_change_with_values_and_choices(self):
+        from modfence import objective
+        d = tempfile.mkdtemp(prefix="modfence-obj-")
+        _dirs.append(d)
+        write(os.path.join(d, "cache.py"), "TTL = 600\nTHRESHOLD = 100\n\ndef get(k):\n    return k\n")
+        for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
+            subprocess.run(["git", *args], cwd=d, capture_output=True)
+        self.assertEqual(objective.check(d, "make the cache last longer", [], [], False)["outcome"], "I changed no code.")
+        write(os.path.join(d, "cache.py"), "TTL = 1200\nTHRESHOLD = 150\n\ndef get(k):\n    return k\n\ndef evict(k):\n    return f'{k} (gone)'\n")
+        steps = [{"text": "Raise the cache TTL", "status": "completed"}, {"text": "Run the tests", "status": "completed"},
+                 {"text": "Chose: TTL 1200 seconds", "status": "completed"}]
+        o = objective.check(d, "make the cache last longer, raise the threshold to 150 and add evict", ["cache.py"], steps, False)
+        self.assertEqual([i["done"] for i in o["asks"]], [True, True, True])
+        self.assertEqual({v["name"]: (v["before"], v["after"], v["source"]) for v in o["values"]},
+                         {"TTL": (600, 1200, "chose"), "THRESHOLD": (100, 150, "you")})
+        self.assertIn("TTL = 1200", o["choices"]["found"])
+        self.assertEqual(o["choices"]["noted"], ["TTL 1200 seconds"])
+        self.assertNotIn("TTL = 1200", o["choices"]["unnoted"], "noted by the agent: not flagged")
+        self.assertIn('text "{k} (gone)"', o["choices"]["unnoted"], "a new text format the person never wrote, not noted")
+        test_step = next(s for s in o["steps"] if "tests" in s["text"])
+        self.assertIs(test_step["proof"], False, "it said it ran the tests; nothing ran")
+        self.assertTrue(o["outcome"].startswith("Added evict() in cache.py") and o["outcome"].endswith("No tests ran."))
+
+    def test_tests_before_the_last_edit_are_stale_and_steers_say_when_handed_over(self):
+        # borrowed checks (docs/RELATED_WORK.md): Saidran's "Stale" verdict, Mindwalk's "edits after the last verify",
+        # Inject's delivery log
+        from modfence import activity, jit, mind, story
+        d = project()
+        write(os.path.join(d, "MODULES.md"), "# Modules\n\n## core\nValues.\n- app/core/\n")
+        for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
+            subprocess.run(["git", *args], cwd=d, capture_output=True)
+        with contextlib.redirect_stdout(io.StringIO()):
+            jit.hook(json.dumps({"cwd": d, "session_id": "z", "prompt": "/modfence double the limit in core values"}))
+        path = os.path.join(d, "app", "core", "values.py")
+
+        def act(tool, ti, **ev):
+            time.sleep(1.05)  # acts are stamped to the second
+            activity.append(*activity.record({"session_id": "z", "cwd": d, "tool_name": tool, "tool_input": ti, **ev}))
+        act("TodoWrite", {"todos": [{"content": "Double the limit in app/core/values.py", "status": "completed"},
+                                    {"content": "Run the tests and make sure they pass", "status": "completed"}]})
+        act("Bash", {"command": "python -m pytest", "description": "Run tests"})
+        with open(path, "a", encoding="utf-8") as f:
+            f.write("\nLIMIT = 20\n")
+        act("Edit", {"file_path": path})
+        time.sleep(1.05)
+        story.add(d, "steer", None, act="direction", text="keep the old name")
+        g = mind.build(d, active=True)["goals"][-1]
+        tests = next(s for s in g["objective"]["steps"] if "tests" in s["text"])
+        self.assertEqual(tests["proof"], "stale", "the tests ran, then the code changed")
+        self.assertTrue(g["objective"]["outcome"].endswith("Tests last ran before the last edit."))
+        self.assertIs(g["steers"][-1]["got"], False, "no tool call since: not handed over yet")
+        act("Read", {"file_path": path}, agent_id="sub1")  # a subagent shares the session id but never takes the note
+        act("TodoWrite", {"todos": [{"content": "Explore the cache", "status": "in_progress"}]}, agent_id="sub1")
+        self.assertEqual([s["text"] for s in mind.build(d, active=True)["steps"]][:1], ["Double the limit in app/core/values.py"],
+                         "a subagent's own task list does not replace the goal's steps")
+        self.assertNotIn("Explore the cache", json.dumps(mind.build(d, active=True)["goals"][-1]))
+        self.assertIs(mind.build(d, active=True)["goals"][-1]["steers"][-1]["got"], False)
+        act("Read", {"file_path": path})
+        self.assertIs(mind.build(d, active=True)["goals"][-1]["steers"][-1]["got"], True)
+
+    def test_no_false_evidence(self):
+        # the v2 rescoring (2026-11-17) found: modfence's own question file counted as a change, reading steps marked
+        # contradicted, test data listed as a choice, a constant called a function, f-strings broken into fragments
+        from modfence import objective
+        d = tempfile.mkdtemp(prefix="modfence-obj-")
+        _dirs.append(d)
+        write(os.path.join(d, "cache.py"), "TTL = 600\n")
+        os.makedirs(os.path.join(d, "tests"))
+        write(os.path.join(d, "tests", "test_cache.py"), "def test_a():\n    assert 1\n")
+        for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
+            subprocess.run(["git", *args], cwd=d, capture_output=True)
+        os.makedirs(os.path.join(d, ".mod", "intents"))
+        write(os.path.join(d, ".mod", "intents", "q.mod"), "{}")
+        steps = [{"text": "Read cache.py to find the TTL", "status": "completed"}, {"text": "Write a test for the cache", "status": "pending"}]
+        o = objective.check(d, "make the cache last longer", [".mod/intents/q.mod"], steps, False, ["cache.py"])
+        self.assertEqual((o["outcome"], [i["done"] for i in o["asks"]]), ("I changed no code.", [False]), "its own question file is not a change")
+        self.assertEqual(o["current"], [{"name": "TTL", "path": "cache.py", "value": 600}], "nothing changed: the value as it is")
+        self.assertIs(o["steps"][0]["proof"], True, "the file was read")
+        self.assertIsNone(o["steps"][1]["serves"], "a test the person never asked for is the agent's addition")
+        judged = objective.check(d, "make the cache bigger", [], [{"text": "Work out whether bigger has a target", "status": "completed"},
+                                                                  {"text": "Write the question file", "status": "completed"},
+                                                                  {"text": "Run the tests", "status": "in_progress"}], False)
+        self.assertEqual([s["proof"] for s in judged["steps"]], [None, None, None], "a judgment leaves nothing to check: unknown, not false")
+        self.assertTrue(judged["outcome"].endswith("No tests ran."), "planned, not run, whatever its status")
+        write(os.path.join(d, "cache.py"), "TTL = 900\n\ndef show(n):\n    return f'{n} items left'\n")
+        write(os.path.join(d, "tests", "test_cache.py"), "def test_a():\n    assert 'pen'\n")
+        o = objective.check(d, "make the cache last longer", ["cache.py", "tests/test_cache.py"], [], False)
+        self.assertIn('text "{n} items left"', o["choices"]["found"])
+        self.assertFalse(any("pen" in c for c in o["choices"]["found"]), "test data is not a choice")
+        self.assertIn("Changed TTL 600 to 900", o["outcome"])
+        self.assertNotIn("TTL()", " ".join(i for a in o["asks"] for i in a["evidence"]))
+        # v4 (2026-11-17): "Add a docs entry in docs/usage.rst and test_cache.py" counted as done because its words met
+        # the cache change; a step that names its files is done only when those files changed
+        steps = [{"text": "Add docs entry in docs/usage.rst for the cache", "status": "completed"},
+                 {"text": "Edit cache.py to show the count", "status": "completed"}]
+        o = objective.check(d, "make the cache last longer", ["cache.py"], steps, False)
+        self.assertEqual([s["proof"] for s in o["steps"]], [False, True])
+        o = objective.check(d, "show the count", [], [{"text": "Edit cache.py to show the count", "status": "completed"}], False)
+        self.assertIs(o["steps"][0]["proof"], False, "v5 t6: 'Edit report/daily.py' marked done, nothing changed")
+
+    def test_a_new_or_removed_constant_is_worded_plainly(self):
+        from modfence import objective
+        d = tempfile.mkdtemp(prefix="modfence-obj-")
+        _dirs.append(d)
+        write(os.path.join(d, "cache.py"), "TTL = 600\n")
+        for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
+            subprocess.run(["git", *args], cwd=d, capture_output=True)
+        write(os.path.join(d, "cache.py"), "MAX_ITEMS = 99\n")
+        o = objective.check(d, "cap the cache items", ["cache.py"], [], False)
+        self.assertIn("Added MAX_ITEMS = 99. Removed TTL.", o["outcome"])
+        self.assertNotIn("None", o["outcome"] + " ".join(o["asks"][0]["evidence"]), "never 'Changed MAX_ITEMS None to 99'")
+        self.assertIn("new MAX_ITEMS = 99", o["asks"][0]["evidence"])
+
+
+class SteerTest(unittest.TestCase):
+    """The person acts on the map while the agent works; the agent gets it before its next step."""
+
+    def setUp(self):
+        from modfence import activity, jit
+        self.d, self.sid = project(), "steer-%f" % time.time()
+        write(os.path.join(self.d, "MODULES.md"), "# Modules\n\n## core\nValues.\n- app/core/\n\n## api\n- app/api/\n")
+        with contextlib.redirect_stdout(io.StringIO()):
+            jit.hook(json.dumps({"cwd": self.d, "session_id": self.sid, "prompt": "/modfence double should cap at the limit"}))
+        self.assertTrue(activity.project_on(self.d))
+        self.cli = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "plugin", "cli.py")
+
+    def hook(self, name, tool, agent_id=None, **ti):
+        ev = {"session_id": self.sid, "cwd": self.d, "tool_name": tool, "tool_use_id": "t%f" % time.time(), "tool_input": ti}
+        p = subprocess.run([sys.executable, "-S", self.cli, name], capture_output=True, text=True, cwd=self.d, env=dict(os.environ, MODFENCE_PORT="1"),
+                           input=json.dumps({**ev, "agent_id": agent_id} if agent_id else ev))
+        return json.loads(p.stdout)["hookSpecificOutput"] if p.stdout.strip() else {}
+
+    def test_a_sentence_on_a_module_reaches_the_agent_before_its_next_step(self):
+        from modfence import steer
+        steer.apply(self.d, "note", "core", "use the existing LIMIT")
+        self.assertIn("about core: use the existing LIMIT", self.hook("nudge", "Read", file_path="app/core/values.py")["additionalContext"])
+        self.assertEqual(self.hook("nudge", "Read", file_path="app/core/values.py"), {}, "once")
+        steer.apply(self.d, "note", "core", "keep the old name")
+        self.assertEqual(self.hook("nudge", "Read", agent_id="sub1", file_path="app/core/values.py"), {}, "a subagent leaves it")
+        self.assertEqual(self.hook("guard", "Edit", agent_id="sub1", file_path=os.path.join(self.d, "app/core/values.py")), {})
+        self.assertIn("keep the old name", self.hook("nudge", "Read", file_path="app/core/values.py")["additionalContext"])
+        from modfence import story  # two conversations in one checkout: a note goes to the one whose goal the person acted on
+        steer.apply(self.d, "note", "core", "for the other one", session="other")
+        self.assertEqual(self.hook("nudge", "Read", file_path="app/core/values.py"), {}, "not this conversation's")
+        self.assertIsNone(story.take_notices(self.d, "nobody"), "only another conversation's notes: none, not empty text")
+        self.assertIn("for the other one", story.take_notices(self.d, "other"))
+        self.assertIsNone(story.take_notices(self.d, "other"), "once")
+        self.assertEqual([f for f in os.listdir(os.path.join(self.d, ".modfence")) if f.startswith("notices.jsonl.")], [],
+                         "the file a hook took the notes into is gone (mutation testing 2026-11-29)")
+        steer.apply(self.d, "steps", steps=["read the limit", "cap double"])
+        self.assertIn("1. read the limit 2. cap double", self.hook("nudge", "Grep", pattern="x")["additionalContext"])
+        from modfence import jit
+        steer.apply(self.d, "note", "core", "only for the other one", session="other")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            jit.hook(json.dumps({"cwd": self.d, "session_id": self.sid, "prompt": "/modfence double should cap at the limit"}))
+        self.assertNotIn("only for the other one", buf.getvalue(), "a new message takes only its own conversation's notes")
+        self.assertIn("only for the other one", story.take_notices(self.d, "other"))
+
+    def test_each_conversation_owns_its_questions_and_its_pause(self):
+        from modfence import activity, mod, steer
+        ask = lambda **who: {"words": "w", "questions": [{"id": "q1", "ask": "a?", "options": [{"name": "x"}, {"name": "y"}]}], **who}
+        mod.save_intent(self.d, "q-a", ask(session="A"))
+        code = os.path.join(self.d, "app/core/values.py")
+        self.assertIsNone(scope_guard._held(self.d, [code], "B"), "A's question never holds B")
+        self.assertIn("q-a", scope_guard._held(self.d, [code], "A"))
+        self.assertIsNone(mod.answer_in_chat(self.d, "do it", "B"), "B's message never answers A")
+        self.assertNotEqual(mod.load_intent(self.d, "q-a").get("status"), "answered")
+        self.assertEqual(mod.answer_in_chat(self.d, "do it", "A"), "q-a")
+        # an intent the agent wrote itself: its owner is the conversation whose Write made the file
+        mod.save_intent(self.d, "q-b", ask())
+        activity.append(*activity.record({"session_id": "B", "cwd": self.d, "tool_name": "Write",
+                                          "tool_input": {"file_path": os.path.join(self.d, ".mod/intents/q-b.mod")}}))
+        for tool, path in (("Read", ".mod/intents/q-b.mod"), ("Edit", "app/core/values.py")):  # A looks at it, A edits elsewhere
+            activity.append(*activity.record({"session_id": "A", "cwd": self.d, "tool_name": tool,
+                                              "tool_input": {"file_path": os.path.join(self.d, path)}}))
+        self.assertEqual(mod.owner(self.d, mod.load_intent(self.d, "q-b") | {"id": "q-b"}), "B", "the Write that made it, no other act")
+        self.assertEqual(mod.open_intent(self.d)["id"], "q-b", "no conversation given: every question counts")
+        self.assertEqual([i["id"] for i in mod.mine(self.d, None)], ["q-b", "q-a"], "all of them, newest first, when no first is given")
+        self.assertIsNone(scope_guard._held(self.d, [code], "A"))
+        self.assertIn("q-b", scope_guard._held(self.d, [code], "B"))
+        self.assertIsNone(mod.undelivered(self.d, "B"), "still waiting: no answer to hand over")
+        mod.answer(self.d, "q-b", {"kind": "pick", "index": 0}, None, "q1")
+        self.assertIsNone(mod.undelivered(self.d, "A"), "B's answer is not A's")
+        self.assertIn("q-b", mod.undelivered(self.d, "B"))
+        self.assertIs(mod.load_intent(self.d, "q-b").get("delivered"), True, "handed over: kept, marked read")
+        self.assertIsNone(mod.undelivered(self.d, "B"), "once")
+        mod.save_intent(self.d, "q-c", ask(session="C"))  # C's only question, so it is C's newest
+        self.assertEqual(mod.open_intent(self.d, "C")["id"], "q-c")
+        old = time.time() - mod.OPEN_FOR - 5
+        os.utime(mod.intent_path(self.d, "q-c"), (old, old))
+        self.assertIsNone(mod.open_intent(self.d, "C"), "unanswered for half an hour: it no longer holds the agent")
+        steer.apply(self.d, "pause", session="other")  # the pause goes to the conversation the person paused
+        self.assertEqual(self.hook("nudge", "Read", file_path="app/core/values.py"), {}, "this one goes on")
+        pid = steer._pause(self.d, "other")
+        self.assertIsNotNone(pid)
+        self.assertEqual(steer._pause(self.d), pid, "no conversation given: any pause")
+        mod.save_intent(self.d, "q-o", ask(session="other"))
+        self.assertEqual(steer._pause(self.d, "other"), pid, "a newer question is no pause")
+        os.utime(mod.intent_path(self.d, pid), (old, old))
+        self.assertIsNone(steer._pause(self.d, "other"), "a pause nobody lifted for half an hour no longer holds")
+        steer.apply(self.d, "pause", session=self.sid)
+        sub = self.hook("nudge", "Read", agent_id="sub1", file_path="app/core/values.py")
+        self.assertEqual(sub["permissionDecision"], "deny")
+        self.assertIn("tell the agent that started you", sub["permissionDecisionReason"], "a subagent cannot wait: its caller does")
+        self.assertNotIn("run_in_background", sub["permissionDecisionReason"])
+        self.assertIn("run_in_background", self.hook("nudge", "Read", file_path="app/core/values.py")["permissionDecisionReason"])
+
+    def test_a_message_the_system_put_in_the_chat_is_no_task_and_no_answer(self):
+        from modfence import jit, mod
+        fence = load(os.path.join(self.d, ".modfence", "fence.json"))
+        mod.save_intent(self.d, "q-1", {"words": "w", "questions": [{"id": "q1", "ask": "a?", "options": [{"name": "x"}, {"name": "y"}]}]})
+        note = ("<task-notification>\n<task-id>b1</task-id>\n<status>failed</status>\n<summary>Background command "
+                "\"Restart the api handlers page\" failed with exit code 4</summary>\n</task-notification>")
+        with contextlib.redirect_stdout(io.StringIO()):
+            jit.hook(json.dumps({"cwd": self.d, "session_id": self.sid, "prompt": note}))
+        self.assertEqual(load(os.path.join(self.d, ".modfence", "fence.json"))["files"], fence["files"], "the place stays")
+        self.assertNotEqual(mod.load_intent(self.d, "q-1").get("status"), "answered", "the system cannot answer for the person")
+
+    def test_a_pause_holds_the_agent_until_the_person_says_how_to_go_on(self):
+        from modfence import mod, steer
+        steer.apply(self.d, "pause")
+        held = self.hook("nudge", "Read", file_path="app/core/values.py")
+        self.assertEqual(held["permissionDecision"], "deny")
+        iid = next(i["id"] for i in mod.intents(self.d) if i["id"].startswith("pause-"))
+        self.assertEqual(self.hook("nudge", "Bash", command=f"{mod.wait_cmd(self.d)} {iid}"), {}, "its wait is never held")
+        from modfence import mind
+        d = mind.build(self.d, active=True)["decision"]
+        self.assertEqual((d["id"], d["by"], d["kind"], d["module"]), (iid, "modfence", "pause", None), "the page hangs it on the card")
+        mod.answer(self.d, iid, {"kind": "own", "text": "skip the tests"}, None, "q1")
+        self.assertEqual(self.hook("nudge", "Read", file_path="app/core/values.py"), {}, "answered: it goes on")
+
+    def test_a_module_closed_on_the_map_is_closed_for_every_conversation(self):
+        from modfence import steer
+        steer.apply(self.d, "block", "api")
+        self.assertEqual(self.hook("guard", "Edit", file_path=os.path.join(self.d, "app/api/handlers.py"))["permissionDecision"], "deny")
+        steer.apply(self.d, "allow", "api")
+        out = self.hook("guard", "Edit", file_path=os.path.join(self.d, "app/api/handlers.py"))
+        self.assertNotIn("permissionDecision", out, "opened: it goes through, no question either")
+        self.assertIn("lets you change api", out.get("additionalContext", ""), "and the agent is told why")
+
+
+class TwoConversationsTest(unittest.TestCase):
+    def test_two_conversations_are_two_trees_of_modules(self):
+        from modfence import activity, jit, mind
+        d = project()
+        write(os.path.join(d, "MODULES.md"), "# Modules\n\n## core\nValues.\n- app/core/\n\n## api\n- app/api/\n")
+        for sid, task in (("one", "double should cap at the limit"), ("two", "handle should log the value")):
+            with contextlib.redirect_stdout(io.StringIO()):
+                jit.hook(json.dumps({"cwd": d, "session_id": sid, "prompt": task}))
+        for sid, path, op in (("one", "app/core/values.py", "Edit"), ("one", "app/api/handlers.py", "Read"), ("two", "app/api/handlers.py", "Edit")):
+            root, line = activity.record({"session_id": sid, "cwd": d, "tool_name": op, "tool_input": {"file_path": os.path.join(d, path)}})
+            activity.append(root, line)
+        m = mind.build(d, active=True)
+        self.assertEqual([t["session"] for t in m["trees"]], ["two", "one"], "newest first, drawn side by side")
+        self.assertEqual(m["shared"], ["api"])
+        b = {x["id"]: x for x in m["trees"][1]["branches"]}
+        self.assertEqual((b["core"]["verb"], b["api"]["verb"]), ("changing", "reading"), "both at work now")
+        self.assertNotIn("files", b["core"], "the map stays at modules: files are the human-coding level")
+        self.assertEqual(m["overlap"], [], "one read the file the other changed: no overlap")
+        root, line = activity.record({"session_id": "one", "cwd": d, "tool_name": "Edit", "tool_input": {"file_path": os.path.join(d, "app/api/handlers.py")}})
+        activity.append(root, line)
+        m = mind.build(d, active=True)
+        self.assertEqual(m["overlap"], [{"path": "app/api/handlers.py", "sessions": ["one", "two"]}], "both changed it: said before any merge")
+        self.assertEqual([t["overlap"] for t in m["trees"]], [["app/api/handlers.py"]] * 2, "on both trees")
+        from modfence import mod
+        mod.save_intent(d, "q-one", {"words": "w", "session": "one", "questions": [{"id": "q1", "ask": "a?", "options": [{"name": "x"}, {"name": "y"}]}]})
+        rows = {r["session"]: r for r in mind.needs(d, mind.build(d, active=True))}
+        self.assertEqual((rows["one"]["kind"], rows["one"]["intent"], rows["two"]["kind"]), ("asking", "q-one", "overlap"),
+                         "the one asking you, and the other one only for the shared file")
+        self.assertEqual(rows["two"]["files"], ["app/api/handlers.py"])
+
+    def test_who_needs_you_now_is_a_fixed_order(self):
+        # hand-written rows, no randomness: the rule is in mind.order's docstring and here
+        from modfence import mind
+        now = 10_000.0
+        row = lambda name, kind, size=0, ago=0: {"session": name, "kind": kind, "size": size, "since": now - ago}
+        rows = [row("working", "working", ago=5), row("big", "asking", 3, 100), row("small", "asking", 1, 50),
+                row("old", "asking", 5, mind.WAITED + 1), row("paused", "paused", ago=1), row("review", "review", ago=9)]
+        self.assertEqual([r["session"] for r in mind.order(rows, now)], ["old", "small", "big", "paused", "review", "working"],
+                         "waiting on you first, the smallest answer first, but a long wait goes ahead")
+        edge = [row("edge", "asking", 5, mind.WAITED), row("small", "asking", 1, 50)]
+        self.assertEqual([r["session"] for r in mind.order(edge, now)], ["small", "edge"], "exactly WAITED is not yet a long wait")
+
+    def test_each_kind_of_need_comes_from_its_own_rule(self):
+        # hand-written trees (the shape mind.build draws) and intents: one conversation per kind, no model
+        from modfence import mind, mod
+        d, now = project(), time.time() - 100  # "now" is the caller's, not the clock's
+        q = lambda sid, **kv: {"words": "w", "questions": [{"id": "q1", "ask": "a?", "options": [{"name": "x"}, {"name": "y"}]},
+                                                           {"id": "q2", "ask": "b?", "after": ["q1"], "options": [{"name": "x"}]}],
+                               **({"session": sid} if sid else {}), **kv}
+        mod.save_intent(d, "nobodys", q(None))  # whose nobody can tell: the newest conversation's
+        mod.save_intent(d, "p", q("paused", kind="pause"))
+        mod.save_intent(d, "a", q("answered", status="answered"))
+        mod.save_intent(d, "r", q("review", status="answered", delivered=True))
+        mod.save_intent(d, "old", q("working"))
+        mod.save_intent(d, "both-q", q("both"))
+        mod.save_intent(d, "both-p", q("both", kind="pause"))
+        at = lambda iid, t: os.utime(os.path.join(d, mod.DIR, "intents", iid + ".mod"), (t, t))
+        at("old", now - mod.OPEN_FOR - 500)  # a question nobody answered in time no longer holds anyone
+        at("p", now - 30), at("both-q", now - 20), at("both-p", now - 10)  # "both" paused after it asked
+        tree = lambda sid, state="stopped", **kv: {"session": sid, "state": state, "branches": [], "last": now - 7, **kv}
+        out = {"outside": True}
+        m = {"trees": [tree("newest", "working", task={"title": "cap the limit"}), tree("paused", "working"), tree("both", "working"),
+                       tree("answered"), tree("overlap", overlap=["f.py"]),
+                       tree("crossed", branches=[{"outside": True, "undone": True}, out]),
+                       tree("undone", branches=[{"outside": True, "undone": True}]),
+                       tree("review", receipt={"x": 1}), tree("said", words="it is done"),
+                       tree("working", "working", receipt={"x": 1}),
+                       tree("stopped", branches=[{"outside": False}]), {**tree("never"), "last": None}]}
+        rows = {r["session"]: r for r in mind.needs(d, m, now)}
+        self.assertEqual({k: r["kind"] for k, r in rows.items()},
+                         {"newest": "asking", "paused": "paused", "both": "asking", "answered": "answered", "overlap": "overlap",
+                          "crossed": "crossed", "undone": "stopped", "review": "review", "said": "review", "working": "working",
+                          "stopped": "stopped", "never": "stopped"})
+        self.assertEqual((rows["newest"]["intent"], rows["newest"]["size"]), ("nobodys", 1), "only q1 can be answered now")
+        self.assertEqual((rows["paused"]["intent"], rows["paused"]["size"], rows["paused"]["since"]), ("p", 0, now - 30),
+                         "a pause is no question to size; it waits since it was made")
+        self.assertEqual((rows["both"]["intent"], rows["both"]["since"]), ("both-q", now - 20), "the question, not the newer pause")
+        self.assertEqual((rows["working"]["since"], rows["never"]["since"]), (now - 7, now), "else since its last act, else now")
+        self.assertAlmostEqual(rows["newest"]["since"], os.path.getmtime(os.path.join(d, mod.DIR, "intents", "nobodys.mod")))
+        self.assertEqual((rows["newest"]["task"], rows["paused"]["task"]), ("cap the limit", ""))
+        self.assertEqual((rows["overlap"]["files"], rows["working"]["files"]), (["f.py"], []))
+        self.assertEqual([r["kind"] for r in mind.order(list(rows.values()))][:3], ["asking", "asking", "paused"], "now defaults to the clock")
+
+
+@contextlib.contextmanager
+def mock_env(**kv):
+    old = {k: os.environ.get(k) for k in kv}
+    os.environ.update(kv)
+    try:
+        yield
+    finally:
+        for k, v in old.items():
+            os.environ.pop(k) if v is None else os.environ.__setitem__(k, v)
+
+
+def story_now():
+    from modfence import story
+    return story.now()
 
 
 class WebTest(unittest.TestCase):
@@ -1315,6 +2071,23 @@ class ServerTest(unittest.TestCase):
         cls.httpd.shutdown()
         cls.httpd.server_close()
 
+    def test_hooks_find_the_page_not_another_program(self):
+        from http.server import SimpleHTTPRequestHandler
+        from modfence import mod
+        other = server.ThreadingHTTPServer(("127.0.0.1", 0), SimpleHTTPRequestHandler)
+        threading.Thread(target=other.serve_forever, daemon=True).start()
+        old = os.environ.get("MODFENCE_PORT")
+        try:
+            os.environ["MODFENCE_PORT"] = str(self.port)
+            self.assertEqual(mod.page_port(), self.port)
+            os.environ["MODFENCE_PORT"] = str(other.server_address[1])
+            self.assertIsNone(mod.page_port())
+            self.assertFalse(mod.page_up())
+        finally:
+            other.shutdown()
+            other.server_close()
+            os.environ.pop("MODFENCE_PORT") if old is None else os.environ.__setitem__("MODFENCE_PORT", old)
+
     def req(self, method, path, body=None, headers=None):
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
         h = {"Host": f"127.0.0.1:{self.port}", "Content-Type": "application/json"}
@@ -1336,6 +2109,9 @@ class ServerTest(unittest.TestCase):
             self.assertEqual(s, 200, page)
         self.assertIn("agent.js", self.req("GET", "/")[1])
         self.assertIn("app.js", self.req("GET", "/map.html")[1])
+        s, data = self.req("GET", "/api/needs")
+        self.assertEqual(s, 200)
+        self.assertIsInstance(json.loads(data)["needs"], list, "who needs you now: a list, in order")
 
     def test_the_agent_page_gets_the_story_and_an_undo_puts_a_file_back(self):
         from modfence import jit, story
@@ -1344,10 +2120,9 @@ class ServerTest(unittest.TestCase):
         write(os.path.join(d, "app/core/values.py"), '"""Values."""\nLIMIT = 3\n\ndef double_value(x):\n    return min(2 * x, LIMIT)\n')
         i = json.loads(self.req("POST", "/api/projects/add", {"path": d}, {"X-Modfence": "1"})[1])["i"]
         with contextlib.redirect_stdout(io.StringIO()):
-            jit.hook(json.dumps({"cwd": d, "session_id": "s1", "prompt": "double_value should respect the limit when doubling a value"}))
+            jit.hook(json.dumps({"cwd": d, "session_id": "s1", "prompt": "/modfence double_value should respect the limit when doubling a value"}))
         before = open(os.path.join(d, "app/api/handlers.py"), encoding="utf-8").read()
-        self.assertIn("say why", jit.check_edit("app/api/handlers.py", d))
-        self.assertIsNone(jit.check_edit("app/api/handlers.py", d), "second try: through")
+        self.assertIsNone(jit.check_edit("app/api/handlers.py", d), "outside the picked place: through, and recorded")
         write(os.path.join(d, "app/api/handlers.py"), "broken = True\n")  # the agent's edit
         self.assertIsNone(jit.check_edit("app/api/handlers.py", d), "a file it crossed into stays open for this task")
         ev = json.loads(self.req("GET", f"/api/story?p={i}")[1])
@@ -1373,11 +2148,11 @@ class ServerTest(unittest.TestCase):
         self.assertTrue(ev[-1]["undone"] and not ev[-1]["can_undo"])
         # a new task: the file the person took back stays closed, until they name it themselves
         with contextlib.redirect_stdout(io.StringIO()):
-            jit.hook(json.dumps({"cwd": d, "session_id": "s1", "prompt": "double_value should respect the limit again when doubling a value"}))
+            jit.hook(json.dumps({"cwd": d, "session_id": "s1", "prompt": "/modfence double_value should respect the limit again when doubling a value"}))
         self.assertIn("undid your earlier edit", jit.check_edit("app/api/handlers.py", d))
         with contextlib.redirect_stdout(io.StringIO()):
-            jit.hook(json.dumps({"cwd": d, "session_id": "s1", "prompt": "double_value: respect the limit when doubling a value, and fix handlers.py too"}))
-        self.assertIn("say why", jit.check_edit("app/api/handlers.py", d), "named by the person: soft again, and the old crossing is history")
+            jit.hook(json.dumps({"cwd": d, "session_id": "s1", "prompt": "/modfence double_value: respect the limit when doubling a value, and fix handlers.py too"}))
+        self.assertIsNone(jit.check_edit("app/api/handlers.py", d), "named by the person: open again")
 
     def test_a_small_project_saves_its_boxes_as_its_modules(self):
         # 12 boxes or fewer get no roles or areas, so "Save modules" had nothing to save and the hooks never started
@@ -1404,19 +2179,23 @@ class ServerTest(unittest.TestCase):
         self.assertEqual((s_, json.loads(data)["line"]), (200, "tidy the handlers"))
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):  # the task's words point at core; the person pointed at api
-            jit.hook(json.dumps({"cwd": d, "session_id": "s1", "prompt": "double_value should respect the limit when doubling a value"}))
+            jit.hook(json.dumps({"cwd": d, "session_id": "s1", "prompt": "/modfence double_value should respect the limit when doubling a value"}))
         self.assertIn("the user picked where this task belongs: api", json.loads(buf.getvalue())["hookSpecificOutput"]["additionalContext"])
         f = load(os.path.join(d, ".modfence", "fence.json"))
         self.assertEqual((f["files"], f["by"], f["pending"]), (["@module:api"], "map", False))
         self.assertIsNone(jit.check_edit("app/api/handlers.py", d))
-        self.assertIn("say why", jit.check_edit("app/core/values.py", d), "soft, as a fence picked from the task")
-        self.assertIsNone(jit.check_edit("app/core/values.py", d))
+        self.assertIsNone(jit.check_edit("app/core/values.py", d), "shown, not enforced, as a place picked from the task")
         ev = json.loads(self.req("GET", f"/api/story?p={i}")[1])["events"]
         self.assertEqual([(e["kind"], e.get("by")) for e in ev], [("task", None), ("fence", "map"), ("cross", None)])
 
     def test_a_new_agent_session_is_followed(self):
-        # an agent session in a project the page has not opened: the hook reports it, the server adds it, the page follows
+        # only projects the person opened: a bench's sessions in scratch copies once filled the page (2026-11-12)
+        stranger = project()
+        s, data = self.req("POST", "/api/activity", {"root": stranger, "session": "s0", "event": "start"}, {"X-Modfence": "1"})
+        self.assertEqual((s, json.loads(data)), (200, {"ignored": True}))
+        self.assertNotIn(stranger, [p["path"] for p in json.loads(self.req("GET", "/api/projects")[1])["projects"]])
         other = project()
+        self.req("POST", "/api/projects/add", {"path": other}, {"X-Modfence": "1"})
         scope_guard.arm(other, ["@module:app/core"], False, "core", hook=False, extra={"by": "jit"})
         s, data = self.req("POST", "/api/activity", {"root": other, "session": "s1", "event": "start"}, {"X-Modfence": "1"})
         self.assertEqual(s, 200, data)
