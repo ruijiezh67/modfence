@@ -14,9 +14,10 @@ body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows:
 /* ---------- header: the Agent page's, rule for rule (agent.css), so the two pages are one surface ---------- */
 .bar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--s-3); height: 56px; padding-inline: var(--gutter); }
 .where { position: relative; display: flex; align-items: center; gap: var(--s-2); margin: 0; min-width: 0; font-size: var(--t-ui); font-weight: var(--w-bold); letter-spacing: -0.005em; }
-.mark { flex: none; width: 20px; height: 20px; }
-.mark .rail { fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; }
-.mark .post { fill: var(--ink); stroke: var(--ink); stroke-width: 1; stroke-linejoin: round; }
+.mark { flex: none; width: 24px; height: 24px; }
+.mark .mis { fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; } /* riso misregistration */
+.mark .rail { stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; }
+.mark .pk { fill: var(--paper-raised); stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; }
 
 .switch { display: inline-flex; padding: 3px; border-radius: var(--r-pill); background: var(--wash); }
 .switch a {
@@ -26,6 +27,9 @@ body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows:
 }
 .switch a:hover { color: var(--ink); }
 .switch a[aria-current="page"] { background: var(--paper-raised); color: var(--ink); box-shadow: var(--shadow-1); view-transition-name: switch-thumb; }
+/* on dark paper the raised sheet is the pill's own tone: the thumb takes the pressed wash instead, so it still reads */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .switch a[aria-current="page"] { background: var(--wash-2); } }
+:root[data-theme="dark"] .switch a[aria-current="page"] { background: var(--wash-2); }
 /* the agent waits for an answer on the other page: the one pink mark in the header, inside the pill so nothing moves */
 .switch a.waiting::after {
   content: ""; position: absolute; right: 5px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%;
@@ -92,8 +96,9 @@ body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows:
 .status .now::before {
   content: ""; display: none; width: 0.4em; height: 0.4em; margin-right: 0.44em; border-radius: 50%; background: var(--accent); vertical-align: 0.13em;
 }
-.status[data-state="working"] .now::before, .status[data-state="new"] .now::before { display: inline-block; }
-.status[data-state="new"] .now::before { animation: ping 2.4s var(--ease-out) infinite; } /* it is your move */
+.status:is([data-state="working"], [data-state="new"], [data-state="asking"], [data-state="asked"], [data-state="answered"]) .now::before { display: inline-block; }
+.status:is([data-state="new"], [data-state="asking"]) .now::before { animation: ping 2.4s var(--ease-out) infinite; } /* it is your move */
+.status[data-state="asked"] .now::before { background: none; box-shadow: inset 0 0 0 1.5px var(--accent); } /* as on the Agent page: it stopped waiting */
 .status .sub { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); }
 .status .sub.quiet { color: var(--ink-3); font-size: var(--t-small); }
 .status .num { color: var(--ink); font-weight: var(--w-medium); font-variant-numeric: tabular-nums; }
@@ -103,15 +108,16 @@ body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows:
   transition: text-decoration-color var(--dur-fade) var(--ease-out);
 }
 .status .others:hover { text-decoration-color: currentColor; }
+.status .others.also { color: var(--ink-3); font-weight: var(--w-regular); text-decoration-color: var(--hair-2); } /* where else I work: not your move */
 .status[data-state="new"] { flex-wrap: wrap; row-gap: var(--s-2); white-space: normal; }
 .status[data-state="new"] :is(.now, .sub) { overflow: visible; white-space: normal; }
 .status .btn { align-self: center; }
 @media (max-width: 720px) {
-  .status { padding-bottom: 10px; }
+  .status { padding-bottom: 10px; flex-wrap: wrap; row-gap: 2px; } /* a link that does not fit beside the words goes under them, never over them */
   .status .now { font-size: var(--t-lead); letter-spacing: var(--tr-lead); }
   .status .sub { font-size: var(--t-ui); }
   .status .others { font-size: var(--t-ui); }
-  .status[data-state="working"]:has(.others) .sub, .status .others .go { display: none; } /* one line: what it did outside matters more than the task's words */
+  .status:has(.others) .sub, .status .others .go { display: none; } /* one line: a question, or what it did outside, matters more than the task's words */
 }
 
 /* ---------- controls, as on the Agent page ---------- */
@@ -195,7 +201,7 @@ body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows:
 .node .halo { fill: none; stroke: var(--accent); stroke-width: 0; opacity: 0; pointer-events: none; }
 .node.fenced .card { stroke: var(--accent); }
 .node.fenced .fill { fill: var(--accent-wash); }
-.node.fenced .halo { animation: breathe 3.6s var(--ease-out) infinite; }
+body[data-agent="working"] .node.fenced .halo { animation: breathe 3.6s var(--ease-out) infinite; } /* only while it works there */
 @keyframes breathe { 0% { stroke-width: 0; opacity: 0.42; } 60%, 100% { stroke-width: 18px; opacity: 0; } }
 /* changed: a revision bar in the margin; in pink, with a dashed edge, when the box is outside where the agent said it would stay */
 .node .gut { fill: var(--ink); opacity: 0; transition: opacity var(--dur-fade) var(--ease-out); }
@@ -203,6 +209,12 @@ body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows:
 .node.crossed .gut { fill: var(--accent); }
 .node.crossed .card { stroke: var(--accent); stroke-width: 2px; stroke-dasharray: 5 4.5; stroke-linecap: round; }
 /* picked for the task: yours, so ink, as your words are on the Agent page */
+/* what you told the agent about a part. Kept out: a dashed edge, no sheet, the name struck. Let in: an ink edge */
+.node.blocked .card { fill: transparent; filter: none; stroke: var(--ink-3); stroke-dasharray: 2 5; stroke-linecap: round; }
+.node.blocked .shade, .node.blocked .fill, .node.blocked .halo { display: none; }
+.node.blocked .name { fill: var(--ink-3); text-decoration: line-through; }
+.node.blocked .size { fill: var(--ink-4); }
+.node.allowed .card { stroke: var(--ink); }
 .node.basket .card { fill: var(--ink); stroke: transparent; }
 .node.basket .fill { fill: transparent; }
 .node.basket :is(.name, .tag) { fill: var(--on-ink); }
@@ -260,6 +272,8 @@ body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows:
 .legend .k.out { box-shadow: none; outline: 1.5px dashed var(--accent); outline-offset: -1.5px; }
 .legend .k.out::before { background: var(--accent); }
 .legend .k.mine { background: var(--ink); box-shadow: none; }
+.legend .k.shut { background: none; box-shadow: none; outline: 1.5px dashed var(--ink-3); outline-offset: -1.5px; }
+.legend .k.free { box-shadow: inset 0 0 0 1.5px var(--ink-2); }
 .facts { display: flex; align-items: baseline; gap: var(--s-3); margin: 5px 0 0; font-variant-numeric: tabular-nums; }
 .facts .text-btn { margin: 0 -8px; pointer-events: auto; text-decoration: underline; text-decoration-color: var(--hair-2); text-underline-offset: 3px; }
 .facts .text-btn[hidden] { display: none; }
@@ -297,6 +311,25 @@ body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows:
 .pick .lk { align-self: flex-start; padding: 0; border: 0; border-radius: 4px; background: none; font-size: var(--t-ui); font-weight: var(--w-medium); text-align: left; cursor: pointer;
   text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; transition: text-decoration-color var(--dur-fade) var(--ease-out); }
 .pick .lk:hover { text-decoration-color: var(--ink-3); }
+/* telling the agent about this part, on its card: a sentence in an ink bubble, three things to press, Undo */
+.steer { margin-top: var(--s-4); padding: 11px 12px 12px; border-radius: var(--r-m); background: var(--wash); }
+.steer[hidden] { display: none; }
+.pick .steer h4 { display: flex; align-items: baseline; gap: 6px; margin: 0 2px 8px; }
+.pick .steer h4 i { margin: 0 0 0 auto; padding: 0 6px 1px; border-radius: 5px; background: var(--ink); color: var(--on-ink); font-size: var(--t-micro); line-height: var(--lh-micro); font-weight: var(--w-medium); }
+.pick .steer .sw { margin: -4px 2px 8px; color: var(--ink-3); font-size: var(--t-micro); line-height: var(--lh-micro); letter-spacing: var(--tr-micro); }
+.sfield { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 13px; border-radius: 17px 17px 6px 17px; background: var(--ink); color: var(--on-ink); }
+.sfield:focus-within { box-shadow: 0 0 0 2px var(--wash), 0 0 0 4px var(--ink); }
+.sfield input { flex: 1; min-width: 0; height: 26px; padding: 0; border: 0; background: none; outline: 0; box-shadow: none; color: inherit; font-size: var(--t-ui); }
+.sfield input::placeholder { color: var(--on-ink); opacity: 0.6; }
+.sfield button { flex: none; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: var(--on-ink); color: var(--ink); cursor: pointer; transition: opacity var(--dur-fade) var(--ease-out), transform var(--dur-press) var(--ease-out); }
+.sfield button svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sfield button:active { transform: scale(0.9); }
+.sfield button:disabled { opacity: 0.35; cursor: default; transform: none; }
+.sacts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.sacts .btn { padding: 4px 11px 5px; background: var(--paper-raised); box-shadow: var(--shadow-1); font-size: var(--t-small); line-height: var(--lh-small); }
+.sacts .btn:hover { background: var(--ink); color: var(--on-ink); }
+.pick .steer .sundo { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 2px 0; padding-top: 9px; border-top: 1px solid var(--hair-2); color: var(--ink-2); font-size: var(--t-small); line-height: var(--lh-small); }
+.sundo .btn { flex: none; padding: 3px 12px 4px; font-size: var(--t-small); line-height: var(--lh-small); }
 .pick li.at { margin: 0 -8px; padding-inline: 8px; border-radius: var(--r-s); background: var(--wash-2); border-top-color: transparent; } /* the file you came for */
 .pick li.at + li { border-top-color: transparent; }
 .pick details.fg + details.fg, .pick h4 + details.fg ~ details.fg { border-top: 1px solid var(--hair); }

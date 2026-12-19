@@ -27,7 +27,7 @@ addEventListener("pagereveal", (e) => {
 <header class="top">
   <div class="bar">
     <div class="where">
-      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path class="rail" d="M2.5 13.5h27M2.5 21.5h27"/><path class="post" d="M4.5 28V10.5L7.5 6l3 4.5V28zM13 28V9.5L16 5l3 4.5V28zM21.5 28V10.5l3-4.5 3 4.5V28z"/></svg>
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><defs><filter id="pencil" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.3" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="1.1"/></filter></defs><g filter="url(#pencil)"><g class="mis" transform="translate(1 .8)"><path d="M2 13.5H30M2 21.5H30"/><path d="M5 28V10.5L7 7L9 10.5V28ZM14 28V9.5L16 6L18 9.5V28ZM23 28V10.5L25 7L27 10.5V28Z"/></g><path class="rail" d="M2 13.5H30M2 21.5H30"/><path class="pk" d="M5 28V10.5L7 7L9 10.5V28ZM14 28V9.5L16 6L18 9.5V28ZM23 28V10.5L25 7L27 10.5V28Z"/></g></svg>
       <span class="sr">Project: </span><button type="button" id="project" class="project" aria-haspopup="true" aria-expanded="false" aria-controls="projects"></button>
       <ul id="projects" class="projects" hidden></ul>
     </div>
@@ -69,7 +69,7 @@ addEventListener("pagereveal", (e) => {
   </div>
   <aside class="pick" id="pick" aria-label="The box you picked" hidden></aside>
 
-  <form class="task" id="task" aria-label="A task for your agent" hidden onsubmit="return false"></form>
+  <form class="task" id="task" aria-label="A task for me" hidden onsubmit="return false"></form>
 </main>
 
 <div class="tip" id="tip" role="tooltip"></div>

@@ -14,48 +14,31 @@
 <header class="top">
   <div class="bar">
     <p class="where">
-      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path class="rail" d="M2.5 13.5h27M2.5 21.5h27"/><path class="post" d="M4.5 28V10.5L7.5 6l3 4.5V28zM13 28V9.5L16 5l3 4.5V28zM21.5 28V10.5l3-4.5 3 4.5V28z"/></svg>
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><defs><filter id="pencil" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.3" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="1.1"/></filter></defs><g filter="url(#pencil)"><g class="mis" transform="translate(1 .8)"><path d="M2 13.5H30M2 21.5H30"/><path d="M5 28V10.5L7 7L9 10.5V28ZM14 28V9.5L16 6L18 9.5V28ZM23 28V10.5L25 7L27 10.5V28Z"/></g><path class="rail" d="M2 13.5H30M2 21.5H30"/><path class="pk" d="M5 28V10.5L7 7L9 10.5V28ZM14 28V9.5L16 6L18 9.5V28ZM23 28V10.5L25 7L27 10.5V28Z"/></g></svg>
       <span class="sr">Project: </span><span class="proj" id="proj"></span>
     </p>
     <nav class="switch" aria-label="Pages">
       <a id="toAgent" href="/" aria-current="page">Agent</a>
       <a id="toMap" href="/map.html">Map</a>
     </nav>
-    <div class="tools">
-      <button type="button" class="notify" id="notify" aria-pressed="false" hidden>
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path class="bell" d="M8 1.9c-2.2 0-3.8 1.7-3.8 3.9v2.1c0 .8-.3 1.5-.8 2.1l-.5.6c-.3.4 0 .9.5.9h9.2c.5 0 .8-.5.5-.9l-.5-.6c-.5-.6-.8-1.3-.8-2.1V5.8c0-2.2-1.6-3.9-3.8-3.9Z"/><path class="clap" d="M6.6 13.4c.3.5.8.8 1.4.8s1.1-.3 1.4-.8"/></svg>
-        <span class="label" id="notifyLabel">Notify me</span>
-      </button>
-    </div>
   </div>
+
+  <nav class="projects" id="projects" aria-label="Projects"></nav>
 
   <div class="status">
     <h1 class="now" id="now" aria-live="polite" aria-atomic="true"></h1>
     <p class="sub" id="sub"></p>
     <p class="aside" id="aside" aria-live="polite"></p>
-    <div class="wait" id="wait" aria-hidden="true"><i id="waitbar"></i></div>
   </div>
 </header>
 
-<main class="stage">
-  <div class="scroller" id="scroller" tabindex="0" aria-label="Conversation">
-    <div class="thread" id="thread" role="log" aria-live="off" aria-relevant="additions"></div>
-  </div>
-
-  <button type="button" class="jump" id="jump" hidden>
-    <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>Latest
-  </button>
-
-  <form class="composer" id="composer" inert autocomplete="off">
-    <div class="field">
-      <label class="sr" for="own">Your answer, in your own words</label>
-      <textarea id="own" rows="1" placeholder="Or say it in your own words"></textarea>
-      <button type="submit" class="send" id="send" disabled aria-label="Send">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3.5M3.8 7.4 8 3.2l4.2 4.2"/></svg>
-      </button>
+<main class="stage" id="stage">
+  <div class="map" id="map" tabindex="-1" aria-label="What you asked for and what I did about it, as a mind map: the project, each goal, its steps, the decisions on each">
+    <div class="canvas" id="canvas">
+      <svg class="wires" id="wires" aria-hidden="true"></svg>
+      <div class="nodes" id="nodes"></div>
     </div>
-    <p class="hint" id="hint"></p>
-  </form>
+  </div>
 </main>
 
 <script src="agent.js"></script>

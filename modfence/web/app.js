@@ -1,5 +1,7 @@
 /* The map: the project's structure, where your agent is working in it (may edit, changed, changed outside where it
-   said it would stay), and a task given from boxes picked here. The conversation with the agent is the Agent page.
+   said it would stay), a task given from boxes picked here, and what you tell the agent about a part while it works
+   (on the part's card: a sentence, let it change the part, keep it out, send it there next, undo what it changed
+   there outside where it started). The conversation with the agent is the Agent page.
    The look is app.css on tokens.css, shared with the Agent page; what the page says is in the agent's first person. */
 "use strict";
 
@@ -12,6 +14,7 @@ const S = {
   projects: [], p: 0, graph: null, full: null, focus: "", level: null, roles: null, role: null, calls: null, pos: {}, rows: [], view: "graph",
   marks: { changed: new Set(), ripple: new Set(), stats: {} }, claude: null,
   work: null, fenceSet: new Set(), crossSet: new Set(), basket: new Set(), // where the agent works; the boxes picked for a task
+  parts: [], partOf: new Map(), mods: {}, steerKey: null, // the parts on file (name, lines), each box's part, and what you told the agent about each part
   cam: { x: 0, y: 0, k: 1 }, camV: { x: 0, y: 0, k: 0 }, camTarget: null, raf: 0, userCam: false,
 };
 
@@ -46,6 +49,7 @@ async function boot() {
   if (hp.get("at")) showFile(hp.get("at")); // a file named in the agent's conversation: its box
   window.mapReady = true; // from here on a reveal (back from the Agent page, say) brings no chip: nothing would land it
   pollWork(); setInterval(pollWork, 3000); // ponytail: a 3 s poll of small files; an event stream when it matters
+  pollSteer(); setInterval(pollSteer, 3000);
   pollAgent(); setInterval(pollAgent, 5000);
 }
 function showFile(path) {
@@ -80,6 +84,8 @@ async function loadGraph(fit) {
   if (!S.full) $("#loading").hidden = false; // a big project's first scan takes seconds: say so where the map will be
   S.full = await api(`/api/graph?${q()}`);
   try { S.roles = await api(`/api/roles?${q()}`); } catch { S.roles = null; }
+  try { S.parts = (await api(`/api/mod?${q()}`)).project?.modules || []; } catch { S.parts = []; }
+  S.partOf = new Map();
   S.sig = JSON.stringify(S.full) + JSON.stringify(S.roles); S.loadedAt = Date.now(); // a rescan redraws only on a change
   $("#loading").hidden = true;
   if (!S.level) S.level = S.roles?.areas?.length ? "areas" : S.roles && S.roles.roles.length ? "roles" : "modules";
@@ -282,6 +288,7 @@ function pick(id) { // a click only selects; the card says what the box is, and 
         : `<button type="button" class="btn primary" data-task aria-pressed="false">${S.basket.size ? "Add to the task" : "Give me a task here"}</button>`}`
       + `${role || folder ? `<button type="button" class="btn" data-open>Look inside</button>` : ""}</div>`
     + (mine ? `<p class="ph">Press again to take it out.</p>` : "")
+    + `<div class="steer" id="steer" hidden></div>` // what you tell me about this part while I work: filled by drawSteer
     + (out.length ? `<h4>Uses <i>${out.length}</i></h4><ul class="pl">${out.map((e) => link(e, e.target)).join("")}</ul>` : "")
     + (inn.length ? `<h4>Used by <i>${inn.length}</i></h4><ul class="pl">${inn.map((e) => link(e, e.source)).join("")}</ul>` : "")
     + (area ? `<h4>Inside <i>${m.roles.length}</i></h4><ul class="pf">${m.roles.map((r) => `<li><span class="mono">${esc(r.name)}</span><span>${esc(r.purpose || "")}</span></li>`).join("")}</ul>` : "")
@@ -296,6 +303,7 @@ function pick(id) { // a click only selects; the card says what the box is, and 
   $("[data-task]", card).onclick = () => toggleTask(id, true);
   $("[data-open]", card)?.addEventListener("click", () => { unpick(); area ? openArea(id.slice(5)) : role ? openRole(id.slice(5)) : (S.focus = id.slice(0, -1), regroup(), fitView()); });
   $("[data-x]", card).onclick = () => { unpick(); document.querySelector(`.node[data-id="${CSS.escape(id)}"]`)?.focus(); };
+  drawSteer();
   paintSelection();
 }
 async function editModules() { // the project's parts (.mod/project.mod), edited beside the map they draw
@@ -425,6 +433,7 @@ const inSet = (set, id) => set.has(id) || !!(mod(id)?.members && mod(id).members
 /* ---------------- layout: layered, foundations at the bottom ---------------- */
 function layout() {
   const g = S.graph, all = g.modules.map((m) => m.id), ids = all;
+  S.lone = null; // the last layout's chips must not be looked up in this one's positions
   // Rank on the directed links left once loop edges are set aside (loopEdges): an acyclic graph. A layered map puts high
   // ranks (importers) on top; the free levels put rank 0 (used by others) on top, as a tree from back end to front end.
   const directed = g.edges.filter((e) => !e.kind || e.kind === "runtime"); // copies and co-change have no direction
@@ -719,8 +728,11 @@ function stateWords(id, rel, focus) {
   const w = [];
   if (id === S.picked) w.push("selected");
   if (S.basket.has(id)) w.push("picked for the task");
-  if (fenced(id)) w.push("your agent works here");
-  if (crossedInto(id)) w.push("your agent changed a file here, outside where it said it would stay");
+  if (fenced(id)) w.push(`I’m ${fenceWord()}`);
+  if (crossedInto(id)) w.push("I changed a file here, outside where I said I’d stay");
+  const told = toldOf(id);
+  if (told === "blocked") w.push("kept out: I will not change it");
+  if (told === "allowed") w.push("open: I may change it without asking");
   if (focus && rel.dep.has(id)) w.push(`${shown(focus)} uses it`);
   if (focus && rel.use.has(id)) w.push(`uses ${shown(focus)}`);
   const st = S.marks.stats[id];
@@ -753,8 +765,10 @@ function paintSelection(hover) {
   const rel = focus ? related(focus) : { dep: new Set(), use: new Set() };
   document.querySelectorAll(".node").forEach((n) => {
     const id = n.dataset.id, m = mod(id);
-    const here = fenced(id), out = crossedInto(id), ch = inSet(S.marks.changed, id);
+    const here = fenced(id), out = crossedInto(id), ch = inSet(S.marks.changed, id), told = toldOf(id), shut = told === "blocked", free = told === "allowed";
     n.classList.toggle("selected", id === S.picked);
+    n.classList.toggle("blocked", shut); // you keep me out of it: a dashed edge, the name struck
+    n.classList.toggle("allowed", free); // you let me change it without asking: an ink edge
     n.classList.toggle("basket", S.basket.has(id));
     n.classList.toggle("fenced", here);
     n.classList.toggle("crossed", out);
@@ -765,12 +779,12 @@ function paintSelection(hover) {
     // one word beside the name, with the mark that goes with it: where the agent works, what it changed, what it changed
     // outside where it said it would stay. Which boxes a box uses is said by the lit lines and their arrows.
     const chip = n.classList.contains("chip"); // a chip has room for its name and a mark, not for words
-    const tag = $("[data-tag]", n), word = chip ? (out ? "outside" : here ? " " : "") : out ? "changed outside" : here ? "working here" : ch ? diffTag(id) || "changed" : "";
+    const tag = $("[data-tag]", n), word = chip ? (out ? "outside" : here ? " " : "") : out ? "changed outside" : shut ? "kept out" : here ? fenceWord() : ch ? diffTag(id) || "changed" : free ? "open to me" : "";
     if (tag.dataset.word !== word) {
       tag.dataset.word = word;
-      tag.setAttribute("class", `tag ${out ? "cross" : here ? "fence" : ""}`);
+      tag.setAttribute("class", `tag ${out ? "cross" : shut ? "" : here ? "fence" : ""}`);
       tag.textContent = "";
-      if (here && !out) el("tspan", { class: "dot" }, tag).textContent = "\u25CF ";
+      if (here && !out && !shut) el("tspan", { class: "dot" }, tag).textContent = "\u25CF ";
       tag.append(word.trim());
     }
     fitName(n, m);
@@ -802,6 +816,9 @@ function renderLegend() { // only what is on the map now; a box's mark is drawn 
   if (S.marks.changed.size) items.push(["k chg", "I changed it"]);
   if (S.crossSet.size) items.push(["k out", "I changed it, outside where I said I\u2019d stay"]);
   if (S.basket.size) items.push(["k mine", "picked for the task"]);
+  const tolds = S.graph.modules.map((m) => toldOf(m.id));
+  if (tolds.includes("blocked")) items.push(["k shut", "you keep me out"]);
+  if (tolds.includes("allowed")) items.push(["k free", "you let me change it"]);
   const has = (kind) => edges.some((e) => e.kind === kind), kinds = has("runtime") || has("copy") || has("cochange");
   if (edges.some((e) => !e.kind)) items.push(["arrow", kinds ? "imports" : "uses"]);
   if (has("runtime")) items.push(["dash", "calls over HTTP or starts"]);
@@ -985,14 +1002,30 @@ function toggleTask(id, fromCard) {
   if (adding) { if (S.userCam) revealNode(id); if (fromCard && !sheet) $("#tasktext")?.focus({ preventScroll: true }); }
 }
 const fwd = (s) => String(s || "").replace(/\\/g, "/");
-async function pollAgent() { // the switch to the Agent page says when it waits for you there
+async function pollAgent() { // what the agent is doing, from the same story the Agent page tells: the status line is driven by it
   if (document.hidden) return;
   let r;
   try { r = await api(`/api/story?${q()}`); } catch { return; }
+  S.story = r;
   const waits = r.state === "asking" || r.state === "asked", a = $("#toAgent");
   a.classList.toggle("waiting", waits); // a pink mark inside the pill: the header keeps the Agent page's measure
   a.title = waits ? "I\u2019m waiting for your answer" : "";
+  const asks = (r.others || []).find((o) => o.state === "asking" || o.state === "asked"); // the tab says it whichever project is shown
+  document.title = ["asking", "asked", "answered"].includes(r.state) || !asks ? tabTitle(r.state, r.name, "Map") : tabTitle(asks.state, asks.name, "Map");
+  paintWork();
 }
+// the Agent page's tab names, so the strip reads the same whichever page is open
+const tabTitle = (state, name, page) => state === "asking" ? `\u25cf Answer needed: ${name}` : state === "asked" ? `\u25cb Question open: ${name}`
+  : state === "answered" ? `\u2713 Answered: ${name}` : `${name}: ${page}`;
+const BUSY = ["working", "asking", "asked", "answered"];
+function agentState() { // one word for the page: the story's, or what this page knows before the story does
+  const w = S.work, st = S.story?.state || "";
+  if (!S.full || !w || !S.story) return "";
+  if (!w.may.length && S.roles?.modules_file === false) return "new"; // its parts were never saved: the hooks are silent here
+  if (w.pending && w.by === "map" && !BUSY.includes(st)) return "ready"; // a task given here, not pasted into Claude Code yet
+  return st;
+}
+const fenceWord = () => ({ working: "working here", ready: "ready", answered: "ready", asking: "waiting here", asked: "waiting here" })[agentState()] || "";
 async function pollWork() {
   if (document.hidden || !S.full) return;
   let r;
@@ -1005,32 +1038,50 @@ function paintWork() { // the boxes the agent may edit, the ones it changed, and
   const w = S.work;
   if (!w || !S.full) return;
   const under = (paths) => new Set(Object.keys(S.full.files).filter((f) => paths.some((p) => { p = fwd(p).replace(/\/$/, ""); return f === p || f.startsWith(p + "/") || (p === "." && !f.includes("/")); })));
-  S.fenceSet = under(w.may);
+  S.fenceSet = fenceWord() ? under(w.may) : new Set(); // the fence file outlives the agent: a stopped agent is nowhere
   S.crossSet = new Set(w.crossed.filter((c) => !c.undone).map((c) => c.path));
   S.marks = { changed: new Set([...w.changed, ...w.changed.filter((f) => f.endsWith(".py")).map((f) => moduleOf(f))]), ripple: new Set(), stats: {} };
+  document.body.dataset.agent = agentState(); // the boxes breathe only while it works
   paintSelection(); renderCrumbs(); paintStatus();
 }
-// One line under the header, in the agent's words, as the Agent page's state line: where it works and what it changed;
-// that it is idle; or, in a project whose parts were never saved, the question that starts everything (it can only stay
-// in a part once the project has parts on file).
+const hm = (at) => new Date(at * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+function daysAgo(at) { const d = new Date(at * 1000), n = new Date(); return Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5); }
+const dayName = (at) => new Date(at * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+// One line under the header, in the agent's words, as the Agent page's state line: what it is doing and where, what it
+// changed, a question waiting for you (here or in another project); or, in a project whose parts were never saved, the
+// question that starts everything (it can only stay in a part once the project has parts on file).
 let statusWas = null;
 function paintStatus() {
-  const bar = $("#runbar"), w = S.work, on = !!w?.may.length, fresh = !!w && !on && S.roles?.modules_file === false; // asked only once it is known the agent is not at work
-  $("#editparts").hidden = !S.full || fresh;
-  const state = !S.full || !w ? "" : fresh ? "new" : on ? "working" : "idle";
+  const bar = $("#runbar"), w = S.work, state = agentState(), s = S.story, evs = s?.events || [];
+  $("#editparts").hidden = !S.full || state === "new";
   const n = (k, word) => `<span class="num">${k}</span> ${word}${k === 1 ? "" : "s"}`;
+  const where = w ? esc(w.label || w.may.join(", ")) : "", changed = w?.changed.length ? `${n(w.changed.length, "file")} changed` : "";
+  const answer = `<a class="others" href="/#p=${S.p}">Answer<span class="go"> on the Agent page</span></a>`;
   let h = "";
   if (state === "new") h = `<p class="now">I don\u2019t know this project yet.</p><span class="sub">Are these its parts?</span>`
     + `<button type="button" class="btn primary" data-save>Yes, save them</button><span class="sub quiet">You can rename, split or merge them later.</span>`;
   else if (state === "working") {
     const out = S.crossSet.size;
-    h = `<p class="now">I\u2019m working in ${esc(w.label || w.may.join(", "))}.</p>`
-      + `<span class="sub">${[w.task && `\u201C${esc(clip(w.task, 90))}\u201D`, w.changed.length && `${n(w.changed.length, "file")} changed`].filter(Boolean).join(" · ")}</span>`
-      + (out ? `<a class="others" href="/#p=${S.p}">${plural(out, "change")} outside it.<span class="go"> See what I did</span></a>` : "");
-  } else if (state === "idle") h = `<p class="now">I\u2019m not working right now.</p>`
-    + `<span class="sub">Pick a box and give me a task there.${w.changed.length ? ` · ${n(w.changed.length, "file")} changed` : ""}</span>`;
+    h = `<p class="now">I\u2019m working${where ? ` in ${where}` : ""}.</p>`
+      + `<span class="sub">${[w.task && `\u201C${esc(clip(w.task, 90))}\u201D`, changed].filter(Boolean).join(" \u00b7 ")}</span>`
+      + (out ? `<a class="others" href="#p=${S.p}" data-out>${plural(out, "change")} outside it.<span class="go"> Show me where</span></a>` : "");
+  } else if (state === "asking") h = `<p class="now">I need your answer.</p><span class="sub">I\u2019m waiting${where ? ` in ${where}` : ""}.</span>${answer}`;
+  else if (state === "asked") h = `<p class="now">I still need your answer.</p><span class="sub">I stopped waiting${where ? ` in ${where}` : ""}.</span>${answer}`;
+  else if (state === "answered") h = `<p class="now">I have your answer.</p><span class="sub">Send me any message in Claude Code and I\u2019ll start.</span>`;
+  else if (state === "ready") h = `<p class="now">Ready in ${where}.</p><span class="sub">Paste the task into Claude Code.</span>`;
+  else if (state) {
+    const at = (evs.findLast((e) => e.kind === "stop") || evs.at(-1))?.at || s.seen, k = at ? daysAgo(at) : 0;
+    h = `<p class="now">${!at ? "I\u2019m not working right now." : k === 0 ? `I stopped at ${hm(at)}.` : k === 1 ? `I stopped yesterday at ${hm(at)}.` : `I stopped on ${dayName(at)}.`}</p>`
+      + `<span class="sub">${[at && where ? `I was in ${where}.` : "Pick a box and give me a task there.", changed].filter(Boolean).join(" \u00b7 ")}</span>`;
+  }
+  if (state && state !== "new") { // where else I am: a question first, then work; a project where I stopped is not news
+    const by = (ks) => (s.others || []).filter((o) => ks.includes(o.state));
+    const line = (lead, os, cls) => os.length ? `<a class="others${cls}" href="/#p=${os[0].i}">${lead}${esc(os.map((o) => o.name).join(" and "))}.</a>` : "";
+    h += line("I need your answer in ", by(["asking", "asked"]), "") + line("I have your answer in ", by(["answered"]), " also") + line("I\u2019m also working in ", by(["working"]), " also");
+  }
   if (h === statusWas) return; // the same words: nothing arrives again
   statusWas = h; bar.dataset.state = state; bar.innerHTML = h;
+  $("[data-out]", bar)?.addEventListener("click", (ev) => { ev.preventDefault(); const f = [...S.crossSet][0]; if (f) showFile(f); }); // the part's card holds Undo
   $("[data-save]", bar)?.addEventListener("click", async (ev) => {
     ev.currentTarget.disabled = true;
     if (await rolesDo("save_modules", {}, "Saved. I\u2019ll work by these parts. Change them any time with Edit parts.")) await loadGraph(false);
@@ -1038,6 +1089,89 @@ function paintStatus() {
   });
   if (S.graph && !S.userCam) fitView(); // the line may have changed the stage's height
 }
+/* ---------------- telling the agent about a part, while it works ----------------
+   A box stands for one part of .mod/project.mod when every file in it that has a part has the same one: at the top
+   level that is the box itself, deeper down it is the part the box sits in, and what you say there goes for the whole
+   part. A box that spans several parts, or none (tests), has nothing to tell. On the part's card: a sentence, let it
+   change the part, keep it out (or let it back in), send it there next, and Undo when the agent changed the part
+   outside where it started. Each is one POST to /api/steer (or /api/undo); the agent gets it before its next step. */
+const isTest = (p) => { const s = p.split("/"); return s.slice(0, -1).some((x) => x === "tests" || x === "test") || s.at(-1).startsWith("test_") || s.at(-1) === "conftest.py"; };
+function lineMatches(line, path) { // mirrors modules.match
+  let p = line.replace(/\\/g, "/");
+  p = p === "." || p === "./" ? "" : p.startsWith("./") ? p.slice(2) : p;
+  if (p.endsWith("/")) return path.startsWith(p);
+  if (/[*?[]/.test(p)) return new RegExp("^" + p.replace(/[.+^${}()|\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".") + "$").test(path);
+  return path === p || path.startsWith(p + "/");
+}
+function ownerOf(path) { // mirrors modules.owner: the part whose longest line matches; none for a test file
+  if (isTest(path)) return null;
+  let best = null, len = -1;
+  for (const m of S.parts) for (const p of m.paths || []) if (p.length > len && lineMatches(p, path)) { best = m.name; len = p.length; }
+  return best;
+}
+function partOf(id) {
+  if (S.partOf.has(id)) return S.partOf.get(id);
+  const owners = new Set((mod(id)?.files || []).map(ownerOf).filter(Boolean)), part = owners.size === 1 ? [...owners][0] : null;
+  S.partOf.set(id, part);
+  return part;
+}
+const toldOf = (id) => { const p = partOf(id); return (p && S.mods[p]?.steer) || null; }; // "blocked", "allowed" or nothing
+async function pollSteer() { // what you told me about each part, and what I changed outside where I started: from the Agent page's data
+  if (document.hidden || !S.full) return;
+  const p = S.p;
+  let m;
+  try { m = await api(`/api/mind?${q()}`); } catch { return; }
+  if (p !== S.p) return;
+  const mods = {};
+  for (const x of m.project?.modules || []) mods[x.id] = { steer: x.steer || null, outside: false, undo: [], undone: false };
+  for (const t of m.trees || []) for (const b of t.branches || []) if (b.outside && mods[b.id] && !mods[b.id].outside) Object.assign(mods[b.id], { outside: true, undo: b.undo || [], undone: !!b.undone });
+  const key = JSON.stringify(mods);
+  if (key === S.steerKey) return;
+  S.steerKey = key; S.mods = mods;
+  paintSelection(); drawSteer();
+}
+const SEND_UP = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3.5M3.8 7.4 8 3.2l4.2 4.2"/></svg>`;
+function drawSteer() {
+  const box = $("#steer"), id = S.picked;
+  if (!box) return;
+  const part = id && agentState() !== "new" ? partOf(id) : null;
+  if (!part) { box.hidden = true; box.dataset.k = ""; box.innerHTML = ""; return; }
+  const st = S.mods[part] || { steer: null, outside: false, undo: [], undone: false }, key = JSON.stringify([id, part, st]);
+  if (box.dataset.k === key) return; // the same as drawn: a sentence being typed stays as it is
+  const was = $("input", box), typed = was?.value || "", focused = !!was && document.activeElement === was;
+  const shut = st.steer === "blocked", free = st.steer === "allowed", whole = shown(id) !== part;
+  const act = (kind, text, title) => `<button type="button" class="btn" data-kind="${kind}" title="${esc(title)}">${text}</button>`;
+  const go = act("goto", "Work here next", `It goes to ${part} next, and may change it.`), let_ = act("allow", "Let it change this", `It may change ${part} without asking first.`);
+  box.dataset.k = key; box.hidden = false;
+  box.setAttribute("role", "group"); box.setAttribute("aria-label", `Tell the agent about ${part}`);
+  box.innerHTML = `<h4>While it works${shut ? "<i>kept out</i>" : free ? "<i>it may change this</i>" : ""}</h4>`
+    + (whole ? `<p class="sw">This is in ${esc(part)}. What you say goes for all of ${esc(part)}.</p>` : "")
+    + `<div class="sfield"><input type="text" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="Tell it something" aria-label="Tell it something about ${esc(part)}"><button type="button" aria-label="Send" disabled>${SEND_UP}</button></div>`
+    + `<div class="sacts">${shut ? act("unblock", "Let it back in", `It may change ${part} again, and asks first as before.`) + let_ + go
+        : go + (free ? "" : let_) + act("block", "Keep it out", `It will not change ${part}.`)}</div>`
+    + (st.outside ? `<p class="sundo">${st.undone ? "I put it back as it was." : `<span>I changed it, outside where I started.</span>${st.undo.length ? `<button type="button" class="btn primary" data-undo>Undo</button>` : ""}`}</p>` : "");
+  const inp = $("input", box), send = $(".sfield button", box);
+  inp.value = typed; send.disabled = !typed.trim();
+  if (focused) inp.focus({ preventScroll: true });
+  const say = () => { const t = inp.value.trim(); if (!t) return; inp.value = ""; send.disabled = true; steerDo({ kind: "note", module: part, text: t }); };
+  inp.oninput = () => { send.disabled = !inp.value.trim(); };
+  inp.onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); say(); } };
+  send.onclick = say;
+  box.querySelectorAll("[data-kind]").forEach((b) => (b.onclick = () => steerDo({ kind: b.dataset.kind, module: part }, b)));
+  const un = $("[data-undo]", box);
+  if (un) un.onclick = async () => { // every edit it made in this part outside where it started, put back at once
+    un.disabled = true;
+    try { await api(`/api/undo?${q()}`, { ns: st.undo }); } catch (e) { un.disabled = false; toast(`I couldn’t put it back: ${e.message}`, false); return; }
+    toast("Put back as it was."); S.workKey = null; pollWork(); pollSteer();
+  };
+}
+async function steerDo(body, btn) {
+  if (btn) btn.disabled = true;
+  try { await api(`/api/steer?${q()}`, body); } catch (e) { if (btn) btn.disabled = false; toast(`That didn’t go through (${e.message}). Try again.`, false); return; }
+  toast("Sent. It will see this before its next step.");
+  pollSteer();
+}
+
 /* Boxes picked on the map and one sentence: the task you paste into Claude Code. The agent stays in those boxes; if the
    task needs a file outside them it says why and goes on, and the Agent page shows it with an undo. */
 function scopeOf(id) { // what a box means to the guard: a module of .mod/project.mod by name, else its folder or files
@@ -1062,19 +1196,23 @@ function drawTask() {
     const { line, ok } = T.sent;
     form.innerHTML = `<div class="field sent"><div class="in"><span class="tboxes">${names.map((x) => `<span class="tbox there"><span>${esc(x)}</span></span>`).join("")}</span>`
       + `<textarea id="tasktext" rows="1" readonly aria-label="The line to paste into Claude Code"></textarea></div>`
-      + (line ? `<button type="button" class="send done" id="tasksend" title="Copy it again">${ICON.check}<span>Copied</span></button>` : "") + `</div>`
-      + `<p class="hint" id="tasknote">${!line ? `Now tell me what to do in Claude Code. I\u2019ll stay in ${esc(where)}.` : ok ? `Copied. Paste it into Claude Code. I\u2019ll stay in ${esc(where)}.` : `Press Ctrl+C, then paste it into Claude Code. I\u2019ll stay in ${esc(where)}.`}`
+      + (line ? ok ? `<button type="button" class="send done" id="tasksend" title="Copy it again">${ICON.check}<span>Copied</span></button>`
+        : `<button type="button" class="send" id="tasksend" title="Copy for Claude Code">${ICON.copy}<span>Copy</span></button>` : "") + `</div>`
+      + `<p class="hint" id="tasknote">${!line ? `Now tell me what to do in Claude Code. I\u2019ll stay in ${esc(where)}.` : ok ? `Copied. Paste it into Claude Code. I\u2019ll stay in ${esc(where)}.` : `I couldn\u2019t copy it. Press Ctrl+C, then paste it into Claude Code. I\u2019ll stay in ${esc(where)}.`}`
       + ` <button type="button" class="text-btn" data-done>Close</button></p>`;
     const t = $("#tasktext");
     t.value = line; growTask(t);
-    if ($("#tasksend")) $("#tasksend").onclick = () => { t.select(); try { document.execCommand("copy"); } catch {} };
+    if ($("#tasksend")) $("#tasksend").onclick = () => { // the button says only what happened
+      t.select(); let did = false; try { did = document.execCommand("copy"); } catch {}
+      if (did !== ok) { T.sent.ok = did; drawTask(); }
+    };
     $("[data-done]", form).onclick = () => { T.sent = null; drawTask(); };
     taskRoom();
     return;
   }
   form.innerHTML = `<div class="field"><div class="in"><span class="tboxes">${ids.map((id, k) => `<span class="tbox${T.chips.has(id) ? "" : " new"}"><span>${esc(names[k])}</span>`
       + `<button type="button" data-drop="${esc(id)}" aria-label="Take ${esc(names[k])} out of the task">${ICON.x}</button></span>`).join("")}</span>`
-    + `<textarea id="tasktext" rows="1" placeholder="${esc(ids.length > 2 ? "What should I do in these?" : `What should I do in ${where}?`)}" aria-label="What your agent should do there"></textarea></div>`
+    + `<textarea id="tasktext" rows="1" placeholder="${esc(ids.length > 2 ? "What should I do in these?" : `What should I do in ${where}?`)}" aria-label="What I should do there"></textarea></div>`
     + `<button type="button" class="send" id="tasksend" title="Copy for Claude Code (Enter)">${ICON.copy}<span>Copy for Claude Code</span></button></div>`
     + `<p class="hint" id="tasknote">I\u2019ll stay in ${esc(where)}. If the task needs more, I\u2019ll say why.<span class="more"> Shift-click a box to add it.</span></p>`;
   T.chips = new Set(ids);
@@ -1084,7 +1222,7 @@ function drawTask() {
   t.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("#tasksend").click(); } });
   form.querySelectorAll("[data-drop]").forEach((b) => (b.onclick = () => { S.basket.delete(b.dataset.drop); if (S.picked) pick(S.picked); drawTask(); }));
   $("#tasksend").onclick = async () => {
-    const label = names.join(" + ");
+    const label = allOf(names);
     let r;
     try { r = await api(`/api/dispatch?${q()}`, { files: [...new Set(ids.flatMap(scopeOf))], label, task: t.value }); }
     catch (e) { toast(e.message, false); return; }
@@ -1094,7 +1232,7 @@ function drawTask() {
     S.basket.clear(); if (S.picked) pick(S.picked); // handed over: the boxes are the agent's now
     drawTask();
     if (r.line && !ok) $("#tasktext").select();
-    S.workKey = null; pollWork();
+    S.workKey = null; await pollWork(); pollAgent();
   };
   if (!was) taskRoom();
 }
@@ -1147,9 +1285,9 @@ const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.ta
 async function switchProject(p) {
   S.p = p; store.set("modfence.project", p); location.hash = `p=${p}`; fillPicker();
   unpick(); S.basket.clear(); T.sent = null; T.draft = ""; drawTask(); S.marks = { changed: new Set(), ripple: new Set(), stats: {} }; S.userCam = false; S.focus = ""; S.level = null; S.role = null; S.area = null; S.proposed = false; S.proposedAreas = false;
-  S.work = null; S.workKey = null; S.fenceSet = new Set(); S.crossSet = new Set(); S.roles = null; paintStatus(); pollAgent();
+  S.work = null; S.workKey = null; S.story = null; S.fenceSet = new Set(); S.crossSet = new Set(); S.roles = null; S.mods = {}; S.steerKey = null; paintStatus(); pollAgent();
   await loadGraph(true);
-  pollWork();
+  pollWork(); pollSteer();
 }
 // No refresh button: the map reads the project again when you come back to it (after editing MODULES.md, say), and
 // redraws only if something changed, so a card you just opened stays open.
