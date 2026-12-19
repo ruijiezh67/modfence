@@ -4,3 +4,4 @@ __pycache__/
 .modmap/
 build/
 *.egg-info/
+.shift/
