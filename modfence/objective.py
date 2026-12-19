@@ -1,0 +1,255 @@
+"""The person's objective, checked against what happened (golden rule 8: fixed rules, no model).
+
+The person's words are split into the things they asked for. Each is checked off by evidence from the code itself
+(functions added or changed, constants before and after, against git's HEAD) and from what ran (tests), not by the
+status the agent gave its own task list. The agent's steps that serve none of them are marked as its own additions.
+Values the work turns on are shown with where they came from: the person's words, or the agent's choice. Choices the
+person did not make are found two ways: in the change (new values and text the person never wrote) and in the agent's
+own "Chose: ..." items; one without the other is flagged. The outcome is written from the change, in English.
+"""
+import ast, os, re, subprocess
+
+from . import analyze
+
+VERBS = set("""add make show raise lower rename remove delete fix change keep let use support move update write refactor
+return count include test put set replace drop split merge sort limit cap stack apply cache store log print list
+edit modify implement introduce insert append adjust tweak increase decrease bump wire register rewrite
+display format convert handle allow block create build extend expose hide find explain document""".split())
+HOW = re.compile(r"(?i)^(please\s+)?(change nothing|do not|don't|reply|answer|explain|just tell|in one line|edit only|"
+                 r"keep (it|the change) small|without running)")
+SMALL = set("a an the to of in on for and or with by it its this that is be as at from into than then".split())
+_cache = {}
+
+
+def _words(text):
+    """Lowercase word stems of text and of identifiers in it (snake_case and camelCase split)."""
+    text = re.sub(r"([a-z])([A-Z])", r"\1 \2", str(text or ""))
+    out = set()
+    for w in re.findall(r"[A-Za-z]{3,}", text.replace("_", " ")):
+        w = w.lower()
+        if w not in SMALL:
+            out.add(w[:-1] if w.endswith("s") and len(w) > 4 else w)
+    return out
+
+
+def asks(text):
+    """The things the person asked for, in their words: sentences, and clauses that start with a verb."""
+    t = re.sub(r"(?:^|\s)/(?:modfence:)?modfence\S*", " ", str(text or "")).strip()
+    out = []
+    for sentence in re.split(r"(?<=[.;!?])\s+|\n+", t):
+        parts, cur = [], []
+        for chunk in re.split(r"(,\s+(?:and\s+)?|\s+and\s+)", sentence):
+            if re.fullmatch(r",\s+(?:and\s+)?|\s+and\s+", chunk or ""):
+                cur.append(chunk)
+                continue
+            first = (re.findall(r"[A-Za-z]+", chunk) or [""])[0].lower()
+            if cur and first in VERBS:
+                parts.append("".join(cur))
+                cur = []
+            cur.append(chunk)
+        parts.append("".join(cur))
+        for p in parts:
+            p = re.sub(r"^(,\s+(and\s+)?|\s*and\s+)|(,\s*(and)?|\s+and)$", "", p.strip()).strip(" .;")
+            if p and not HOW.match(p) and _words(p):
+                out.append(p)
+    return out
+
+
+def _literals(data):
+    """{(scope, name): value} for constants: module- or class-level assignments of a number or a string."""
+    out = {}
+    try:
+        tree = ast.parse(data.decode("utf-8"))
+    except (SyntaxError, ValueError, UnicodeDecodeError, AttributeError):
+        return out
+    for scope, body in [("", tree.body)] + [(n.name, n.body) for n in tree.body if isinstance(n, ast.ClassDef)]:
+        for node in body:
+            if isinstance(node, (ast.Assign, ast.AnnAssign)) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, (int, float, str)):
+                for tgt in node.targets if isinstance(node, ast.Assign) else [node.target]:
+                    if isinstance(tgt, ast.Name):
+                        out[(scope, tgt.id)] = node.value.value
+    return out
+
+
+def _strings(data):
+    """Text the code shows: string literals, and f-strings whole ("{n} items"), not their fragments."""
+    try:
+        tree = ast.parse(data.decode("utf-8"))
+    except (SyntaxError, ValueError, UnicodeDecodeError, AttributeError):
+        return set()
+    inner, out = set(), set()
+    for n in ast.walk(tree):  # docstrings explain the code; they are not text it shows
+        body = getattr(n, "body", None)
+        if isinstance(body, list) and body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
+            inner.add(id(body[0].value))
+        if isinstance(n, ast.JoinedStr):
+            inner |= {id(v) for v in n.values}
+            out.add("".join(v.value if isinstance(v, ast.Constant) else
+                            "{" + (v.value.id if isinstance(v.value, ast.Name) else "…") + "}" for v in n.values))
+    out |= {n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in inner}
+    return {s for s in out if 2 <= len(s) <= 60 and "\n" not in s and len(re.findall(r"[A-Za-z]", s)) >= 3}
+
+
+def tooling(path):
+    """modfence's and the editor's own files (.mod, .modfence, .claude, .git): never the person's code."""
+    return str(path).replace("\\", "/").split("/")[0].startswith(".")
+
+
+def is_test_file(path):
+    return bool(re.search(r"(^|/)tests?/|(^|/)test_[^/]*$|_test\.py$", str(path).replace("\\", "/")))
+
+
+def _head(root, path):
+    try:
+        r = subprocess.run(["git", "show", f"HEAD:{path}"], cwd=root, capture_output=True, timeout=10)
+        return r.stdout if r.returncode == 0 else None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def evidence(root, paths):
+    """What changed in these files against HEAD: [{path, units: [{name, status}], values: [{name, before, after}],
+    strings: [new text literals]}]; a file with no change is left out. Cached per file until it changes."""
+    out = []
+    for p in sorted(set(paths)):
+        full = os.path.join(root, p)
+        try:
+            st = os.stat(full)
+            key = (st.st_size, st.st_mtime_ns)
+        except OSError:
+            key = None
+        hit = _cache.get((root, p))
+        if hit and hit[0] == key:
+            if hit[1]:
+                out.append(hit[1])
+            continue
+        before = _head(root, p)
+        try:
+            with open(full, "rb") as f:
+                after = f.read()
+        except OSError:
+            after = None
+        e = None
+        if before != after:
+            e = {"path": p, "units": [], "values": [], "strings": []}
+            if p.endswith(".py"):
+                e["units"] = [u for u in analyze.function_changes(before, after) or [] if u["name"] != "(module level)"]
+                a, b = _literals(before) if before else {}, _literals(after) if after else {}
+                e["values"] = [{"name": ".".join(x for x in k if x), "before": a.get(k), "after": b.get(k)}
+                               for k in sorted(set(a) | set(b)) if a.get(k) != b.get(k)]
+                e["strings"] = sorted((_strings(after) if after else set()) - (_strings(before) if before else set()))[:8]
+        _cache[(root, p)] = (key, e)
+        if e:
+            out.append(e)
+    return out
+
+
+def _num(v):
+    return re.sub(r"\.0$", "", str(v))
+
+
+def _moved(v, sep):
+    """A constant's change in words: "X 1 -> 2", or "new X = 2" / "removed X" when it has no before or no after."""
+    if v["before"] is None:
+        return f'new {v["name"]} = {_num(v["after"])}'
+    if v["after"] is None:
+        return f'removed {v["name"]}'
+    return f'{v["name"]} {_num(v["before"])} {sep} {_num(v["after"])}'
+
+
+def _label(u):
+    return u["name"] if u.get("kind") in ("const", "class") else u["name"] + "()"
+
+
+def named_files(text):
+    """File paths a step names ("Edit report/daily.py", "add docs/usage.rst")."""
+    return re.findall(r"[\w./-]*[\w-]\.(?:py|rst|md|txt|json|toml|cfg|ini|yaml|yml|js|ts|html|css)\b", str(text or ""))
+
+
+READING = re.compile(r"(?i)^\W*(read|find|look|inspect|review|check|understand|explore|locate|search|study|examine)\b")
+TESTING = re.compile(r"(?i)\btests?\b|\bpytest\b|\bunittest\b")
+
+
+def check(root, prompt, edited, steps, ran_tests, read=()):
+    """The objective as asked, and what the evidence says about each part."""
+    items = asks(prompt)
+    ev = evidence(root, [p for p in edited if not tooling(p)])
+    changed = [e["path"] for e in ev]
+    read = [p for p in read if not tooling(p)]
+    said = set(re.findall(r"\d+(?:\.\d+)?", str(prompt or "")))
+    found = []  # (words, label) for every piece of evidence
+    for e in ev:
+        for u in e["units"]:
+            if u.get("kind") != "const":  # a constant's evidence is its value, before and after
+                found.append((_words(u["name"]) | _words(e["path"]), f'{u["status"]} {_label(u)}'))
+        for v in e["values"]:
+            found.append((_words(v["name"]), _moved(v, "->")))
+        if not e["units"] and not e["values"]:
+            found.append((_words(e["path"]), f'changed {e["path"]}'))
+    out_items = []
+    for text in items:
+        w = _words(text)
+        hits = [label for words, label in found if w & words]
+        nums = [n for n in re.findall(r"\d+(?:\.\d+)?", text)]
+        applied = [n for n in nums if any(_num(v["after"]) == n for e in ev for v in e["values"])]
+        out_items.append({"text": text, "done": bool(hits) or bool(applied), "evidence": hits[:4],
+                          "missing": [n for n in nums if n not in applied and ev] or None})
+    values = [{"name": v["name"], "path": e["path"], "before": v["before"], "after": v["after"],
+               "source": "you" if _num(v["after"]) in said else "chose"} for e in ev for v in e["values"]]
+    chosen = [f'{v["name"]} = {_num(v["after"])}' for v in values if v["source"] == "chose" and v["after"] is not None]
+    chosen += [f'text "{s}"' for e in ev if not is_test_file(e["path"]) for s in e["strings"]
+               if s.lower() not in str(prompt or "").lower()][:4]  # test data is not a choice about the product
+    noted = [s["text"].split(":", 1)[1].strip() for s in steps if re.match(r"(?i)^\s*chose\s*:", s["text"])]
+    asked_tests = any(TESTING.search(t) for t in items)
+    read_words = set().union(*[_words(p) for p in read]) if read else set()
+    out_steps = []
+    for s in steps:
+        if re.match(r"(?i)^\s*chose\s*:", s["text"]):
+            continue
+        w = _words(s["text"])
+        is_test = bool(TESTING.search(s["text"]))
+        serves = None if is_test and not asked_tests else next((i for i, t in enumerate(items) if w & _words(t)), None)
+        if s["status"] != "completed":
+            proof = None
+        elif is_test and re.search(r"(?i)\b(run|pass|verify)\w*", s["text"]):
+            proof = ran_tests  # it said the tests ran: did any, and on the code as it ended ("stale": only before an edit)?
+        elif READING.match(s["text"]):
+            proof = True if w & read_words else None  # reading leaves no change to check; confirm it when the file was read
+        elif named_files(s["text"]):  # it names its files: each must have changed (words alone matched too loosely)
+            missing = [n for n in named_files(s["text"]) if not any(c == n or c.endswith("/" + n) for c in changed)]
+            first = (re.findall(r"[A-Za-z]+", s["text"]) or [""])[0].lower()
+            proof = True if not missing else False if first in VERBS else None
+        elif [1 for words, _ in found if w & words]:
+            proof = True
+        else:  # contradicted only when it claims a code change toward what the person asked and the code shows none
+            first = (re.findall(r"[A-Za-z]+", s["text"]) or [""])[0].lower()
+            proof = False if first in VERBS and serves is not None else None
+        out_steps.append({**s, "serves": serves, "proof": proof})
+    current = []  # when nothing changed: the values the person's words point at, as they are now
+    if not ev:
+        want = set().union(*[_words(t) for t in items]) if items else set()
+        for p in read[:20]:
+            try:
+                with open(os.path.join(root, p), "rb") as f:
+                    lits = _literals(f.read())
+            except OSError:
+                continue
+            in_file = bool(_words(p) & want)  # the person named this file's subject ("the cache"): its numbers matter
+            current += [{"name": ".".join(x for x in k if x), "path": p, "value": v} for k, v in lits.items()
+                        if (in_file or _words(".".join(k)) & want) and not isinstance(v, str)][:3]
+    parts = []
+    for e in ev:
+        for u in [u for u in e["units"] if u.get("kind") != "const"][:3]:  # constants are said with their values below
+            parts.append(f'{u["status"].capitalize()} {_label(u)} in {e["path"]}')
+        for v in e["values"][:3]:
+            parts.append(_moved(v, "to").replace("new ", "Added ", 1).replace("removed ", "Removed ", 1) if None in (v["before"], v["after"]) else "Changed " + _moved(v, "to"))
+        if not e["units"] and not e["values"]:
+            parts.append(f'Changed {e["path"]}')
+    outcome = ". ".join(parts[:4]) + "." if parts else "I changed no code."
+    if not ran_tests and any(TESTING.search(s["text"]) and re.search(r"(?i)\b(run|pass|verify)\w*", s["text"]) for s in out_steps):
+        outcome += " No tests ran."
+    if ran_tests == "stale" and ev:  # tests passing on code that later changed say nothing of the code as it is
+        outcome += " Tests last ran before the last edit."
+    return {"asks": out_items, "values": values, "choices": {"found": chosen, "noted": noted,
+                                                            "unnoted": [c for c in chosen if not any(_words(c) & _words(n) for n in noted)]},
+            "steps": out_steps, "outcome": outcome, "changed": [e["path"] for e in ev], "current": current[:4]}
