@@ -4,6 +4,14 @@ modfence exists for **module vibe coding**: the project is a few modules, you ha
 
 **The core goal: the same coding goal, done with fewer tokens and in less time.** Given one module instead of the whole project, Claude Code should reach the same working change with fewer turns, fewer tokens and less waiting than plain Claude Code. That is the number modfence is judged by (rule 6), and anything modfence adds to the agent's work (a note to read, a hook to run, a check to pass) is a cost against it.
 
+**The focus: the person's attention, not a wall around the agent** (2026-11-12). modfence helps a person spend their
+attention bandwidth well: it shows what the agent is doing, live and at a glance, and brings the person in just in time,
+only where the agent would otherwise guess. It does not stop the agent to make a point: a place picked from the task is
+where the agent starts, drawn on the page, not a fence it must argue with. Everything the person sees is generated
+deterministically from what the agent already does (its tool calls, the files it touches, its task list when it keeps
+one, the project's modules), never by asking the agent or a model to describe itself, so seeing costs the session no
+tokens (rule 8). A tool that costs much and shows little will not be used.
+
 A side goal, not the reason it exists: because an agent can change only the module it holds, several people, or several agents, can work on one codebase at once without breaking each other's work. `MODULES.md` is the agreement on who holds what. **For now modfence supports Claude Code only**; other agents (Codex, Cursor, Copilot) come once people use it, and nothing is built that would rule them out.
 
 It serves two kinds of user, and every feature must work for at least one of them:
@@ -18,8 +26,8 @@ modfence is one loop around every agent round, and every step exists in a workin
 | Step | What a person gets | Built as |
 |---|---|---|
 | **See** | the project as modules they can edit, which agents must obey | the map, `.mod/project.mod` (rules 1 to 3) |
-| **Steer** | the task picks the module just in time; the agent stays inside it; crossing asks first | `modfence jit` and the fence hook in the plugin, `modfence fence` (rule 4) |
-| **Review** | what each round, or each of many agents, touched, broke, and was blocked from | `modfence receipt`, `--fleet`, the Stop hook (rule 5) |
+| **Steer** | the task picks where to start just in time; the page shows the agent's work live as a mind map; the person steps in only at the agent's open decisions | `modfence jit`, the activity hooks, the Agent page (rules 4 and 8) |
+| **Review** | what each round, or each of many agents, touched and broke | `modfence receipt`, `--fleet`, the Stop hook (rule 5) |
 | **Understand** | a check that they still know what changed | `modfence quiz`, its score over rounds (rule 3) |
 
 The map checks itself too: the receipt says when the modules name folders that are gone or miss new code.
@@ -28,7 +36,7 @@ The map checks itself too: the receipt says when the modules name folders that a
 
 ## What the field taught us
 
-Five lessons from the people who run agents every day (posts on X, 2025-2026), from published studies and from our own measurements. The rules below follow from them.
+Five lessons from the people who run agents every day (posts on X, 2025-2026), from published studies and from our own measurements. The rules below follow from them. The studies and the projects closest to modfence, checked at the source, are in [RELATED_WORK.md](RELATED_WORK.md), with the evidence that goes against our choices.
 
 1. **Review is the limit, not the agent.** "Your review bandwidth decides how many you can actually run, not the tool" (Addy Osmani). modfence makes review cheap: a change is read as modules, not as a diff.
 2. **People still read the code that matters.** Karpathy kept vibe coding to "throwaway weekend projects"; Mitchell Hashimoto's planner, coder and judge loop ends with "I read the code". modfence keeps the person's understanding; it does not replace it.
@@ -37,7 +45,7 @@ Five lessons from the people who run agents every day (posts on X, 2025-2026), f
 5. **Agents that never stop overreach, and people approve stops without reading.** On OverEager-Bench (arXiv 2605.18583, about 7,500 runs) agents that run without asking acted outside the task in 5.4% to 27.7% of runs, against 0.2% to 4.5% for one that asks first, and removing the sentence that states the allowed scope took Claude Code from 0% to 17.1%. Yet people approve 93% to 97% of Claude Code's permission prompts, and in Michelle Lam's just-in-time objectives study users "were quick to confirm goals unless they were noticeably off-course". So the agent stops only at decision points, says exactly what it would otherwise guess, and nothing on the page leans toward one answer.
 6. **Asking beats correcting, when the guess would be wrong.** On prompts that leave a value open ("train it longer"), stopping for a pick cost 40% to 41% less and took 5% to 11% less time than guessing and being corrected (Haiku, two rounds of 18 runs, a simulated person; EVALUATION section 10), and it pays as long as the agent would guess right less than about 75% of the time. It only worked once the protocol named the pattern (a comparative with no number) and said "change nothing yet": without that, the agent guessed or acted first. On code constants in a real repository (TinyDB) it did not pay, because the agent stopped most where its own guess was fine; so stops are for values people want exactly (experiment settings, runs, anything hard to undo), and a code tweak where any sensible value would do gets one, named. This, not the fence, is where modfence has measured a saving so far.
 
-The seven rules come in three groups. Each rule has a **Done when** line: a check that a reviewer, a test or a script can run. Where a rule names a target not built yet, **Next** says the first step. A change that serves no rule does not ship. A change that breaks one needs a written reason.
+The eight rules come in three groups. Each rule has a **Done when** line: a check that a reviewer, a test or a script can run. Where a rule names a target not built yet, **Next** says the first step. A change that serves no rule does not ship. A change that breaks one needs a written reason.
 
 ## A. Modules
 
@@ -57,13 +65,19 @@ The map shows the modules, links that say what they mean, and what the last roun
 
 ## B. Agents
 
-**4. The fence is a hook, granted per module, and costs no turns or time.**
-While a fence is set, a hook blocks any edit outside the fenced module. The fence is set just in time: when you give the agent a task, modfence picks the module the task names in the code and shows you the guess, the functions behind it and the other candidates, so you can notice a wrong guess and switch in one click (Michelle Lam's just-in-time objectives, CHI 2026; Elena Glassman's point that people must be able to notice and judge an AI's choice). A fence a person sets from the map or the terminal is kept, and crossing into another module needs that person's approval. The fence must not cost the agent turns or time: hiding other modules' code ("sealed") made agents hit the hook about twice a run for no measured gain, so it is off unless a measurement shows it pays; the hook runs only on the tools that edit. As a side benefit, two agents in two worktrees can hold two modules at once.
-Where the agent would have to guess (lesson 5: a short request that leaves settings open, an experiment's configuration, a run, results going into docs, something hard to undo, a fence crossing, the same test failing twice), it writes what it understood into an intent `.mod`: the person's words, two or three distinct readings with evidence, and each setting with its source (said, default, remembered with its date, guessed). The page shows only what needs judging (guesses and memory first, readings side by side by their differences, shuffled, none preselected or recommended); one key continues, and the waiting agent goes on at once. A confirmed setting is written to the project and never asked again. Each stop is a cost: a task should stop at most twice.
-*Done when:* a test shows the hook denying an outside edit by Claude Code and starting only on edit tools, two fences set in two worktrees of one repository do not affect each other, and a probe shows an agent writing an intent for a vague request and changing nothing until the answer.
+**4. The task picks where to start; only a fence a person sets blocks; neither costs turns or time.**
+A place picked from the task (or from boxes picked on the map) is shown, not enforced: the agent is told where to start,
+an edit elsewhere goes through at once, and the page shows it with *Undo* (a deny costs a turn and tokens, and a wrong
+pick cost whole tasks). Only a fence a person sets on purpose (`/modfence:fence`, or sealed) blocks edits outside it.
+The place is picked just in time: when you give the agent a task, modfence picks the module the task names in the code and shows you the guess, the functions behind it and the other candidates, so you can notice a wrong guess and switch in one click (Michelle Lam's just-in-time objectives, CHI 2026; Elena Glassman's point that people must be able to notice and judge an AI's choice). A fence a person sets from the terminal is kept, and crossing it needs that person's approval. The fence must not cost the agent turns or time: hiding other modules' code ("sealed") made agents hit the hook about twice a run for no measured gain, so it is off unless a measurement shows it pays; the hook runs only on the tools that edit. As a side benefit, two agents in two worktrees can hold two modules at once.
+The rules for stopping reach the agent only when the task's words call for them (a comparative with no number, an
+experiment's settings): every other session pays nothing for them. Where the agent would have to guess (lesson 5: a short request that leaves settings open, an experiment's configuration, a run, results going into docs, something hard to undo, a fence crossing, the same test failing twice), it writes what it understood into an intent `.mod` as a small decision tree, like a grilling session: the open
+questions, two or three distinct readings each with evidence, which question depends on which, and each setting with its source (said, default, remembered with its date, guessed). The page asks one round at a time (the questions whose prerequisites are answered) and shows only what needs judging (guesses and memory first, readings side by side by their differences, shuffled, none preselected or recommended); one key continues, and the waiting agent goes on at once. A confirmed setting is written to the project and never asked again. Each stop is a cost: a task should stop at most twice.
+*Done when:* a test shows an outside edit going through under a picked place and being shown with *Undo*, a person's own fence denying it, two fences set in two worktrees of one repository do not affect each other, and a probe shows an agent writing an intent for a vague request and changing nothing until the answer.
 
 **5. Every round leaves a receipt, built for review.**
-After a round, the receipt says which modules changed, which modules use them, which names other modules rely on were broken, which cross-module dependencies are new, which files are outside the fence, and which tests to run. It comes from git and static analysis, with no model. On a break it blocks the agent once, then lets it stop. It is shown on the map and in the terminal, and it reads in seconds, because review is the limit (lesson 1).
+After a round, the receipt says which modules changed, which modules use them, which names other modules rely on were broken, which cross-module dependencies are new, which files are outside the fence, and which tests to run. It comes from git and static analysis, with no model. It never sends the agent back: a second round costs more than the
+person reading one line, so a break is shown, and the person decides. It is shown on the map and in the terminal, and it reads in seconds, because review is the limit (lesson 1).
 *Done when:* `modfence receipt` reports all of these and exits non-zero on a break, and the map highlights the changed boxes.
 `modfence receipt --fleet` gives one receipt per worktree, so many agents are reviewed by module.
 *Next:* the same on the map: the receipts of 10 to 100 parallel agents side by side, with each one's cost once it is known.
@@ -78,8 +92,19 @@ The core goal is checked by one A/B: the same task from a real project's history
 Every step of the loop works end to end in a plain form before any step is made better: a crude piece that exists beats a polished piece that is missing. Each piece is the least that works: check whether the codebase, the standard library or Claude Code already does it, build it for the terminal first and draw it on the map second, and keep anything the agent reads from modfence (fence note, brief) as short as measurement allows.
 *Done when:* every step in the loop table has a command that runs, and each change is the smallest diff that passes its check and adds no dependency.
 
+**8. What the person sees is generated deterministically, and costs the session nothing.**
+The live view of the agent's work (the Agent page's mind map: the task at the centre, branches for the modules and files
+it reads, searches and edits, its task list when it keeps one, fading when done; its open decisions; the receipt) is
+computed from hook events, git and the project's modules by fixed rules, never by asking the agent or a model to
+summarize or narrate. A hook that only records runs in the background and adds nothing to the agent's context; text
+reaches the agent only when the person acted (an answer, an *Undo*, a note). Measured per session: what modfence adds to
+the agent's context, in tokens, published with the A/B (rule 6).
+*Done when:* the mind map can be rebuilt from `.modfence/` and git alone, a session that never says `/modfence` gets
+nothing in its context, a triggered task gets one line (plus the rules for asking only when its words leave a value
+open), and these numbers are in the docs.
+
 ## Using the rules
 
 - A commit that changes behaviour names the rule it serves ("rule 5").
 - A design names what it gains and what it costs on each rule it touches.
-- When rules conflict, this order wins: **4** (working code stays safe), then **6** (the core goal, measured), then **5** (you know what changed), then the rest in number order.
+- When rules conflict, this order wins: **4** (working code stays safe), then **8** (the person's attention, at no token cost), then **6** (the core goal, measured), then **5** (you know what changed), then the rest in number order.
