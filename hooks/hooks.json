@@ -6,8 +6,46 @@
         "hooks": [
           {
             "type": "command",
-            "command": "P=python; command -v python >/dev/null 2>&1 || P=python3; \"$P\" -S \"${CLAUDE_PLUGIN_ROOT}/plugin/cli.py\" guard",
-            "timeout": 10
+            "command": "python",
+            "timeout": 10,
+            "args": [
+              "-S",
+              "${CLAUDE_PLUGIN_ROOT}/plugin/cli.py",
+              "guard"
+            ]
+          }
+        ]
+      },
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "timeout": 10,
+            "args": [
+              "-S",
+              "${CLAUDE_PLUGIN_ROOT}/plugin/cli.py",
+              "nudge"
+            ]
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "timeout": 10,
+            "async": true,
+            "args": [
+              "-S",
+              "${CLAUDE_PLUGIN_ROOT}/plugin/cli.py",
+              "act"
+            ]
           }
         ]
       }
@@ -17,8 +55,26 @@
         "hooks": [
           {
             "type": "command",
-            "command": "P=python; command -v python >/dev/null 2>&1 || P=python3; \"$P\" -S \"${CLAUDE_PLUGIN_ROOT}/plugin/cli.py\" mod session-hook",
-            "timeout": 20
+            "command": "python",
+            "timeout": 20,
+            "args": [
+              "-S",
+              "${CLAUDE_PLUGIN_ROOT}/plugin/cli.py",
+              "mod",
+              "session-hook"
+            ],
+            "async": true
+          },
+          {
+            "type": "command",
+            "async": true,
+            "timeout": 10,
+            "command": "python",
+            "args": [
+              "-S",
+              "${CLAUDE_PLUGIN_ROOT}/plugin/cli.py",
+              "ping"
+            ]
           }
         ]
       }
@@ -28,8 +84,25 @@
         "hooks": [
           {
             "type": "command",
-            "command": "P=python; command -v python >/dev/null 2>&1 || P=python3; \"$P\" -S \"${CLAUDE_PLUGIN_ROOT}/plugin/cli.py\" jit --hook",
-            "timeout": 20
+            "command": "python",
+            "timeout": 20,
+            "args": [
+              "-S",
+              "${CLAUDE_PLUGIN_ROOT}/plugin/cli.py",
+              "jit",
+              "--hook"
+            ]
+          },
+          {
+            "type": "command",
+            "async": true,
+            "timeout": 10,
+            "command": "python",
+            "args": [
+              "-S",
+              "${CLAUDE_PLUGIN_ROOT}/plugin/cli.py",
+              "ping"
+            ]
           }
         ]
       }
@@ -39,8 +112,26 @@
         "hooks": [
           {
             "type": "command",
-            "command": "P=python; command -v python >/dev/null 2>&1 || P=python3; \"$P\" -S \"${CLAUDE_PLUGIN_ROOT}/plugin/cli.py\" receipt --hook",
-            "timeout": 120
+            "command": "python",
+            "timeout": 10,
+            "args": [
+              "-S",
+              "${CLAUDE_PLUGIN_ROOT}/plugin/cli.py",
+              "receipt",
+              "--stop"
+            ]
+          },
+          {
+            "type": "command",
+            "command": "python",
+            "timeout": 120,
+            "async": true,
+            "args": [
+              "-S",
+              "${CLAUDE_PLUGIN_ROOT}/plugin/cli.py",
+              "receipt",
+              "--hook"
+            ]
           }
         ]
       }
