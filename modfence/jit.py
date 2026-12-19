@@ -6,7 +6,7 @@ yourself is never replaced; a short follow-up ("continue", "approved") keeps the
 import json, math, os, re, sys
 from datetime import datetime
 
-from . import analyze, mod, modules, scope_guard, story
+from . import activity, analyze, mod, modules, scope_guard, story
 from .runner import _words, is_test
 
 DEF = re.compile(r"^[ \t]*(?:async[ \t]+)?(?:def|class)[ \t]+(\w+)|^(?: {4})?([A-Za-z_]\w*)[ \t]*(?::[^=\n]+)?=(?!=)", re.M)
@@ -67,6 +67,17 @@ def candidates(root, task, mods=None, k=3):
     return sorted(out, key=lambda c: (-c["score"], c["module"]))[:k]
 
 
+# A comparative or a tuning word with no number leaves a value open: only then do the rules for stopping reach the agent
+VAGUE = re.compile(r"\b(bigger|smaller|larger|longer|shorter|faster|slower|more|fewer|less|higher|lower|better|cheaper|"
+                   r"wider|narrower|increase|decrease|reduce|raise|improve|tune|optimi[sz]e|experiment|train(?:ing)?)\b|"
+                   r"更大|更小|更快|更慢|更多|更少|更长|更短|调大|调小|调高|调低|提高|降低|减少|增加|优化|实验|训练", re.I)
+
+
+def vague(prompt):
+    p = str(prompt or "")
+    return bool(VAGUE.search(p)) and not re.search(r"\d", p)
+
+
 def choose(cands):
     """The modules to fence: the best, and the second when it scores nearly as well. None when the task is too vague."""
     if not cands or cands[0]["score"] < MIN_SCORE:
@@ -86,8 +97,12 @@ def project_root(cwd):
         d = up
 
 
-def apply(root, task):
-    """Fence for this task, as the hook does. Returns (picked modules or None, candidates, current fence file)."""
+SESSIONS = 8  # conversations whose own picked place fence.json keeps
+
+def apply(root, task, session=None):
+    """Fence for this task, as the hook does. Returns (picked modules or None, candidates, current fence file).
+    A picked place is also kept per conversation (fence.json "sessions"), so a second conversation's task in this
+    checkout never moves the first one's place or what the person approved for it."""
     f = scope_guard._read_json(os.path.join(root, scope_guard.FENCE_FILE))
     locked = (f or {}).get("locked") or []  # files whose edit the person undid: closed until they name the file themselves
     if locked:
@@ -115,21 +130,29 @@ def apply(root, task):
             os.remove(os.path.join(root, scope_guard.ASKS_FILE))
         except OSError:
             pass
+        places = {k: v for k, v in ((f or {}).get("sessions") or {}).items() if k != session}
+        if session:  # the newest few conversations; an older one falls back to the project's last place
+            places = dict(list(places.items())[-(SESSIONS - 1):]) | {session: {
+                "files": ["@module:" + m for m in pick], "label": " + ".join(pick),
+                "since": datetime.now().astimezone().isoformat(timespec="seconds"), "approved": []}}
         scope_guard.arm(root, ["@module:" + m for m in pick], False, " + ".join(pick), hook=False,
-                        extra={"by": "jit", "task": task[:300], "candidates": cands, **({"locked": locked} if locked else {})})
+                        extra={"by": "jit", "task": task[:300], "candidates": cands, **({"locked": locked} if locked else {}),
+                               **({"sessions": places} if places else {})})
     return pick, cands, f
 
 
 def message(pick, cands):
     """(for the agent, for the person). Short: the agent reads it on every turn of the task."""
     names = lambda c: ", ".join(dict.fromkeys(w[2] for w in c["where"]))
-    agent = (f"modfence: this task belongs in {' and '.join(pick)} (and tests), so edit there. An edit elsewhere is "
-             "stopped on the first try; if the task needs it, say why in one line and make the same edit again. Likely start: "
-             + "; ".join(f"{p}:{n} {name}" for c in cands if c["module"] in pick for p, n, name in c["where"][:2]))  # each fenced module's
+    where = "; ".join(f"{p}:{n} {name}" for c in cands if c["module"] in pick for p, n, name in c["where"][:2])
+    agent = (f"modfence: likely start ({' and '.join(pick)}): {where}" if where else f"modfence: likely in {' and '.join(pick)}")
+    agent += ('. Before you start, write your plan as a task list in English with TodoWrite (load it with ToolSearch '
+              '"select:TodoWrite") and keep it current: the user follows it. Add each choice the user did not specify as a completed '
+              'task-list item starting "Chose: ", in English.')
     others = [c for c in cands if c["module"] not in pick]
-    person = (f"modfence fenced this task to {' + '.join(pick)} ({names(cands[0])})"
-              + ("; other candidates: " + ", ".join(f"{c['module']} ({names(c)})" for c in others) if others else "")
-              + ". Switch: /modfence:fence <module>, or on the map.")
+    person = (f"modfence: starting in {' and '.join(pick)} ({names(cands[0])})"
+              + ("; also possible: " + ", ".join(c["module"] + (f" ({names(c)})" if names(c) else "") for c in others) if others else "")
+              + ". Shown live on the modfence page.")
     return agent, person
 
 
@@ -158,39 +181,73 @@ def check_edit(path, root=None):
         return None
     asked = []
     reason = scope_guard.decide({"tool_name": "Write", "tool_input": {"file_path": path}}, *fence, asked=asked)
-    if asked and scope_guard.soft(fence[0]):  # as the hook: a task's fence lets a second try through
-        if scope_guard.cross(fence[0], asked[0], fence[1]):
-            return None
-        reason = reason.split(" Do not try")[0] + " " + scope_guard.SOFT
+    if asked and scope_guard.soft(fence[0]):  # as the hook: a place the task picked is shown, not enforced
+        scope_guard.cross(fence[0], asked[0], fence[1])
+        return None
     return reason + scope_guard.log_ask(fence[0], asked[0]) if asked else reason
 
 
+# /modfence as typed, or the command's body "modfence: <task>"; never /modfence-off or /modfence:fence
+TRIGGER = re.compile(r"(?:^|(?<=\s))(?:/(?:modfence:)?modfence(?![-\w:])|modfence:(?=\s))\s*", re.I)  # anywhere in the prompt
+
+
+def _say(person):
+    print(json.dumps({"systemMessage": person}))
+    return 0
+
+
 def hook(raw):
-    """UserPromptSubmit: fence the task's module and tell both sides. Silent without .mod/project.mod, on a fence the person
-    set, and on a follow-up too vague to point anywhere (the fence it has stays)."""
+    """UserPromptSubmit. Every task in a project is recorded for the page. Only a task that starts with /modfence, and
+    whose words point at a place in one of the person's projects, gets modfence's words: where to start, and the rules
+    for asking when its words leave a value open. Everything else costs the agent nothing."""
     try:
         ev = json.loads(raw or "{}")
     except ValueError:
         return 0
-    root = project_root(ev.get("cwd"))
-    if not root:
+    sid, prompt = ev.get("session_id"), str(ev.get("prompt") or "")
+    m = TRIGGER.search(prompt)
+    task = (prompt[:m.start()] + prompt[m.end():]).strip() if m else prompt
+    root = project_root(ev.get("cwd")) or activity.attached(sid)
+    if m and task.lower().strip(" .") in ("off", "stop"):
+        if root:
+            activity.set_project(root, False)
+        activity.deactivate(sid)
+        return _say("modfence: I stopped following this project. /modfence starts again.")
+    if not root:  # a session started outside any project: the task may name one
+        known = [p for p in mod.page_projects() if os.path.isdir(p)]
+        root = activity.named_project(task, known)
+        if not root:
+            return _say("modfence: this task names none of your projects, so I am not following it. Name the project's folder.") if m else 0
+        activity.attach(sid, root)
+        mod.report(root, sid, "prompt")  # once: the background ping may have looked before this session was attached
+    on = bool(m) or activity.active(sid) or activity.project_on(root)  # said once, it holds for the project until /modfence off
+    answer = mod.undelivered(root, sid)  # answered on the page after the agent stopped waiting: hand it over now
+    system = not m and task.startswith("<")  # a message the system put in the chat (<task-notification>): not the person's
+    answered = None if system else mod.answer_in_chat(root, task, sid)  # this message is the answer: it holds edits no longer
+    if not answered:
+        story.add(root, "task", sid, text=task[:2000], **({"on": True} if on else {}))
+    if not on or system or answered:  # an answer is no new task: the place and what was approved stay  # recorded, not told: only an answer the agent is owed goes through; a system message keeps the place
+        if answer:
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": answer}}))
         return 0
-    sid = ev.get("session_id")
-    mod.report(root, sid, "prompt")  # the page shows this project as active
-    answer = mod.undelivered(root)  # answered on the page after the agent stopped waiting: hand it over now
-    if not mod.answer_in_chat(root, ev.get("prompt")):  # or this message is the answer: the open intent no longer holds edits
-        story.add(root, "task", sid, text=str(ev.get("prompt") or "")[:2000])
-    pick, cands, f = apply(root, ev.get("prompt") or "")
+    pick, cands, f = apply(root, task, sid)
+    mine = bool(f) and (f.get("by") not in ("jit", "map") or f.get("taken"))  # a place the person set, here or on the map
+    if not (pick or mine or cands):  # the task's words point at nothing in this project
+        if not m:  # a follow-up in a followed conversation: the place it has stays
+            return 0
+        return _say(f"modfence: nothing in {os.path.basename(root)} matches this task's words, so I am not following it. "
+                    "Name a file, a function or a part of the project.")
+    activity.activate(sid)
+    activity.set_project(root, True)
     agent, person = message(pick, cands) if pick else (None, None)
     if pick:
         story.add(root, "fence", sid, modules=pick, by="jit",
                   where=[w for c in cands if c["module"] in pick for w in c["where"][:2]])
     elif f and f.get("taken"):
         story.add(root, "fence", sid, modules=[x.replace("@module:", "") for x in f["files"]], label=f.get("label", ""), by="map")
-        agent = (f"modfence: the user picked where this task belongs: {f.get('label') or ', '.join(f['files'])} (and tests). Edit "
-                 "there. An edit elsewhere is blocked on the first try; if the task needs it, say why in one line and "
-                 "make the same edit again: it goes through, and the user sees it.")
-    agent = "\n".join(x for x in (answer, story.take_notices(root), agent) if x)
+        agent = f"modfence: the user picked where this task belongs: {f.get('label') or ', '.join(f['files'])}."
+    rules = mod.PROTOCOL.format(dir=root.replace(os.sep, "/") + "/" + mod.DIR, wait=mod.wait_cmd(root)) if vague(task) else None
+    agent = "\n".join(x for x in (answer, story.take_notices(root, sid), agent, rules) if x)
     if not agent:
         return 0
     out = {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": agent}}

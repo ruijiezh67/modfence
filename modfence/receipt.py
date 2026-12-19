@@ -216,9 +216,12 @@ def main(argv=None):
     ap.add_argument("--since", default="HEAD", help="git revision to compare the working tree with (default HEAD)")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--hook", action="store_true", help="run as a Claude Code Stop hook (reads its JSON on stdin)")
+    ap.add_argument("--stop", action="store_true", help="the Stop hook's quick part: record the agent's last words")
     ap.add_argument("--fleet", action="store_true", help="one receipt per git worktree, each against --base")
     ap.add_argument("--base", default="main", help="with --fleet: the branch every agent started from (default main)")
     a = ap.parse_args(argv)
+    if a.stop:
+        return stopped(sys.stdin.read())
     if a.hook:
         return hook(sys.stdin.read())
     if a.fleet:
@@ -233,9 +236,9 @@ def main(argv=None):
 
 
 def hook(raw):
-    """Stop hook (golden rule 5): block the first stop of a round that broke a contract, left the fence or added a
-    cross-module dependency, with the receipt as the reason; let the second stop through. A project without
-    MODULES.md, or outside git, is left alone: the hook runs in every project once the plugin is installed."""
+    """Stop hook (golden rule 5): the receipt of the round, for the page. It never sends the agent back: a second round
+    costs more than the person reading one line. A project without modules, or outside git, is left alone: the hook
+    runs in every project once the plugin is installed."""
     try:
         event = json.loads(raw or "{}")
     except ValueError:
@@ -243,11 +246,10 @@ def hook(raw):
     if event.get("stop_hook_active"):
         return 0
     root = event.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
+    from .activity import attached
     from .jit import project_root
-    here = project_root(root)
-    if here:  # the agent's own last words, for the Agent page
-        from . import story
-        story.add(here, "stop", event.get("session_id"), words=str(event.get("last_assistant_message") or "")[:4000])
+    here = project_root(root) or attached(event.get("session_id"))
+    root = here or root
     try:
         root = _git(root, "rev-parse", "--show-toplevel").decode().strip()
     except RuntimeError:
@@ -261,10 +263,20 @@ def hook(raw):
     except Exception as e:  # a receipt that cannot be made never traps the agent
         print(f"modfence receipt skipped: {type(e).__name__}: {e}", file=sys.stderr)
         return 0
-    if r["ok"]:
-        return 0
-    print(json.dumps({"decision": "block", "reason": text(r) + "\nFix these, or say why they are intended, then stop again."}))
+    if here:
+        from . import story
+        story.add(here, "receipt", event.get("session_id"), ok=r["ok"], files=len(r["files"]),
+                  changed=[a.get("name") or a.get("id") for a in r["areas"]] or [m["id"] for m in r["modules"]],
+                  used_by=r["used_by"], broken=[str(c)[:200] for c in r["contract"]][:8],
+                  new=[str(n)[:200] for n in r["new_dependencies"]][:8], outside=(r["outside_fence"] or [])[:8],
+                  tests=r["tests"][:8], text=text(r)[:2000])
     return 0
+
+
+def stopped(raw):
+    """Stop hook: the agent's last words (story.stopped; the hook itself skips this module's imports)."""
+    from . import story
+    return story.stopped(raw)
 
 
 def worktrees(root):

@@ -8,13 +8,25 @@ modfence jit "TASK"                                 which module the plugin woul
 
 With no project given, opens the current directory if it holds Python files, else the bundled examples.
 """
-import argparse, glob, os, sys
+import os, sys
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["act"]:  # PostToolUse, in the background: one line per tool call for the mind map (golden rule 8)
+        from . import activity
+        return activity.hook(sys.stdin.read())
+    if argv[:1] == ["nudge"]:  # PreToolUse, every tool: what the person did on the map, before the agent's next step
+        from . import steer
+        return steer.nudge(sys.stdin.read())
+    if argv[:1] == ["ping"]:  # SessionStart/UserPromptSubmit, in the background: the page follows this session
+        from . import mod
+        return mod.ping(sys.stdin.read())
+    if argv[:2] == ["receipt", "--stop"]:  # Stop, in the background: the agent's last words (story only, no analysis)
+        from . import story
+        return story.stopped(sys.stdin.read())
     if argv[:1] == ["receipt"]:  # what a change touched and broke, in the terminal (golden rule 5)
         from . import receipt
         return receipt.main(argv[1:])
@@ -33,7 +45,8 @@ def main(argv=None):
         from . import scope_guard
         sys.argv = sys.argv[:1]  # the hook reads the project from its working directory
         return scope_guard.main()
-    from .analyze import walk  # here, not at the top: the hook above starts on every edit and must start fast
+    import argparse, glob  # here, not at the top: the hooks above start on every edit and must start fast
+    from .analyze import walk
     from .server import join_running, serve
     ap = argparse.ArgumentParser(prog="modfence", description="See your project as modules, and prompt Claude about one module at a time.")
     ap.add_argument("projects", nargs="*", help="project folders (default: the current directory, else the bundled examples)")
@@ -49,7 +62,9 @@ def main(argv=None):
     if not projects:
         print("modfence: no Python files here; pass a project folder", file=sys.stderr)
         return 2
-    if join_running(a.port, projects, open_browser=not a.no_browser):  # one server, one port, many projects
+    from .mod import page_port
+    running = (page_port() or a.port) if a.port == 8765 else a.port  # another program may hold 8765: the page moved on
+    if join_running(running, projects, open_browser=not a.no_browser):  # one server, one port, many projects
         return 0
     serve(projects, port=a.port, claude_bin=a.claude, open_browser=not a.no_browser)
     return 0
@@ -59,6 +74,7 @@ def fence(argv):
     """modfence fence MODULE [--sealed] | --allow MODULE_OR_PATH ... | --off | (nothing: what is fenced, what was blocked).
     Fence every agent in this project to one module of .mod/project.mod; --allow widens the fence the agent already works in
     (golden rule 4: the person who set the fence approves a crossing, from the terminal as well as from the map)."""
+    import argparse
     from . import modules, scope_guard
     ap = argparse.ArgumentParser(prog="modfence fence", description="Fence agents in this project to one module of .mod/project.mod.")
     ap.add_argument("module", nargs="?")

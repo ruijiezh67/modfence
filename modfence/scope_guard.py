@@ -43,7 +43,10 @@ BASH_META = re.compile(r"[;&|`<>]|\$\(")  # chaining or redirection could read a
 def _rel(path, root):
     full = os.path.normcase(os.path.realpath(os.path.join(root, path)))
     root_n = os.path.normcase(os.path.realpath(root))
-    if os.path.commonpath([full, root_n]) != root_n:
+    try:
+        if os.path.commonpath([full, root_n]) != root_n:
+            return None
+    except ValueError:  # another drive on Windows: outside the project, not an error that blocks the edit
         return None
     return os.path.relpath(full, root_n).replace(os.sep, "/")
 
@@ -104,19 +107,21 @@ def patch_paths(text):
     return [p.strip() for p in PATCH_PATH.findall(text)]
 
 
-def _held(root, paths):
-    """An open intent holds every edit but the intent files: the agent asked, so it changes nothing until the answer
-    (TinyDB probe: with no shell to wait in, Haiku wrote its intent and edited the code anyway)."""
+def _held(root, paths, session=None, sub=False):
+    """An open intent of this conversation holds every edit but the intent files: the agent asked, so it changes
+    nothing until the answer (TinyDB probe: with no shell to wait in, Haiku wrote its intent and edited the code
+    anyway). Another conversation's question holds nobody here."""
     if all((_rel(p, root) or "").startswith(".mod/intents/") for p in paths):
         return None
-    d = os.path.join(root, ".mod", "intents")  # as mod.open_intent; read here, as this file also runs on its own
-    try:
-        newest = max((os.path.join(d, f) for f in os.listdir(d) if f.endswith(".mod")), key=os.path.getmtime)
-        if time.time() - os.path.getmtime(newest) >= 1800 or (_read_json(newest) or {}).get("status") == "answered":
-            return None
-    except (OSError, ValueError):
+    _story()
+    from modfence import mod
+    i = mod.open_intent(root, session)
+    if i is None:
         return None
-    return (f"modfence: you asked the user (intent {os.path.basename(newest)[:-4]}), so change nothing until they "
+    if sub:  # a subagent: its caller has to know a question is open
+        return (f"modfence: a question to the user is open (intent {i['id']}), so change nothing until they answer. End now "
+                "and tell the agent that started you, in one line, that the question is on the modfence page.")
+    return (f"modfence: you asked the user (intent {i['id']}), so change nothing until they "
             "answer. End your turn now in one line; their answer comes with their next message.")
 
 
@@ -137,7 +142,7 @@ def decide(event, root, scope, fence=None, asked=None):
     if paths is not None:
         if not paths or not all(paths):
             return "modfence: no file path in this edit, so its scope cannot be checked."
-        held = _held(root, paths)
+        held = _held(root, paths, event.get("session_id"), bool(event.get("agent_id")))
         if held:
             return held
         locked = set((_read_json(os.path.join(root, FENCE_FILE)) or {}).get("locked", ()))
@@ -182,19 +187,28 @@ def _list(name):
     return [s for s in os.environ.get(name, "").split(os.pathsep) if s]
 
 
-def load_fence(root):
+def _place(f, session):
+    """The part of the fence file that is this conversation's: its own picked place, else the file itself (a fence
+    the person set is one for every conversation)."""
+    mine = ((f or {}).get("sessions") or {}).get(session) if (f or {}).get("by") in ("jit", "map") else None
+    return mine if isinstance(mine, dict) and mine.get("files") else f
+
+
+def load_fence(root, session=None):
     """(root, scope, fence) from the runner's variables, else from root's fence file; None when no fence is set."""
     if "MODFENCE_ROOT" in os.environ:
         sealed = os.environ.get("MODFENCE_SEAL") == "1"
         return os.environ["MODFENCE_ROOT"], _list("MODFENCE_SCOPE"), _list("MODFENCE_FENCE") if sealed else None
     f = _read_json(os.path.join(root, FENCE_FILE))
-    return None if f is None else (root, f["files"], f["files"] if f.get("sealed") else None)
+    return None if f is None else (root, _place(f, session)["files"], f["files"] if f.get("sealed") else None)
 
 
 def log_ask(root, path):
     """Record a denied file as a request the map shows the person; returns the sentence to add for the agent."""
     with open(os.path.join(root, ASKS_FILE), "a", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps({"path": path, "at": datetime.now().astimezone().isoformat(timespec="seconds")}) + "\n")
+    if soft(root):  # a second try goes through: waiting for an approval would stall the agent
+        return ""
     return " modfence shows the user this request; they will tell you when it is approved."
 
 
@@ -205,12 +219,10 @@ def soft(root):
 
 
 def cross(root, path, scope):
-    """Second try at a file a soft fence denied: let it through and record it, with the file as it was, so the person
+    """An edit outside a place the task picked: let it through and record it, with the file as it was, so the person
     can undo it on the page. A file already crossed in this task goes through without a new record."""
     if path in crossed(root):
         return True
-    if path not in pending_asks(root, scope):
-        return False
     snap = _story().snapshot(root, path, len(_crossings(root)))
     with open(os.path.join(root, CROSSED_FILE), "a", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps({"path": path, "at": datetime.now().astimezone().isoformat(timespec="seconds"), **snap}) + "\n")
@@ -232,10 +244,6 @@ def crossed(root):
     return [c["path"] for c in _crossings(root)[start:] if "path" in c]
 
 
-SOFT = ("Where this task belongs was picked from its words and may be wrong. If the task needs this file, say why in "
-        "one line, then make the same edit again: it will go through, and the user sees it.")
-
-
 def pending_asks(root, scope, answered=()):
     """The files an agent was denied since the fence was armed, oldest first, minus those answered or now inside."""
     try:
@@ -253,11 +261,112 @@ def _story():
     return story
 
 
-def _notices(root):
+def ask_cross(root, rel, session=None, sub=False):
+    """A /modfence task's first edit in a module outside where it started: modfence asks the person on the page
+    (yes / no / tell me why) and the agent waits. A yes opens that module for the rest of the task. None: go ahead."""
+    whole = _read_json(os.path.join(root, FENCE_FILE)) or {}
+    f = _place(whole, session)  # this conversation's place and what the person approved for it
+    module = _module_owner(root, rel)
+    if module is None or module in f.get("approved", []) or module in _steer(root)["allowed"]:  # allowed here or on the map
+        return None
+    _story()
+    from modfence import mod
+    start = " and ".join(x.replace("@module:", "") for x in f.get("files", [])) or "the place this task started"
+    iid = "cross-" + re.sub(r"[^A-Za-z0-9_.-]", "-", module) + "-" + re.sub(r"\D", "", f.get("since", ""))[:14]
+    wait = f"{mod.wait_cmd(root)} {iid}"
+    i = mod.load_intent(root, iid)
+    if i is None:
+        mod.save_intent(root, iid, {"words": f"change {module}, outside {start}", "by": "modfence", "module": module, "settings": [],
+                                    "questions": [{"id": "q1", "ask": f"May I change {module}? I started in {start}.", "options": [
+                                        {"name": f"Yes, change {module}", "evidence": rel},
+                                        {"name": f"No, stay in {start}", "evidence": "where this task started"},
+                                        {"name": "Tell me why first", "evidence": "one line from me"}]}],
+                                    **({"session": session} if session else {})})
+    if (i or {}).get("status") != "answered" and sub:  # a subagent cannot wait in the background: its caller does
+        return (f"modfence: the user wants to be asked before {module} is changed; the question is on the modfence page. Do "
+                f"not edit {module}: end now and tell the agent that started you, in one line, that it waits for the user.")
+    if (i or {}).get("status") != "answered":
+        return (f"modfence: the user wants to be asked before you change {module}. Run `{wait}` as a background command (Bash "
+                f"with run_in_background), say in one line that the question is on the modfence page, and end your turn; when the "
+                f"user answers, you are told and go on. Until then do not edit {module}.")
+    c = (i.get("choices") or {}).get("q1") or i.get("choice") or {}
+    if c.get("kind") == "chat":  # answered in the chat: the agent read it there and follows it
+        return None
+    if c.get("kind") != "pick":  # in their own words on the page: said once, then the agent follows them
+        if i.get("told"):
+            return None
+        mod.save_intent(root, iid, {**{k: v for k, v in i.items() if k not in ("id", "mtime")}, "told": True})
+        return f'modfence: about changing {module}, the user said: "{c.get("text", "")}". Follow it.'
+    pick = i["questions"][0]["options"][c["index"]]["name"]
+    if pick.startswith("Yes"):
+        f["approved"] = sorted(set(f.get("approved", [])) | {module})  # f is whole, or its entry inside whole
+        _write_json(os.path.join(root, FENCE_FILE), whole)
+        return None
+    if pick.startswith("No"):
+        return f"modfence: the user said no: stay in {start} and do not change {module}."
+    why = wait.replace(" mod wait ", " mod why ")
+    return (f'modfence: the user wants to know why first. Run `{why} "<one line: why this task needs {module}>"` as a '
+            f"background command and end your turn; when the user answers, you are told and go on.")
+
+
+def _steer(root):
+    _story()
+    from modfence import steer
+    return steer.load(root)
+
+
+def _closed(event):
+    ti = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+    path = next((ti[k] for k in PATH_KEYS if isinstance(ti.get(k), str) and ti[k]), None)
+    if not path or "MODFENCE_ROOT" in os.environ:
+        return None
+    _story()
+    from modfence import activity
+    full = os.path.abspath(os.path.join(event.get("cwd") or os.getcwd(), path))
+    root = activity.project_of(os.path.dirname(full))
+    main = root and activity.main_checkout(root)
+    if not root or not any(os.path.exists(os.path.join(r, ".modfence", "steer.json")) for r in (root, main) if r):
+        return None
+    rel = _rel(full, root)
+    module = rel and _module_owner(root, rel)
+    from modfence import steer
+    if module and module in steer.closed(root):  # closed on the main checkout's map: closed in its worktrees too
+        return f"modfence: the user does not want {module} changed. Leave {rel} as it is and do the task without it, or say why in one line."
+    return None
+
+
+def _active(session, root):
+    _story()
+    from modfence import activity
+    return activity.active(session) or activity.project_on(root)
+
+
+def _notices(root, session=None):
     try:
-        return _story().take_notices(root) if root else None
+        return _story().take_notices(root, session) if root else None
     except Exception:  # noqa: BLE001 - a notice never costs the agent an edit
         return None
+
+
+def fence_root(event):
+    """The project whose fence applies: the nearest folder with a fence file above the file being edited, else above
+    the session's folder. A session started elsewhere that edits this project is seen too."""
+    ti = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+    starts = [os.path.dirname(os.path.abspath(ti[k])) for k in PATH_KEYS if isinstance(ti.get(k), str) and os.path.isabs(ti[k])]
+    for d in starts + [event.get("cwd") or os.getcwd()]:
+        d = os.path.abspath(d)
+        while True:
+            if os.path.isfile(os.path.join(d, FENCE_FILE)):
+                return d
+            if os.path.exists(os.path.join(d, ".git")):  # a checkout's top: a worktree inside the main one is not under its fence
+                if os.path.isfile(os.path.join(d, ".git")) and d != os.path.abspath(event.get("cwd") or os.getcwd()):
+                    return d  # a worktree with no fence of its own: not the main checkout the session sits in
+                break
+            up = os.path.dirname(d)
+            if up == d:
+                break
+            d = up
+    return os.getcwd()
 
 
 def main():
@@ -267,20 +376,32 @@ def main():
     except ValueError:
         event = {"tool_name": "Edit"}  # unreadable input: treat as an edit, so it is denied below
     try:
-        fence = load_fence(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+        closed = _closed(event)  # a module the person closed on the map: for every conversation, task or not
+        if closed:
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                                     "permissionDecisionReason": closed}}))
+            return 0
+        fence = load_fence(sys.argv[1] if len(sys.argv) > 1 else fence_root(event), event.get("session_id"))
         if fence is None:
             return 0
         asked = None if "MODFENCE_ROOT" in os.environ else []  # an agent the user started: modfence's UI asks the user
+        quiet = asked is not None and soft(fence[0]) and not _active(event.get("session_id"), fence[0])
         reason = decide(event, *fence, asked=asked)
-        if asked and soft(fence[0]):
-            if cross(fence[0], asked[0], fence[1]):
-                return 0
-            reason = reason.split(" Do not try")[0] + " " + SOFT
-        if asked:
+        if quiet:  # not a /modfence task: recorded, never stopped or told
+            if asked:
+                cross(fence[0], asked[0], fence[1])
+            return 0
+        if asked == [] and soft(fence[0]) and (reason or "").startswith("modfence scope:"):
+            reason = None  # a picked place fences this project's parts; a file outside the project is none of them
+        elif asked and soft(fence[0]):  # a /modfence task: the person is asked once per module, on the page
+            reason = ask_cross(fence[0], asked[0], event.get("session_id"), bool(event.get("agent_id")))
+            if reason is None:
+                cross(fence[0], asked[0], fence[1])
+        elif asked:
             reason += log_ask(fence[0], asked[0])
     except Exception as e:  # fail closed
         reason = f"modfence scope guard error ({type(e).__name__}: {e}); blocked."
-    told = _notices(fence[0] if fence else None)
+    told = _notices(fence[0] if fence and not event.get("agent_id") else None, event.get("session_id"))  # a subagent never takes its parent's note
     if not reason:
         if told:  # what the person did on the page, said without blocking this edit
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": told}}))
@@ -297,16 +418,32 @@ def main():
 
 # ----- arm / disarm: the fence for agents the user starts by hand -----
 def _read_json(path):
-    if not os.path.exists(path):
-        return None
+    for k in range(50):  # Windows: the moment another hook replaces the file, opening it is refused
+        if not os.path.exists(path):
+            return None
+        try:
+            with open(path, encoding="utf-8") as f:
+                return json.load(f)
+        except PermissionError:
+            time.sleep(0.01 * (k + 1))
     with open(path, encoding="utf-8") as f:
         return json.load(f)
 
 
 def _write_json(path, obj):
+    """Whole or not at all: another conversation's hook may read the fence file at this moment (a half-written one
+    failed closed and blocked its edit, 71 of 201 reads in the 2026-11-29 review)."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8", newline="\n") as f:
+    tmp = f"{path}.{os.getpid()}.tmp"
+    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
         json.dump(obj, f, indent=2)
+    for k in range(50):  # Windows refuses to replace a file another process has open for a moment
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            time.sleep(0.01 * (k + 1))
+    os.replace(tmp, path)
 
 
 def _ours(entry):
