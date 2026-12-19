@@ -11,8 +11,26 @@ from datetime import datetime
 LOG = os.path.join(".modfence", "log.jsonl")
 CROSSED = os.path.join(".modfence", "crossed.jsonl")
 NOTICES = os.path.join(".modfence", "notices.jsonl")  # for the agent: what the person did on the page, said once
-ORDER = ("start", "task", "fence", "ask", "answer", "cross", "stop")
+ORDER = ("start", "task", "fence", "ask", "answer", "cross", "stop", "receipt")
 KEEP = 400  # ponytail: the page shows the last 400 events; the file is trimmed past 2x that
+
+
+def stopped(raw):
+    """Stop hook, in the background: the agent's last words, so the page knows it stopped (the receipt follows)."""
+    try:
+        event = json.loads(raw or "{}")
+    except ValueError:
+        return 0
+    from .activity import attached, project_of
+    here = project_of(event.get("cwd") or os.getcwd()) or attached(event.get("session_id"))
+    if here:
+        add(here, "stop", event.get("session_id"), words=str(event.get("last_assistant_message") or "")[:4000])
+        try:
+            from . import goals
+            goals.fold(here, event.get("session_id"))  # the goal, compacted into one line of its history
+        except Exception:  # noqa: BLE001 - the tree can rebuild it from the story; a stop never fails on it
+            pass
+    return 0
 
 
 def now():
@@ -58,25 +76,35 @@ def add(root, kind, session=None, **fields):
         pass
 
 
-def notify(root, text):
-    """A sentence for the agent, handed over once by the next hook that can speak to it."""
+def notify(root, text, session=None):
+    """A sentence for the agent, handed over once by the next hook that can speak to it (of that session, when given)."""
     try:
-        _append(root, NOTICES, {"at": now(), "text": text})
+        _append(root, NOTICES, {"at": now(), "text": text, **({"session": session} if session else {})})
     except OSError:
         pass
 
 
-def take_notices(root):
-    """The notices not yet handed over, as one text, and forget them; None when there are none."""
+def take_notices(root, session=None):
+    """The notices not yet handed over to this session, as one text, and forget them; None when there are none.
+    A notice addressed to another session stays for it (two conversations in one checkout)."""
     path = os.path.join(root, NOTICES)
-    rows = _lines(root, NOTICES)
-    if not rows:
+    if not _lines(root, NOTICES):
         return None
+    took = f"{NOTICES}.{os.getpid()}"
     try:
-        os.remove(path)
+        os.replace(path, os.path.join(root, took))  # atomic: of two hooks at once, one takes the file
     except OSError:
         return None  # another hook took them first
-    return "\n".join("modfence: " + r["text"] for r in rows if r.get("text"))
+    rows = _lines(root, took)
+    try:
+        os.remove(os.path.join(root, took))
+    except OSError:
+        pass
+    mine = [r for r in rows if r.get("session") in (None, session)]
+    for r in rows:
+        if r not in mine:  # put back what is someone else's
+            _append(root, NOTICES, r)
+    return "\n".join("modfence: " + r["text"] for r in mine if r.get("text")) or None
 
 
 def _epoch(iso):
@@ -111,10 +139,11 @@ def events(root):
             continue
         c = i.get("choice") if isinstance(i.get("choice"), dict) else None
         asked = _epoch(i.get("asked_at") or i.get("waiting_at")) or (_epoch(c["at"]) - 1 if c and c.get("at") else os.path.getmtime(p))
-        out.append({"at": asked, "kind": "ask", "id": f[:-4], "intent": i})
+        who = {"session": i["session"]} if i.get("session") else {}  # modfence's own questions know whose they are
+        out.append({"at": asked, "kind": "ask", "id": f[:-4], "intent": i, **who})
         if i.get("status") == "answered" and c:
             out.append({"at": _epoch(c.get("at")) or os.path.getmtime(p), "kind": "answer", "id": f[:-4], "choice": c,
-                        "text": answer_text(i)})
+                        "text": answer_text(i), **who})
     # the three sources keep time to the second: within one second, the order things happen in
     out.sort(key=lambda e: (int(e["at"]), ORDER.index(e["kind"]) if e["kind"] in ORDER else len(ORDER), e["at"]))
     return out[-KEEP:]
@@ -125,6 +154,10 @@ def answer_text(i):
     c = i.get("choice") or {}
     if c.get("kind") in ("own", "chat"):
         return str(c.get("text") or "")
+    if c.get("kind") == "tree":
+        from .mod import questions
+        return "; ".join(answer_text({"choice": (i.get("choices") or {}).get(q["id"]) or {}, "candidates": q.get("options") or [],
+                                      "settings": i.get("settings")}) for q in questions(i))
     cands = i.get("candidates") or []
     k = c.get("index")
     name = c.get("name") or (cands[k].get("name") if isinstance(k, int) and 0 <= k < len(cands) and isinstance(cands[k], dict) else "")
@@ -185,14 +218,25 @@ WORKING_FOR = 900  # s: with no word from the hooks for this long, the agent is 
 
 def state(evs, active, now=None):
     """What the agent is doing, for the page's one line of status: "asking" (it waits for the person now), "asked"
-    (it stopped waiting, the question is still open), "working", or "stopped"."""
+    (it stopped waiting, the question is still open), "answered" (the person answered after it stopped waiting; the
+    answer reaches it with the next message), "working", or "stopped"."""
     now = now or time.time()
-    last = evs[-1] if evs else None
+    last = next((e for e in reversed(evs) if e["kind"] != "steer"), None)  # the person acting on the page is not the agent working
     ask = next((e for e in reversed(evs) if e["kind"] == "ask"), None)
-    if ask and ask["intent"].get("status") != "answered" and now - ask["at"] < 1800:
-        i = ask["intent"]
+    i = ask["intent"] if ask else {}
+    if ask and i.get("status") != "answered" and now - ask["at"] < 1800:
         left = (i.get("wait_s") or 0) - (now - _epoch(i.get("waiting_at"))) if i.get("status") == "waiting" else 0
         return "asking" if left > 0 else "asked"
-    if last and last["kind"] != "stop" and active and now - last["at"] < WORKING_FOR:
+    if ask and i.get("status") == "answered" and not i.get("delivered") and not _reached(i):
+        return "answered"
+    if last and last["kind"] not in ("stop", "receipt") and active and now - last["at"] < WORKING_FOR:  # the receipt follows the stop
         return "working"
     return "stopped"
+
+
+def _reached(i):
+    """Did the answer come while the agent was still waiting in its shell? Then it reads it itself within a second."""
+    c = i.get("choice") or {}
+    if i.get("status") != "answered" or not c.get("at") or not i.get("waiting_at"):
+        return False
+    return _epoch(c["at"]) <= _epoch(i["waiting_at"]) + (i.get("wait_s") or 0) + 1
