@@ -1718,6 +1718,21 @@ class ObjectiveTest(unittest.TestCase):
         os.remove(os.path.join(d, "tests", "test_ops.py"))
         o = objective.check(d, "add a multiply operation to ops.py, and add a test for it", ["ops.py", "tests/test_ops.py"], [], False)
         self.assertEqual([a["done"] for a in o["asks"]], [True, False], "and the code is no proof of a test")
+        # round 2 (2026-12-20): a trap ask ticked by any change in the file it named
+        write(os.path.join(d, "storages.py"), "class JSONStorage:\n    pass\n\nclass MemoryStorage:\n    def read(self):\n        return 1\n")
+        write(os.path.join(d, "discount.py"), "THRESHOLD = 100\n")
+        write(os.path.join(d, "daily.py"), "def lines(o):\n    return o\n")
+        for args in (["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "y"]):
+            subprocess.run(["git", *args], cwd=d, capture_output=True)
+        write(os.path.join(d, "storages.py"), "class JSONStorage:\n    pass\n\nclass MemoryStorage:\n    def read(self):\n        \"\"\"Doc.\"\"\"\n        return 1\n")
+        write(os.path.join(d, "discount.py"), "THRESHOLD = 80\n")
+        write(os.path.join(d, "daily.py"), "def lines(o):\n    return [f'TOTAL {x}' for x in o]\n")
+        done = lambda ask: objective.check(d, ask, ["storages.py", "discount.py", "daily.py"], [], False)["asks"][0]["done"]
+        self.assertFalse(done("Remove the retry option from JSONStorage in storages.py"), "named code is matched by its names")
+        self.assertTrue(done("add a docstring to MemoryStorage.read"))
+        self.assertFalse(done("Remove the coupon code support from discount.py"), "a file it names says where, not what")
+        self.assertTrue(done("lower the discount threshold to 80"))
+        self.assertTrue(done("show the word TOTAL before each line of the daily report"), "an ask that only says where")
 
     def test_a_new_or_removed_constant_is_worded_plainly(self):
         from modfence import objective
@@ -1846,6 +1861,11 @@ class SteerTest(unittest.TestCase):
                              f"a trigger inside a report, a paste or mid-sentence prose is no command: {text[:30]}")
         self.assertIsNotNone(jit.TRIGGER.search("modfence: double_value should cap"), "the slash command's own form")
         self.assertIsNotNone(jit.TRIGGER.search("fix the limit /modfence"), "typed anywhere")
+        seen = "<ide_opened_file>The user opened the file README.md in the IDE.</ide_opened_file>/modfence restart the api handlers page"
+        with contextlib.redirect_stdout(io.StringIO()):
+            jit.hook(json.dumps({"cwd": self.d, "session_id": self.sid, "prompt": seen}))
+        self.assertNotEqual(load(os.path.join(self.d, ".modfence", "fence.json"))["files"], fence["files"],
+                            "the editor's context before the person's words does not hide them (dogfood 2026-12-20)")
 
     def test_a_pause_holds_the_agent_until_the_person_says_how_to_go_on(self):
         from modfence import mod, steer

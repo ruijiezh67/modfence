@@ -162,13 +162,17 @@ def _label(u):
     return u["name"] if u.get("kind") in ("const", "class") else u["name"] + "()"
 
 
+FILES = r"[\w./-]*[\w-]\.(?:py|rst|md|txt|json|toml|cfg|ini|yaml|yml|js|ts|html|css)\b"
+
+
 def named_files(text):
     """File paths a step names ("Edit report/daily.py", "add docs/usage.rst")."""
-    return re.findall(r"[\w./-]*[\w-]\.(?:py|rst|md|txt|json|toml|cfg|ini|yaml|yml|js|ts|html|css)\b", str(text or ""))
+    return re.findall(FILES, str(text or ""))
 
 
 READING = re.compile(r"(?i)^\W*(read|find|look|inspect|review|check|understand|explore|locate|search|study|examine)\b")
 TESTING = re.compile(r"(?i)\btests?\b|\bpytest\b|\bunittest\b")
+IDENT = re.compile(r"\b[A-Za-z]+_\w+|\b\w*[a-z][A-Z]\w*|\b[A-Z]{2,}[a-z]\w*|\b[A-Za-z]\w*\(")  # snake_case, CamelCase, JSONStorage, call(
 
 
 def check(root, prompt, edited, steps, ran_tests, read=()):
@@ -178,21 +182,27 @@ def check(root, prompt, edited, steps, ran_tests, read=()):
     changed = [e["path"] for e in ev]
     read = [p for p in read if not tooling(p)]
     said = set(re.findall(r"\d+(?:\.\d+)?", str(prompt or "")))
-    found = []  # (words, label, from a test file) for every piece of evidence
+    found = []  # (its own words, label, from a test file, path, its words with its file's) for every piece of evidence
     for e in ev:
-        t = is_test_file(e["path"])
+        t, where = is_test_file(e["path"]), _words(e["path"])
         for u in e["units"]:
             if u.get("kind") != "const":  # a constant's evidence is its value, before and after
-                found.append((_words(u["name"]) | _words(e["path"]), f'{u["status"]} {_label(u)}', t))
-        for v in e["values"]:
-            found.append((_words(v["name"]), _moved(v, "->"), t))
+                own = _words(u["name"]) - where
+                found.append((own, f'{u["status"]} {_label(u)}', t, e["path"], own | where))
+        for v in e["values"]:  # a value is a setting of its file ("the cache's TTL")
+            found.append((_words(v["name"]) | where, _moved(v, "->"), t, e["path"], _words(v["name"]) | where))
         if not e["units"] and not e["values"]:
-            found.append((_words(e["path"]), f'changed {e["path"]}', t))
+            found.append((where, f'changed {e["path"]}', t, e["path"], where))
     out_items = []
     for text in items:
-        w = _words(text)
-        test = bool(TESTING.search(text))  # a test proves a test was asked for, never the code it tests, and back
-        hits = [label for words, label, t in found if t == test and w & words]
+        w = _words(re.sub(FILES, " ", text))  # a file it names says where to look, not what to change
+        if TESTING.search(text):  # a test is proven by a changed test (in the file it names), never by the code it tests
+            files = named_files(text)  # ponytail: any changed test counts when it names none; match its words if too loose
+            hits = [label for _, label, t, path, _w in found
+                    if t and (not files or any(path == f or path.endswith("/" + f) for f in files))]
+        else:  # code by changed code: an ask that names code (clear(), JSONStorage, place_order) by those names;
+            named = bool(IDENT.search(text))  # one that only says where ("in the daily report") by the place too
+            hits = [label for own, label, t, _, wide in found if not t and w & (own if named else wide)]
         nums = [n for n in re.findall(r"\d+(?:\.\d+)?", text)]
         applied = [n for n in nums if any(_num(v["after"]) == n for e in ev for v in e["values"])]
         out_items.append({"text": text, "done": bool(hits) or bool(applied), "evidence": hits[:4],
@@ -222,7 +232,7 @@ def check(root, prompt, edited, steps, ran_tests, read=()):
             missing = [n for n in named_files(s["text"]) if not any(c == n or c.endswith("/" + n) for c in changed)]
             first = (re.findall(r"[A-Za-z]+", s["text"]) or [""])[0].lower()
             proof = True if not missing else False if first in VERBS else None
-        elif [1 for words, _, t in found if t == is_test and w & words]:
+        elif [1 for _o, _, t, _p, wide in found if t == is_test and w & wide]:
             proof = True
         else:  # contradicted only when it claims a code change toward what the person asked and the code shows none
             first = (re.findall(r"[A-Za-z]+", s["text"]) or [""])[0].lower()
