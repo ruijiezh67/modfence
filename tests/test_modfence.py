@@ -1376,6 +1376,12 @@ class MindTest(unittest.TestCase):
         self.assertNotIn("mod wait", clear)
         self.assertLess(len(clear) // 4, 100, "a clear task costs the place and the ask for a task list with its choices")
         self.assertIn("mod wait", self.prompt("make the limit bigger when doubling a value"))
+        from modfence.jit import vague  # dogfood 2026-12-20: quality comparatives were the only flags, all false alarms
+        for p in ("do more verification of codes", "make the usage more convenient", "make double faster",
+                  "make the limit 50 bigger"):
+            self.assertFalse(vague(p), p)
+        for p in ("make the limit bigger", "train it longer", "re-run the training with more epochs", "check more often"):
+            self.assertTrue(vague(p), p)
         self.assertNotIn("mod wait", self.prompt("make the limit 5 when doubling a value"), "a number settles it")
         from modfence import activity
         activity.deactivate("s")  # the task before has ended
@@ -1733,6 +1739,13 @@ class ObjectiveTest(unittest.TestCase):
         self.assertFalse(done("Remove the coupon code support from discount.py"), "a file it names says where, not what")
         self.assertTrue(done("lower the discount threshold to 80"))
         self.assertTrue(done("show the word TOTAL before each line of the daily report"), "an ask that only says where")
+        # round 3: a comment edited inside a method ticked an ask about another name in that class
+        write(os.path.join(d, "db.py"), "class DB:\n    def tables(self):\n        # the _default table\n        return 1\n")
+        for args in (["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "z"]):
+            subprocess.run(["git", *args], cwd=d, capture_output=True)
+        write(os.path.join(d, "db.py"), "class DB:\n    def tables(self):\n        # the main table\n        return 1\n")
+        o = objective.check(d, "remove the purge_tables method from DB.tables", ["db.py"], [], False)
+        self.assertEqual(o["asks"][0]["evidence"], [], "a comment is no change to the code")
 
     def test_a_new_or_removed_constant_is_worded_plainly(self):
         from modfence import objective

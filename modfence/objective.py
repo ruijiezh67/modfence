@@ -139,10 +139,31 @@ def evidence(root, paths):
                 e["values"] = [{"name": ".".join(x for x in k if x), "before": a.get(k), "after": b.get(k)}
                                for k in sorted(set(a) | set(b)) if a.get(k) != b.get(k)]
                 e["strings"] = sorted((_strings(after) if after else set()) - (_strings(before) if before else set()))[:8]
+                same, names = _same_code(before, after), {x["name"] for x in e["units"] + e["values"]}
+                e["units"] = [u for u in e["units"] if not (u["status"] == "changed" and u["name"] in same)  # comments only
+                              and not (u["kind"] == "class" and any(n.startswith(u["name"] + ".") for n in names))]  # told by its parts
         _cache[(root, p)] = (key, e)
         if e:
             out.append(e)
     return out
+
+
+def _same_code(before, after):
+    """Names of functions and methods whose code is the same in both versions: a comment is no change, a docstring is."""
+    def dumps(data):
+        out = {}
+        try:
+            tree = ast.parse(data.decode("utf-8"))
+        except (AttributeError, UnicodeDecodeError, SyntaxError, ValueError):
+            return out
+        for n in tree.body:
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                out[n.name] = ast.dump(n)
+            elif isinstance(n, ast.ClassDef):
+                out.update({f"{n.name}.{m.name}": ast.dump(m) for m in n.body if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef))})
+        return out
+    a, b = dumps(before), dumps(after)
+    return {k for k in a if k in b and a[k] == b[k]}
 
 
 def _num(v):
@@ -187,6 +208,8 @@ def check(root, prompt, edited, steps, ran_tests, read=()):
         t, where = is_test_file(e["path"]), _words(e["path"])
         for u in e["units"]:
             if u.get("kind") != "const":  # a constant's evidence is its value, before and after
+                # ponytail: a constant with no literal value (a frozenset key) is then no evidence: a missed tick, which
+                # costs less than the false one its name alone gave (tick-accuracy round 3, u3)
                 own = _words(u["name"]) - where
                 found.append((own, f'{u["status"]} {_label(u)}', t, e["path"], own | where))
         for v in e["values"]:  # a value is a setting of its file ("the cache's TTL")
