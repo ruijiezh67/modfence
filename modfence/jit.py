@@ -188,7 +188,10 @@ def check_edit(path, root=None):
 
 
 # /modfence as typed, or the command's body "modfence: <task>"; never /modfence-off or /modfence:fence
-TRIGGER = re.compile(r"(?:^|(?<=\s))(?:/(?:modfence:)?modfence(?![-\w:])|modfence:(?=\s))\s*", re.I)  # anywhere in the prompt
+# /modfence anywhere in what the person typed; "modfence: " only at the start, where the slash command puts it
+TRIGGER = re.compile(r"(?:(?:^|(?<=\s))/(?:modfence:)?modfence(?![-\w:])|^modfence:(?=\s))\s*", re.I)
+SYSTEM = ("<task-notification", "<agent-message")  # messages Claude Code puts in the chat: never a command
+PASTE = re.compile(r"<pasted_content\b.*?</pasted_content[^>]*>", re.S)  # quoted material the person pasted
 
 
 def _say(person):
@@ -205,7 +208,8 @@ def hook(raw):
     except ValueError:
         return 0
     sid, prompt = ev.get("session_id"), str(ev.get("prompt") or "")
-    m = TRIGGER.search(prompt)
+    typed = PASTE.sub(lambda x: " " * len(x.group()), prompt)  # same length, so the match's offsets fit the prompt
+    m = None if prompt.lstrip().startswith(SYSTEM) else TRIGGER.search(typed)
     task = (prompt[:m.start()] + prompt[m.end():]).strip() if m else prompt
     root = project_root(ev.get("cwd")) or activity.attached(sid)
     if m and task.lower().strip(" .") in ("off", "stop"):
