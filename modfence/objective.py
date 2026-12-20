@@ -130,7 +130,8 @@ def evidence(root, paths):
         except OSError:
             after = None
         e = None
-        if before != after:
+        lf = lambda b: None if b is None else b.replace(b"\r\n", b"\n")  # core.autocrlf (Git for Windows' default): CRLF on disk, LF in HEAD
+        if lf(before) != lf(after):
             e = {"path": p, "units": [], "values": [], "strings": []}
             if p.endswith(".py"):
                 e["units"] = [u for u in analyze.function_changes(before, after) or [] if u["name"] != "(module level)"]
@@ -177,19 +178,21 @@ def check(root, prompt, edited, steps, ran_tests, read=()):
     changed = [e["path"] for e in ev]
     read = [p for p in read if not tooling(p)]
     said = set(re.findall(r"\d+(?:\.\d+)?", str(prompt or "")))
-    found = []  # (words, label) for every piece of evidence
+    found = []  # (words, label, from a test file) for every piece of evidence
     for e in ev:
+        t = is_test_file(e["path"])
         for u in e["units"]:
             if u.get("kind") != "const":  # a constant's evidence is its value, before and after
-                found.append((_words(u["name"]) | _words(e["path"]), f'{u["status"]} {_label(u)}'))
+                found.append((_words(u["name"]) | _words(e["path"]), f'{u["status"]} {_label(u)}', t))
         for v in e["values"]:
-            found.append((_words(v["name"]), _moved(v, "->")))
+            found.append((_words(v["name"]), _moved(v, "->"), t))
         if not e["units"] and not e["values"]:
-            found.append((_words(e["path"]), f'changed {e["path"]}'))
+            found.append((_words(e["path"]), f'changed {e["path"]}', t))
     out_items = []
     for text in items:
         w = _words(text)
-        hits = [label for words, label in found if w & words]
+        test = bool(TESTING.search(text))  # a test proves a test was asked for, never the code it tests, and back
+        hits = [label for words, label, t in found if t == test and w & words]
         nums = [n for n in re.findall(r"\d+(?:\.\d+)?", text)]
         applied = [n for n in nums if any(_num(v["after"]) == n for e in ev for v in e["values"])]
         out_items.append({"text": text, "done": bool(hits) or bool(applied), "evidence": hits[:4],
@@ -219,7 +222,7 @@ def check(root, prompt, edited, steps, ran_tests, read=()):
             missing = [n for n in named_files(s["text"]) if not any(c == n or c.endswith("/" + n) for c in changed)]
             first = (re.findall(r"[A-Za-z]+", s["text"]) or [""])[0].lower()
             proof = True if not missing else False if first in VERBS else None
-        elif [1 for words, _ in found if w & words]:
+        elif [1 for words, _, t in found if t == is_test and w & words]:
             proof = True
         else:  # contradicted only when it claims a code change toward what the person asked and the code shows none
             first = (re.findall(r"[A-Za-z]+", s["text"]) or [""])[0].lower()

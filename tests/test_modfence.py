@@ -1698,6 +1698,27 @@ class ObjectiveTest(unittest.TestCase):
         o = objective.check(d, "show the count", [], [{"text": "Edit cache.py to show the count", "status": "completed"}], False)
         self.assertIs(o["steps"][0]["proof"], False, "v5 t6: 'Edit report/daily.py' marked done, nothing changed")
 
+    def test_a_tick_needs_a_real_change_of_its_own_kind(self):
+        # tick-accuracy ablation (2026-12-20): with one file restored, 12 of 14 asks stayed ticked
+        from modfence import objective
+        d = tempfile.mkdtemp(prefix="modfence-obj-")
+        _dirs.append(d)
+        write(os.path.join(d, "ops.py"), "def add(f, n):\n    return n\n")
+        for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
+            subprocess.run(["git", *args], cwd=d, capture_output=True)
+        with open(os.path.join(d, "ops.py"), "wb") as f:  # what core.autocrlf=true checks out: same text, CRLF
+            f.write(b"def add(f, n):\r\n    return n\r\n")
+        self.assertFalse(objective.check(d, "change the ops add operation", ["ops.py"], [], False)["asks"][0]["done"],
+                         "line endings alone are no change")
+        os.makedirs(os.path.join(d, "tests"))
+        write(os.path.join(d, "tests", "test_ops.py"), "def test_multiply():\n    assert multiply\n")
+        o = objective.check(d, "add a multiply operation to ops.py, and add a test for it", ["ops.py", "tests/test_ops.py"], [], False)
+        self.assertEqual([a["done"] for a in o["asks"]], [False, True], "a test is no proof of the code it tests")
+        write(os.path.join(d, "ops.py"), "def add(f, n):\n    return n\n\ndef multiply(f, n):\n    return n\n")
+        os.remove(os.path.join(d, "tests", "test_ops.py"))
+        o = objective.check(d, "add a multiply operation to ops.py, and add a test for it", ["ops.py", "tests/test_ops.py"], [], False)
+        self.assertEqual([a["done"] for a in o["asks"]], [True, False], "and the code is no proof of a test")
+
     def test_a_new_or_removed_constant_is_worded_plainly(self):
         from modfence import objective
         d = tempfile.mkdtemp(prefix="modfence-obj-")
