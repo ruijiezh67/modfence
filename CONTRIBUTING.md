@@ -16,6 +16,12 @@ python -m modfence examples/*                  # the app on the bundled examples
 
 `tests/fake_claude.py` stands in for the Claude Code CLI: it emits Claude Code's stream-json events and makes the edits a prompt asks for, so runs, hooks and history are tested without a model.
 
+The unit tests cannot see Claude Code change under modfence (a new tag before the prompt, a renamed hook field). After each Claude Code update, run the canary: one real Haiku task (about $0.01) on a throwaway copy, checking every hook and the evidence tick.
+
+```bash
+python bench/canary.py --claude "$(command -v claude)"   # exit 0 when every check passes
+```
+
 ## Making a change
 
 - **Least code that works.** Reuse what is in the codebase, then the standard library. Mark a deliberate shortcut with a `ponytail:` comment that names its limit.
