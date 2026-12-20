@@ -7,6 +7,7 @@ import json, math, os, re, sys
 from datetime import datetime
 
 from . import activity, analyze, mod, modules, scope_guard, story
+from .objective import FILES
 from .runner import _words, is_test
 
 DEF = re.compile(r"^[ \t]*(?:async[ \t]+)?(?:def|class)[ \t]+(\w+)|^(?: {4})?([A-Za-z_]\w*)[ \t]*(?::[^=\n]+)?=(?!=)", re.M)
@@ -64,7 +65,18 @@ def candidates(root, task, mods=None, k=3):
         top = sorted(fs[:2 * WHERE], key=lambda f: (-rare(f), f[1], f[2]))
         where = [f for f in top[:WHERE] if rare(f) >= 0.75 * rare(top[0])] if top else []
         out.append({"module": mm["name"], "score": named + sum(f[0] for f in fs[:WHERE]), "where": [list(f[1:4]) for f in where]})
-    return sorted(out, key=lambda c: (-c["score"], c["module"]))[:k]
+    # a file the task names, when it exists, says where outright: its module goes first (picker eval 2026-12-20: "add
+    # multiply to tinydb/operations.py" put database first)
+    top = max((c["score"] for c in out), default=0)
+    for f in re.findall(FILES, task or ""):
+        f = f.strip("./").replace("\\", "/")
+        m = modules.owner(mods, f) if os.path.isfile(os.path.join(root, f)) else None
+        c = next((c for c in out if c["module"] == m), None) if m else None
+        if m and c is None:
+            out.append(c := {"module": m, "score": 0, "where": [[f, 1, ""]]})
+        if c is not None and not c.get("file"):
+            c["score"], c["file"] = c["score"] + top + 1, f
+    return [{k2: v for k2, v in c.items() if k2 != "file"} for c in sorted(out, key=lambda c: (-c["score"], c["module"]))[:k]]
 
 
 # A value is left open when a tuning word, or a comparative about a quantity, comes with no number: only then do the

@@ -1135,6 +1135,8 @@ class JitTest(unittest.TestCase):
         c = self.jit.candidates(self.d, "make the query cache bigger")
         self.assertIn("core", self.jit.choose(c))
         self.assertIn("default_query_cache_capacity", [w[2] for x in c for w in x["where"]])
+        c = self.jit.candidates(self.d, "add a toggle operation to app/queries.py like the table insert")
+        self.assertEqual(c[0]["module"], "query", "a file the task names says where outright (picker eval 2026-12-20)")
 
     def test_where_to_start_weighs_rare_words(self):
         # TinyDB T2: count, _read_table and _update_table were all "likely starts"; the agent searched all three
