@@ -67,7 +67,7 @@ def allowed(path, root, scope):
         return True
     for s in scope:
         if s.startswith("@module:"):
-            if _is_test(rel) or _module_owner(root, rel) == s[len("@module:"):]:
+            if _is_test(rel) or _is_doc(rel) or _module_owner(root, rel) == s[len("@module:"):]:
                 return True
             continue
         s = s.strip("/")
@@ -82,6 +82,12 @@ def allowed(path, root, scope):
 def _is_test(rel):
     parts = rel.split("/")
     return any(p in ("tests", "test") for p in parts[:-1]) or parts[-1].startswith("test_") or parts[-1] == "conftest.py"
+
+
+def _is_doc(rel):
+    """README, CHANGELOG, docs/: like tests, open to every module's fence (they were the main false-alarm questions)."""
+    parts = rel.split("/")
+    return any(p in ("docs", "doc") for p in parts[:-1]) or parts[-1].lower().endswith((".md", ".rst"))
 
 
 def _stubs(root, rel):
