@@ -67,15 +67,24 @@ def candidates(root, task, mods=None, k=3):
     return sorted(out, key=lambda c: (-c["score"], c["module"]))[:k]
 
 
-# A comparative or a tuning word with no number leaves a value open: only then do the rules for stopping reach the agent
-VAGUE = re.compile(r"\b(bigger|smaller|larger|longer|shorter|faster|slower|more|fewer|less|higher|lower|better|cheaper|"
-                   r"wider|narrower|increase|decrease|reduce|raise|improve|tune|optimi[sz]e|experiment|train(?:ing)?)\b|"
-                   r"更大|更小|更快|更慢|更多|更少|更长|更短|调大|调小|调高|调低|提高|降低|减少|增加|优化|实验|训练", re.I)
+# A value is left open when a tuning word, or a comparative about a quantity, comes with no number: only then do the
+# rules for stopping reach the agent. A comparative about quality ("more convenient", "more verification") is no value
+# (dogfood 2026-12-20: both flags on the owner's prompts were such false alarms).
+COMPARATIVE = re.compile(r"\b(bigger|smaller|larger|longer|shorter|faster|slower|more|fewer|less|higher|lower|better|"
+                         r"cheaper|wider|narrower|increase|decrease|reduce|raise|improve)\b|"
+                         r"更大|更小|更快|更慢|更多|更少|更长|更短|调大|调小|调高|调低|提高|降低|减少|增加", re.I)
+TUNING = re.compile(r"\b(tune|optimi[sz]e|experiment|train(?:ing)?)\b|调参|优化|实验|训练", re.I)
+QUANTITY = re.compile(r"\b(size|limit|cap|capacity|cache|timeout|ttl|rate|threshold|epochs?|steps?|batch|lr|runs?|rows?|"
+                      r"items?|retr(?:y|ies)|delay|interval|depth|width|length|count|number|budget|temperature|seeds?|"
+                      r"workers?|threads?|tolerance|window|margin|price|discount|padding|frequency|often|times?)\b|"
+                      r"大小|上限|阈值|次数|轮数|批量|学习率|超时|缓存|速率|价格", re.I)  # ponytail: a word list; a project's constants if it misses
 
 
 def vague(prompt):
     p = str(prompt or "")
-    return bool(VAGUE.search(p)) and not re.search(r"\d", p)
+    if re.search(r"\d", p):
+        return False
+    return bool(TUNING.search(p)) or bool(COMPARATIVE.search(p) and QUANTITY.search(p))
 
 
 def choose(cands):
