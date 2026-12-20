@@ -192,6 +192,8 @@ def check_edit(path, root=None):
 TRIGGER = re.compile(r"(?:(?:^|(?<=\s))/(?:modfence:)?modfence(?![-\w:])|^modfence:(?=\s))\s*", re.I)
 SYSTEM = ("<task-notification", "<agent-message")  # messages Claude Code puts in the chat: never a command
 PASTE = re.compile(r"<pasted_content\b.*?</pasted_content[^>]*>", re.S)  # quoted material the person pasted
+# context the editor puts before the person's words (VS Code: the open file, the selection): not their words
+CONTEXT = re.compile(r"^\s*(?:<(ide_opened_file|ide_selection|system-reminder)\b[^>]*>.*?</\1>\s*)+", re.S)
 
 
 def _say(person):
@@ -207,7 +209,7 @@ def hook(raw):
         ev = json.loads(raw or "{}")
     except ValueError:
         return 0
-    sid, prompt = ev.get("session_id"), str(ev.get("prompt") or "")
+    sid, prompt = ev.get("session_id"), CONTEXT.sub("", str(ev.get("prompt") or ""), count=1)
     typed = PASTE.sub(lambda x: " " * len(x.group()), prompt)  # same length, so the match's offsets fit the prompt
     m = None if prompt.lstrip().startswith(SYSTEM) else TRIGGER.search(typed)
     task = (prompt[:m.start()] + prompt[m.end():]).strip() if m else prompt
