@@ -1550,6 +1550,27 @@ class MindTest(unittest.TestCase):
         self.assertEqual(json.loads(run("undo", "--module", "api", self.d).stdout)["paths"], [], "nothing left to undo")
 
 
+    def test_modfence_in_a_repository_with_no_modules_draws_them_in_the_background(self):
+        # first use with no page (2026-12-21): /modfence starts `modules --propose`; no model here (CLAUDE_BIN missing)
+        from modfence import jit, mod
+        d = tempfile.mkdtemp(prefix="modfence-first-")
+        _dirs.append(d)
+        os.makedirs(os.path.join(d, "shop"))
+        write(os.path.join(d, "shop", "cart.py"), "def total(items):\n    return len(items)\n")
+        write(os.path.join(d, "shop", "price.py"), "RATE = 0.1\n\ndef discount(x):\n    return x * RATE\n")
+        subprocess.run(["git", "init", "-q"], cwd=d, capture_output=True)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), mock_env(CLAUDE_BIN=os.path.join(d, "no-such-claude"), MODFENCE_PORT="1"):
+            jit.hook(json.dumps({"cwd": d, "session_id": "first", "prompt": "/modfence make the discount bigger"}))
+            self.assertIn("drawing them once in the background", buf.getvalue())
+            for _ in range(200):  # the background run: about a second without a model
+                if mod.has_project(d) and not os.path.exists(os.path.join(d, ".modfence", "proposing")):
+                    break
+                time.sleep(0.1)
+        self.assertTrue(mod.has_project(d), "the first modules are saved")
+        self.assertTrue(os.path.exists(os.path.join(d, ".modfence", "on")), "and the project is followed from the next message")
+
+
 class TitleTest(unittest.TestCase):
     def test_a_task_is_shown_in_a_few_words(self):
         from modfence.mind import title

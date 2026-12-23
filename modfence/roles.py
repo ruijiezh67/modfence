@@ -706,12 +706,12 @@ def functions(graph, blk, claude, model="sonnet"):
     return fn, purposes, cost, how
 
 
-def propose_and_store(root, graph, claude):
+def propose_and_store(root, graph, claude, model=None):
     """Functions first (blocks sorted by a model), then inside each function at most ROLES_PER_FUNC roles grouped by
     co-change, imports and folders (suggest_areas), named by one small model call. Stored with the functions as the
     areas, the first level of the map."""
     blk = blocks(graph, code_files(graph))
-    fn, fpurpose, fcost, how = functions(graph, blk, claude)
+    fn, fpurpose, fcost, how = functions(graph, blk, claude, model or "sonnet")  # model: one for both calls (first run); None keeps each default
     imports, changes = role_imports(graph, blk), change_sets(root, set(blk))
     groups, role_fn = {}, {}
     for fname in sorted(set(fn.values())):
@@ -725,7 +725,7 @@ def propose_and_store(root, graph, claude):
         if not claude:
             raise RuntimeError("no Claude Code CLI")
         from . import purpose
-        answer, ncost = purpose._ask(claude, name_prompt(graph, groups), system=NAME_SYSTEM)
+        answer, ncost = purpose._ask(claude, name_prompt(graph, groups), system=NAME_SYSTEM, model=model or purpose.MODEL)
         named = {g: v for g, v in (answer.get("roles") or {}).items() if isinstance(v, dict) and str(v.get("name") or "").strip()}
     except (RuntimeError, OSError, ValueError):
         named, ncost = {}, None

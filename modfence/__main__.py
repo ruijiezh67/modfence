@@ -51,6 +51,8 @@ def main(argv=None):
         from . import story
         print(json.dumps(story.undo_module(os.path.abspath(argv[3] if len(argv) > 3 else "."), argv[2])))
         return 0
+    if argv[:2] == ["modules", "--propose"]:  # a first map with no page: about 7 modules from one small model call, else by folders
+        return propose(os.path.abspath(argv[2] if len(argv) > 2 else "."))
     if argv[:1] == ["guard"]:  # the PreToolUse hook itself, as the plugin runs it
         from . import scope_guard
         sys.argv = sys.argv[:1]  # the hook reads the project from its working directory
@@ -78,6 +80,30 @@ def main(argv=None):
         return 0
     serve(projects, port=a.port, claude_bin=a.claude, open_browser=not a.no_browser)
     return 0
+
+
+def propose(root):
+    """Draw the project's first modules into .mod/project.mod and follow the project: what /modfence starts, in the
+    background, in a repository with no modules yet. The model is a setting (MODFENCE_MODEL, default haiku) and the
+    command line one (CLAUDE_BIN); with neither working, the grouping by folders and files stands alone."""
+    from . import activity, analyze, modules, roles, runner
+    flag = os.path.join(root, ".modfence", "proposing")
+    try:
+        graph = analyze.analyze(root)
+        try:
+            roles.propose_and_store(root, graph, runner.find_claude(), os.environ.get("MODFENCE_MODEL", "haiku"))
+        except Exception:  # noqa: BLE001 - no model, no network, a bad answer: the folders still make a map
+            pass
+        store = roles.load_store(root)
+        mods = modules.from_store(store, roles.code_files(graph)) if store and store.get("areas") else modules.from_graph(graph)
+        if mods:
+            modules.save(root, mods)
+            activity.set_project(root, True)
+        print(", ".join(m["name"] for m in mods or []) or "no modules found")
+        return 0 if mods else 1
+    finally:
+        if os.path.exists(flag):
+            os.remove(flag)
 
 
 def fence(argv):

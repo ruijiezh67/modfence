@@ -3,7 +3,7 @@ that moment, finds the module of .mod/project.mod it most likely lives in, fence
 to start. No model: the task's words against each module's function names and code. You see the guess, its evidence
 and the other candidates (in Claude Code and on the map), and switch with one command or click. A fence you set
 yourself is never replaced; a short follow-up ("continue", "approved") keeps the fence it has."""
-import json, math, os, re, sys
+import json, math, os, re, subprocess, sys, time
 from datetime import datetime
 
 from . import activity, analyze, mod, modules, scope_guard, story
@@ -243,6 +243,10 @@ def hook(raw):
     if not root:  # a session started outside any project: the task may name one
         known = [p for p in mod.page_projects() if os.path.isdir(p)]
         root = activity.named_project(task, known)
+        if not root and m:
+            started = _first_map(ev.get("cwd"))
+            if started:
+                return _say(started)
         if not root:
             return _say("modfence: this task names none of your projects, so I am not following it. Name the project's folder.") if m else 0
         activity.attach(sid, root)
@@ -280,6 +284,31 @@ def hook(raw):
     out = {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": agent}}
     print(json.dumps({**out, "systemMessage": person} if person else out))
     return 0
+
+
+def _first_map(cwd):
+    """/modfence in a git repository with no modules yet: draw them once in the background (`modfence modules
+    --propose`), so nobody has to open a page first. The line to tell the person, or None outside a repository."""
+    d = os.path.abspath(cwd or os.getcwd())
+    while not os.path.exists(os.path.join(d, ".git")):
+        if os.path.dirname(d) == d:
+            return None
+        d = os.path.dirname(d)
+    os.makedirs(os.path.join(d, ".modfence"), exist_ok=True)
+    flag = os.path.join(d, ".modfence", "proposing")
+    try:
+        os.close(os.open(flag, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+    except FileExistsError:
+        if time.time() - os.path.getmtime(flag) < 600:
+            return "modfence: I am still drawing this project's modules; I follow from your next message."
+        os.utime(flag)  # ponytail: a run that died leaves its flag; after 10 minutes the next /modfence starts again
+    cli = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "plugin", "cli.py")
+    detach = {"creationflags": 0x00000008 | 0x00000200} if os.name == "nt" else {"start_new_session": True}  # outlives the hook
+    subprocess.Popen([sys.executable, cli, "modules", "--propose", d], cwd=d, stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **detach)
+    model = os.environ.get("MODFENCE_MODEL", "haiku")
+    return (f"modfence: {os.path.basename(d)} has no modules yet. I am drawing them once in the background (one small "
+            f"{model} call through your own CLI, else by folders); I follow from your next message.")
 
 
 def main(argv):
