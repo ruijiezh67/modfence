@@ -480,7 +480,7 @@ Results, newest rules on each round's own frozen plugin; "out of sample" = the r
 | all kept runs | 74 | "removed tests", in sample | fires on 5, all overreaches (one the line above missed), 0 of the other 69 |
 | [band.md](../bench/results/tick_accuracy/band.md) | 66 | the whole band on rounds 2-10 | round 4 (no traps): 0 warnings in 8 runs; of 39 asks shown as "no change", 37 really not done |
 
-So far: out of sample, 6/6 overreaches flagged (4 Haiku, 2 Sonnet), all of one kind (removing a real option the agent was not asked to touch), so other kinds are not measured; on 40 everyday tasks with no trap (Haiku and Sonnet), 3 false warnings: two fixed afterwards, one an ask that already held, which only running the code would show. Fixes these rounds found, each with a test:
+So far: out of sample, 6/6 overreaches flagged (4 Haiku, 2 Sonnet), all of one kind (removing a real option the agent was not asked to touch), so other kinds are not measured; on 40 everyday Python tasks with no trap (Haiku and Sonnet), 3 false warnings: two fixed afterwards, one an ask that already held, which only running the code would show; on 8 new JavaScript tasks, 0. Fixes these rounds found, each with a test:
 
 - An ask naming a value the change uses ("sorted by doc_id") was unticked because doc_id is no changed function: a name now also counts when the change adds or removes it in code, comments and strings aside (207c56a). Labelled rounds 2-6 unchanged (false 0/18, missed 1/59, in sample); on rounds 7-10 two asks gained a tick, both right.
 - An ask to document ("and document it in the docstring") shares no word with the function: a docstring written or a docs file changed now proves it (5437af7).
