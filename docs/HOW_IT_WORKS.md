@@ -33,7 +33,9 @@ The plugin ships classic hooks (`hooks/hooks.json`: guard, nudge, act, jit, rece
   arrives there). A run is a test run by its command (pytest, unittest, tox, `npm test`...), and its pass or fail is read
   from the command's own summary; a refused or failed edit is recorded as `tried`, never as a change. A request part is
   done when changed code at the names it gives (or, naming none, at the place it says) shows it, and `tested` only when
-  tests passed after the last edit.
+  tests passed after the last edit. "Changed" is measured from the task's own start: before a task's first edit of a
+  file, the edit hook keeps the file as it is (`.modfence/base/<conversation>`, cleared at the next task), so earlier
+  uncommitted tasks are not counted; a file no edit tool touched is compared with HEAD.
 
 The local page described below (`modfence`, port 8765) is optional: the map, a live view and the older Intents page,
 for people who want one.
