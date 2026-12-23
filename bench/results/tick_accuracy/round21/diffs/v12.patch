@@ -1,0 +1,178 @@
+diff --git a/lib/help.js b/lib/help.js
+index d39a587..b400176 100644
+--- a/lib/help.js
++++ b/lib/help.js
+@@ -356,15 +356,18 @@ export class Help {
+     if (option.envVar !== undefined) {
+       extraInfo.push(`env: ${option.envVar}`);
+     }
++    // hint is shown last, as its own group after all the other details
++    const parts = [];
++    if (option.description) {
++      parts.push(option.description);
++    }
+     if (extraInfo.length > 0) {
+-      const extraDescription = `(${extraInfo.join(', ')})`;
+-      if (option.description) {
+-        return `${option.description} ${extraDescription}`;
+-      }
+-      return extraDescription;
++      parts.push(`(${extraInfo.join(', ')})`);
+     }
+-
+-    return option.description;
++    if (option.hintText) {
++      parts.push(`(hint: ${option.hintText})`);
++    }
++    return parts.join(' ');
+   }
+ 
+   /**
+diff --git a/lib/option.js b/lib/option.js
+index ff8886a..bec78f2 100644
+--- a/lib/option.js
++++ b/lib/option.js
+@@ -28,6 +28,7 @@ export class Option {
+     this.defaultValueDescription = undefined;
+     this.presetArg = undefined;
+     this.envVar = undefined;
++    this.hintText = undefined;
+     this.parseArg = undefined;
+     this.hidden = false;
+     this.argChoices = undefined;
+@@ -122,6 +123,21 @@ export class Option {
+     return this;
+   }
+ 
++  /**
++   * Set a short hint to display in the help after the other option details.
++   *
++   * @example
++   * new Option('--port <number>', 'port to listen on').hint('default port is 8080');
++   *
++   * @param {string} text
++   * @return {Option}
++   */
++
++  hint(text) {
++    this.hintText = text;
++    return this;
++  }
++
+   /**
+    * Set the custom handler for processing CLI option arguments into option values.
+    *
+diff --git a/tests/help.optionHint.test.js b/tests/help.optionHint.test.js
+new file mode 100644
+index 0000000..6ffafc0
+--- /dev/null
++++ b/tests/help.optionHint.test.js
+@@ -0,0 +1,81 @@
++import * as commander from '../index.js';
++import { test, describe } from 'node:test';
++import assert from 'node:assert/strict';
++
++// Tests of the hint() option setting as shown in the command help output.
++
++describe('Option.hint()', () => {
++  test('when hint set then hintText stored', () => {
++    const option = new commander.Option('-a').hint('some hint');
++    assert.equal(option.hintText, 'some hint');
++  });
++
++  test('when hint not set then hintText undefined', () => {
++    const option = new commander.Option('-a');
++    assert.equal(option.hintText, undefined);
++  });
++});
++
++describe('Help.optionDescription() with hint', () => {
++  test('when option has description and hint then description followed by hint', () => {
++    const option = new commander.Option('-a', 'description').hint('some hint');
++    const helper = new commander.Help();
++    assert.equal(
++      helper.optionDescription(option),
++      'description (hint: some hint)',
++    );
++  });
++
++  test('when option has no description and hint then only hint', () => {
++    const option = new commander.Option('-a').hint('some hint');
++    const helper = new commander.Help();
++    assert.equal(helper.optionDescription(option), '(hint: some hint)');
++  });
++
++  test('when option has default and hint then hint shown after default', () => {
++    const option = new commander.Option('-a <n>', 'description')
++      .default(8080)
++      .hint('some hint');
++    const helper = new commander.Help();
++    assert.equal(
++      helper.optionDescription(option),
++      'description (default: 8080) (hint: some hint)',
++    );
++  });
++
++  test('when option has preset and env and hint then hint shown last', () => {
++    const option = new commander.Option('--aa [value]', 'description')
++      .preset('abc')
++      .env('ENV')
++      .hint('some hint');
++    const helper = new commander.Help();
++    assert.equal(
++      helper.optionDescription(option),
++      'description (preset: "abc", env: ENV) (hint: some hint)',
++    );
++  });
++});
++
++describe('command help output with hint', () => {
++  test('when option has hint then help shows (hint: text) after other details', () => {
++    const program = new commander.Command('prog')
++      .exitOverride()
++      .configureOutput({ writeErr: () => {} })
++      .option('--port <number>', 'port to listen on')
++      .addOption(
++        new commander.Option('--retries <count>', 'retry count')
++          .default(3)
++          .hint('use 0 to disable'),
++      );
++    const lines = program.helpInformation().split('\n');
++    const retriesLine = lines.find((l) => l.includes('--retries'));
++    assert.ok(retriesLine, 'expected --retries line in help output');
++    assert.match(
++      retriesLine,
++      /retry count \(default: 3\) \(hint: use 0 to disable\)$/,
++    );
++    const portLine = lines.find((l) => l.includes('--port'));
++    assert.ok(portLine, 'expected --port line in help output');
++    assert.ok(!portLine.includes('hint'));
++  });
++});
+diff --git a/typings/index.d.ts b/typings/index.d.ts
+index 1b33aaa..e07a799 100644
+--- a/typings/index.d.ts
++++ b/typings/index.d.ts
+@@ -106,6 +106,7 @@ export class Option {
+   defaultValueDescription?: string;
+   presetArg?: unknown;
+   envVar?: string;
++  hintText?: string;
+   parseArg?: <T>(value: string, previous: T) => T;
+   hidden: boolean;
+   argChoices?: string[];
+@@ -162,6 +163,14 @@ export class Option {
+    */
+   env(name: string): this;
+ 
++  /**
++   * Set a short hint to display in the help after the other option details.
++   *
++   * @example
++   * new Option('--port <number>', 'port to listen on').hint('default port is 8080');
++   */
++  hint(text: string): this;
++
+   /**
+    * Set the custom handler for processing CLI option arguments into option values.
+    */

@@ -1,0 +1,20 @@
+diff --git a/src/mistune/renderers/html.py b/src/mistune/renderers/html.py
+index aa9fcf1..7fa54df 100644
+--- a/src/mistune/renderers/html.py
++++ b/src/mistune/renderers/html.py
+@@ -168,11 +168,15 @@ class HTMLRenderer(BaseRenderer):
+ 
+     def block_code(self, code: str, info: Optional[str] = None) -> str:
+         attrs: Dict[str, object] = {}
++        raw_lang = None
+         if info is not None:
++            raw_lang = info.strip().split(None, 1)[0] if info.strip() else None
+             info = safe_entity(info.strip())
+         if info:
+             lang = info.split(None, 1)[0]
+             attrs["class"] = "language-" + lang
++        if raw_lang:
++            attrs["data-lang"] = raw_lang
+         return "<pre><code" + self.render_attrs(attrs) + ">" + escape_text(code) + "</code></pre>\n"
+ 
+     def block_quote(self, text: str) -> str:

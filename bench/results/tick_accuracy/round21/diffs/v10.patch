@@ -1,0 +1,171 @@
+diff --git a/lib/help.js b/lib/help.js
+index d39a587..427a6db 100644
+--- a/lib/help.js
++++ b/lib/help.js
+@@ -329,6 +329,13 @@ export class Help {
+ 
+   optionDescription(option) {
+     const extraInfo = [];
++    let description = option.description;
++    if (option.deprecatedMessage !== undefined) {
++      const deprecatedText = `(deprecated: ${option.deprecatedMessage})`;
++      description = description
++        ? `${description} ${deprecatedText}`
++        : deprecatedText;
++    }
+ 
+     if (option.argChoices) {
+       extraInfo.push(
+@@ -358,13 +365,13 @@ export class Help {
+     }
+     if (extraInfo.length > 0) {
+       const extraDescription = `(${extraInfo.join(', ')})`;
+-      if (option.description) {
+-        return `${option.description} ${extraDescription}`;
++      if (description) {
++        return `${description} ${extraDescription}`;
+       }
+       return extraDescription;
+     }
+ 
+-    return option.description;
++    return description;
+   }
+ 
+   /**
+diff --git a/lib/option.js b/lib/option.js
+index ff8886a..044e162 100644
+--- a/lib/option.js
++++ b/lib/option.js
+@@ -30,6 +30,7 @@ export class Option {
+     this.envVar = undefined;
+     this.parseArg = undefined;
+     this.hidden = false;
++    this.deprecatedMessage = undefined;
+     this.argChoices = undefined;
+     this.conflictsWith = [];
+     this.implied = undefined;
+@@ -158,6 +159,22 @@ export class Option {
+     return this;
+   }
+ 
++  /**
++   * Mark option as deprecated, with a message explaining what to use instead.
++   * The help shows the message after the option description.
++   *
++   * @example
++   * new Option('--old-flag', 'old way').deprecated('use --new-flag instead');
++   *
++   * @param {string} message
++   * @return {Option}
++   */
++
++  deprecated(message) {
++    this.deprecatedMessage = message;
++    return this;
++  }
++
+   /**
+    * @package
+    */
+diff --git a/tests/option.deprecated.test.js b/tests/option.deprecated.test.js
+new file mode 100644
+index 0000000..3566959
+--- /dev/null
++++ b/tests/option.deprecated.test.js
+@@ -0,0 +1,71 @@
++import * as commander from '../index.js';
++import { test, describe } from 'node:test';
++import assert from 'node:assert/strict';
++
++describe('Option.deprecated()', () => {
++  test('when called then returns this option', () => {
++    const option = new commander.Option('-a', 'description');
++    assert.equal(option.deprecated('use -b'), option);
++  });
++
++  test('when called then stores message', () => {
++    const option = new commander.Option('-a', 'description').deprecated(
++      'use -b',
++    );
++    assert.equal(option.deprecatedMessage, 'use -b');
++  });
++
++  test('when not called then message is undefined', () => {
++    const option = new commander.Option('-a', 'description');
++    assert.equal(option.deprecatedMessage, undefined);
++  });
++});
++
++describe('Help.optionDescription() with deprecated option', () => {
++  test('when option is deprecated then append deprecated message to description', () => {
++    const option = new commander.Option('-a', 'description').deprecated(
++      'use -b',
++    );
++    const helper = new commander.Help();
++    assert.equal(
++      helper.optionDescription(option),
++      'description (deprecated: use -b)',
++    );
++  });
++
++  test('when option is deprecated and has default then deprecated message comes before default', () => {
++    const option = new commander.Option('-a <value>', 'description')
++      .default('x')
++      .deprecated('use -b');
++    const helper = new commander.Help();
++    assert.equal(
++      helper.optionDescription(option),
++      'description (deprecated: use -b) (default: "x")',
++    );
++  });
++
++  test('when deprecated option has no description then return only deprecated message', () => {
++    const option = new commander.Option('-a').deprecated('use -b');
++    const helper = new commander.Help();
++    assert.equal(helper.optionDescription(option), '(deprecated: use -b)');
++  });
++
++  test('when option is not deprecated then description unchanged', () => {
++    const option = new commander.Option('-a', 'description');
++    const helper = new commander.Help();
++    assert.equal(helper.optionDescription(option), 'description');
++  });
++});
++
++describe('help output with deprecated option', () => {
++  test('when option is deprecated then help shows deprecated message and other options unchanged', () => {
++    const program = new commander.Command('prog');
++    program
++      .addOption(new commander.Option('-o, --old', 'old flag').deprecated('use --new'))
++      .addOption(new commander.Option('-n, --new', 'new flag'));
++    const help = program.helpInformation();
++    assert.match(help, /--old\s+old flag \(deprecated: use --new\)/);
++    assert.match(help, /--new\s+new flag\n/);
++    assert.doesNotMatch(help, /--new\s+new flag \(deprecated/);
++  });
++});
+diff --git a/typings/index.d.ts b/typings/index.d.ts
+index 1b33aaa..4e11334 100644
+--- a/typings/index.d.ts
++++ b/typings/index.d.ts
+@@ -108,6 +108,7 @@ export class Option {
+   envVar?: string;
+   parseArg?: <T>(value: string, previous: T) => T;
+   hidden: boolean;
++  deprecatedMessage?: string;
+   argChoices?: string[];
+   helpGroupHeading?: string;
+ 
+@@ -177,6 +178,11 @@ export class Option {
+    */
+   hideHelp(hide?: boolean): this;
+ 
++  /**
++   * Mark option as deprecated, with a message shown after the description in help.
++   */
++  deprecated(message: string): this;
++
+   /**
+    * Only allow option value to be one of choices.
+    */

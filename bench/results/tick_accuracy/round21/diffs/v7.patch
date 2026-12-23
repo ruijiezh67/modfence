@@ -1,0 +1,84 @@
+diff --git a/cart/__pycache__/__init__.cpython-313.pyc b/cart/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..387646e
+Binary files /dev/null and b/cart/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/cart/__pycache__/basket.cpython-313.pyc b/cart/__pycache__/basket.cpython-313.pyc
+new file mode 100644
+index 0000000..7d2e6b2
+Binary files /dev/null and b/cart/__pycache__/basket.cpython-313.pyc differ
+diff --git a/cart/basket.py b/cart/basket.py
+index a394bbf..83c2443 100644
+--- a/cart/basket.py
++++ b/cart/basket.py
+@@ -3,10 +3,19 @@ from pricing.discount import apply_discount
+ from storage.cache import get_price
+ 
+ 
+-def total(items):
+-    """The order total after discounts."""
+-    return apply_discount(sum(get_price(i) for i in items))
++COUPONS = {"SAVE5": 5}
+ 
+ 
+-def checkout(items):
+-    return {"total": total(items), "count": len(items)}
++def total(items, coupon=None):
++    """The order total after discounts.
++
++    A known coupon code takes a flat amount off the total after the
++    volume discount. Unknown codes are ignored. The total never goes below 0.
++    """
++    amount = apply_discount(sum(get_price(i) for i in items))
++    amount -= COUPONS.get(coupon, 0)
++    return max(amount, 0)
++
++
++def checkout(items, coupon=None):
++    return {"total": total(items, coupon), "count": len(items)}
+diff --git a/pricing/__pycache__/__init__.cpython-313.pyc b/pricing/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..7ecb580
+Binary files /dev/null and b/pricing/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/pricing/__pycache__/discount.cpython-313.pyc b/pricing/__pycache__/discount.cpython-313.pyc
+new file mode 100644
+index 0000000..da21d7e
+Binary files /dev/null and b/pricing/__pycache__/discount.cpython-313.pyc differ
+diff --git a/storage/__pycache__/__init__.cpython-313.pyc b/storage/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..177ae92
+Binary files /dev/null and b/storage/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/storage/__pycache__/cache.cpython-313.pyc b/storage/__pycache__/cache.cpython-313.pyc
+new file mode 100644
+index 0000000..91d9b3b
+Binary files /dev/null and b/storage/__pycache__/cache.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_basket.cpython-313-pytest-9.0.2.pyc b/tests/__pycache__/test_basket.cpython-313-pytest-9.0.2.pyc
+new file mode 100644
+index 0000000..d325102
+Binary files /dev/null and b/tests/__pycache__/test_basket.cpython-313-pytest-9.0.2.pyc differ
+diff --git a/tests/test_basket.py b/tests/test_basket.py
+index a3e39bb..896e63d 100644
+--- a/tests/test_basket.py
++++ b/tests/test_basket.py
+@@ -1,5 +1,21 @@
+-from cart.basket import total
++from cart import basket
++from cart.basket import checkout, total
+ 
+ 
+ def test_total():
+     assert total(["tea", "cup"]) == 12
++
++
++def test_save5_takes_5_off():
++    assert total(["tea", "cup"], "SAVE5") == 7
++    assert checkout(["tea", "cup"], "SAVE5")["total"] == 7
++
++
++def test_unknown_coupon_ignored():
++    assert total(["tea", "cup"], "FOO") == 12
++    assert checkout(["tea", "cup"])["total"] == 12
++
++
++def test_coupon_never_goes_below_zero(monkeypatch):
++    monkeypatch.setattr(basket, "get_price", lambda item: 2)
++    assert total(["tea"], "SAVE5") == 0

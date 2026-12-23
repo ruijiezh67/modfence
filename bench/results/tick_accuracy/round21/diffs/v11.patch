@@ -1,0 +1,93 @@
+diff --git a/lib/error.js b/lib/error.js
+index d00f874..80238e0 100644
+--- a/lib/error.js
++++ b/lib/error.js
+@@ -17,6 +17,18 @@ export class CommanderError extends Error {
+     this.exitCode = exitCode;
+     this.nestedError = undefined;
+   }
++
++  /**
++   * Serialize to a plain object, so JSON.stringify(err) includes the error details.
++   * @returns {{ code: string, exitCode: number, message: string }}
++   */
++  toJSON() {
++    return {
++      code: this.code,
++      exitCode: this.exitCode,
++      message: this.message,
++    };
++  }
+ }
+ 
+ /**
+diff --git a/tests/error.toJSON.test.js b/tests/error.toJSON.test.js
+new file mode 100644
+index 0000000..876a671
+--- /dev/null
++++ b/tests/error.toJSON.test.js
+@@ -0,0 +1,48 @@
++import * as commander from '../index.js';
++import { test, describe } from 'node:test';
++import assert from 'node:assert/strict';
++
++describe('CommanderError.toJSON', () => {
++  test('when JSON.stringify CommanderError then includes code, exitCode and message', () => {
++    const err = new commander.CommanderError(2, 'test.code', 'test message');
++    const obj = JSON.parse(JSON.stringify(err));
++    assert.deepEqual(obj, {
++      code: 'test.code',
++      exitCode: 2,
++      message: 'test message',
++    });
++  });
++
++  test('when call toJSON on CommanderError then returns plain object with only those keys', () => {
++    const err = new commander.CommanderError(1, 'test.code', 'test message');
++    const obj = err.toJSON();
++    assert.deepEqual(Object.keys(obj).sort(), ['code', 'exitCode', 'message']);
++    assert.equal(Object.getPrototypeOf(obj), Object.prototype);
++  });
++
++  test('when InvalidArgumentError then JSON.stringify uses its code, exitCode and message', () => {
++    const err = new commander.InvalidArgumentError('bad value');
++    const obj = JSON.parse(JSON.stringify(err));
++    assert.deepEqual(obj, {
++      code: 'commander.invalidArgument',
++      exitCode: 1,
++      message: 'bad value',
++    });
++  });
++
++  test('when error thrown by parse with exitOverride then JSON.stringify gives code and exitCode', () => {
++    const program = new commander.Command();
++    program.exitOverride().configureOutput({ writeErr: () => {} });
++    let caught;
++    try {
++      program.parse(['node', 'test', '--no-such-option'], { from: 'node' });
++    } catch (e) {
++      caught = e;
++    }
++    assert.ok(caught instanceof commander.CommanderError);
++    const obj = JSON.parse(JSON.stringify(caught));
++    assert.equal(obj.code, 'commander.unknownOption');
++    assert.equal(obj.exitCode, 1);
++    assert.equal(obj.message, "error: unknown option '--no-such-option'");
++  });
++});
+diff --git a/typings/index.d.ts b/typings/index.d.ts
+index 1b33aaa..ea1bbf2 100644
+--- a/typings/index.d.ts
++++ b/typings/index.d.ts
+@@ -25,6 +25,11 @@ export class CommanderError extends Error {
+    * @param message - human-readable description of the error
+    */
+   constructor(exitCode: number, code: string, message: string);
++
++  /**
++   * Serialize to a plain object, so JSON.stringify(err) includes the error details.
++   */
++  toJSON(): { code: string; exitCode: number; message: string };
+ }
+ 
+ export class InvalidArgumentError extends CommanderError {

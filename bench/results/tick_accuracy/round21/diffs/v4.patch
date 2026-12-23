@@ -1,0 +1,57 @@
+diff --git a/qrcode/main.py b/qrcode/main.py
+index 9ff86a0..a0992ce 100644
+--- a/qrcode/main.py
++++ b/qrcode/main.py
+@@ -531,6 +531,19 @@ class QRCode(Generic[GenericImage]):
+ 
+         return code
+ 
++    def pixel_size(self) -> int:
++        """
++        Return the width (and height) of the QR Code image in pixels,
++        including the border.
++
++        This equals ``(modules + 2 * border) * box_size``, the same size
++        that ``make_image()`` produces.
++        """
++        if self.data_cache is None:
++            self.make()
++
++        return (self.modules_count + self.border * 2) * self.box_size
++
+     def active_with_neighbors(self, row: int, col: int) -> ActiveWithNeighbors:
+         context: list[bool] = []
+         for r in range(row - 1, row + 2):
+diff --git a/qrcode/tests/test_qrcode.py b/qrcode/tests/test_qrcode.py
+index a3f03b7..b1a02e1 100644
+--- a/qrcode/tests/test_qrcode.py
++++ b/qrcode/tests/test_qrcode.py
+@@ -296,6 +296,28 @@ def test_get_matrix():
+     assert qr.get_matrix() == qr.modules
+ 
+ 
++def test_pixel_size():
++    qr = qrcode.QRCode(version=1, box_size=10, border=4)
++    qr.add_data("a")
++    qr.make(fit=False)
++    # version 1 has 21 modules; (21 + 2 * 4) * 10
++    assert qr.pixel_size() == 290
++
++
++def test_pixel_size_no_border():
++    qr = qrcode.QRCode(version=1, box_size=3, border=0)
++    qr.add_data("a")
++    qr.make(fit=False)
++    assert qr.pixel_size() == 63
++
++
++def test_pixel_size_matches_image():
++    qr = qrcode.QRCode(version=2, box_size=7, border=2)
++    qr.add_data("hello")
++    img = qr.make_image()
++    assert qr.pixel_size() == img.pixel_size
++
++
+ def test_get_matrix_border():
+     qr = qrcode.QRCode(border=1)
+     qr.add_data("1")

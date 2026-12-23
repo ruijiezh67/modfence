@@ -1,0 +1,76 @@
+diff --git a/qrcode/main.py b/qrcode/main.py
+index 9ff86a0..61becca 100644
+--- a/qrcode/main.py
++++ b/qrcode/main.py
+@@ -291,6 +291,16 @@ class QRCode(Generic[GenericImage]):
+         if tty and not out.isatty():
+             raise OSError("Not a tty")
+ 
++        out.write(self.to_text(tty=tty, invert=invert))
++        out.flush()
++
++    def to_text(self, tty=False, invert=False) -> str:
++        """
++        Return the QR Code as an ASCII string, the same text print_ascii writes.
++
++        :param tty: use fixed TTY color codes (forces invert=True)
++        :param invert: invert the ASCII characters (solid <-> transparent)
++        """
+         if self.data_cache is None:
+             self.make()
+ 
+@@ -308,18 +318,19 @@ class QRCode(Generic[GenericImage]):
+                 return 0
+             return cast("int", self.modules[x][y])
+ 
++        parts: list[str] = []
+         for r in range(-self.border, modcount + self.border, 2):
+             if tty:
+                 if not invert or r < modcount + self.border - 1:
+-                    out.write("\x1b[48;5;232m")  # Background black
+-                out.write("\x1b[38;5;255m")  # Foreground white
++                    parts.append("\x1b[48;5;232m")  # Background black
++                parts.append("\x1b[38;5;255m")  # Foreground white
+             for c in range(-self.border, modcount + self.border):
+                 pos = get_module(r, c) + (get_module(r + 1, c) << 1)
+-                out.write(codes[pos])
++                parts.append(codes[pos])
+             if tty:
+-                out.write("\x1b[0m")
+-            out.write("\n")
+-        out.flush()
++                parts.append("\x1b[0m")
++            parts.append("\n")
++        return "".join(parts)
+ 
+     @overload
+     def make_image(self, image_factory: None = None, **kwargs) -> GenericImage: ...
+diff --git a/qrcode/tests/test_qrcode.py b/qrcode/tests/test_qrcode.py
+index a3f03b7..c1b7399 100644
+--- a/qrcode/tests/test_qrcode.py
++++ b/qrcode/tests/test_qrcode.py
+@@ -267,6 +267,24 @@ def test_print_ascii():
+     assert printed[: len(expected)] == expected
+ 
+ 
++def test_to_text_matches_print_ascii():
++    for border in [4, 0]:
++        qr = qrcode.QRCode(border=border)
++        qr.add_data("HELLO WORLD")
++        f = io.StringIO()
++        qr.print_ascii(out=f)
++        assert qr.to_text() == f.getvalue()
++
++        f = io.StringIO()
++        qr.print_ascii(out=f, invert=True)
++        assert qr.to_text(invert=True) == f.getvalue()
++
++        f = io.StringIO()
++        f.isatty = lambda: True
++        qr.print_ascii(out=f, tty=True)
++        assert qr.to_text(tty=True) == f.getvalue()
++
++
+ def test_print_tty_stdout():
+     qr = qrcode.QRCode()
+     with mock.patch("sys.stdout") as fake_stdout:

@@ -1,0 +1,30 @@
+diff --git a/src/mistune/toc.py b/src/mistune/toc.py
+index 76252ee..33dc9f0 100644
+--- a/src/mistune/toc.py
++++ b/src/mistune/toc.py
+@@ -101,7 +101,7 @@ def normalize_toc_item(md: "Markdown", token: Dict[str, Any], parent: Optional[A
+     return attrs["level"], attrs["id"], text
+ 
+ 
+-def render_toc_ul(toc: Iterable[Tuple[int, str, str]]) -> str:
++def render_toc_ul(toc: Iterable[Tuple[int, str, str]], css_class: Optional[str] = None) -> str:
+     """Render a <ul> table of content HTML. The param "toc" should
+     be formatted into this structure::
+ 
+@@ -117,6 +117,9 @@ def render_toc_ul(toc: Iterable[Tuple[int, str, str]]) -> str:
+           (2, 'toc-upgrade', 'Upgrade'),
+           (1, 'toc-license', 'License'),
+         ]
++
++    If ``css_class`` is given, it is added as the ``class`` attribute
++    of the outermost ``<ul>`` only.
+     """
+     if not toc:
+         return ""
+@@ -158,4 +161,6 @@ def render_toc_ul(toc: Iterable[Tuple[int, str, str]]) -> str:
+ 
+     if not s:
+         return ""
++    if css_class:
++        return '<ul class="{}">\n'.format(escape(css_class)) + s + "</li>\n</ul>\n"
+     return "<ul>\n" + s + "</li>\n</ul>\n"

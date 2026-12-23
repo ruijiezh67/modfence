@@ -1,0 +1,21 @@
+diff --git a/src/mistune/util.py b/src/mistune/util.py
+index c4f37a4..ca7f962 100644
+--- a/src/mistune/util.py
++++ b/src/mistune/util.py
+@@ -78,6 +78,16 @@ def striptags(s: str) -> str:
+     return _striptags_re.sub("", s)
+ 
+ 
++def reading_time(text: str, wpm: int = 200) -> int:
++    """Estimated reading time in whole minutes, rounded up, minimum 1.
++
++    Tags are stripped first, then words are counted as whitespace-separated
++    tokens.
++    """
++    words = len(striptags(text).split())
++    return max(1, -(-words // wpm))
++
++
+ def strip_end(src: str) -> str:
+     r"""Strip trailing whitespace after the final line break.
+ 
