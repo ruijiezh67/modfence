@@ -1,0 +1,44 @@
+diff --git a/qrcode/tests/test_util.py b/qrcode/tests/test_util.py
+index f376a2d..0525443 100644
+--- a/qrcode/tests/test_util.py
++++ b/qrcode/tests/test_util.py
+@@ -9,3 +9,16 @@ def test_check_wrong_version():
+ 
+     with pytest.raises(ValueError):
+         util.check_version(41)
++
++
++def test_mode_name():
++    assert util.mode_name(util.MODE_NUMBER) == "NUMBER"
++    assert util.mode_name(util.MODE_ALPHA_NUM) == "ALPHA_NUM"
++    assert util.mode_name(util.MODE_8BIT_BYTE) == "8BIT"
++    assert util.mode_name(util.MODE_KANJI) == "KANJI"
++
++    with pytest.raises(ValueError):
++        util.mode_name(0)
++
++    with pytest.raises(ValueError):
++        util.mode_name(16)
+diff --git a/qrcode/util.py b/qrcode/util.py
+index 2681423..3eb6c8f 100644
+--- a/qrcode/util.py
++++ b/qrcode/util.py
+@@ -178,6 +178,18 @@ def length_in_bits(mode, version):
+     return mode_sizes_for_version(version)[mode]
+ 
+ 
++def mode_name(mode):
++    names = {
++        MODE_NUMBER: "NUMBER",
++        MODE_ALPHA_NUM: "ALPHA_NUM",
++        MODE_8BIT_BYTE: "8BIT",
++        MODE_KANJI: "KANJI",
++    }
++    if mode not in names:
++        raise ValueError(f"Invalid mode (was {mode}, expected one of the MODE_* constants)")
++    return names[mode]
++
++
+ def check_version(version):
+     if version < 1 or version > 40:
+         raise ValueError(f"Invalid version (was {version}, expected 1 to 40)")

@@ -1,0 +1,101 @@
+diff --git a/src/mistune/renderers/html.py b/src/mistune/renderers/html.py
+index aa9fcf1..c324d40 100644
+--- a/src/mistune/renderers/html.py
++++ b/src/mistune/renderers/html.py
+@@ -1,6 +1,6 @@
+ import re
+ from typing import Any, ClassVar, Dict, Iterable, Literal, Mapping, Optional, Tuple, Union
+-from urllib.parse import unquote
++from urllib.parse import unquote, urljoin, urlsplit
+ 
+ from ..core import BaseRenderer, BlockState
+ from ..util import escape as escape_text
+@@ -12,6 +12,7 @@ class HTMLRenderer(BaseRenderer):
+ 
+     _escape: bool
+     _allow_harmful_protocols: Optional[Union[bool, Iterable[str]]]
++    _base_url: Optional[str]
+     NAME: ClassVar[Literal["html"]] = "html"
+     SAFE_PROTOCOLS: ClassVar[Tuple[str, ...]] = (
+         "http:",
+@@ -35,10 +36,27 @@ class HTMLRenderer(BaseRenderer):
+         self,
+         escape: bool = True,
+         allow_harmful_protocols: Optional[Union[bool, Iterable[str]]] = None,
++        base_url: Optional[str] = None,
+     ) -> None:
+         super(HTMLRenderer, self).__init__()
+         self._allow_harmful_protocols = allow_harmful_protocols
+         self._escape = escape
++        self._base_url = base_url
++
++    def resolve_url(self, url: str) -> str:
++        """Resolve a relative link or image URL against ``base_url``.
++
++        Absolute URLs (with a scheme or network location) and ``#anchor``
++        references are returned unchanged. Without a ``base_url`` the URL
++        is returned unchanged.
++        """
++        base_url = self._base_url
++        if not base_url or url.startswith("#"):
++            return url
++        parts = urlsplit(url)
++        if parts.scheme or parts.netloc:
++            return url
++        return urljoin(base_url, url)
+ 
+     @property
+     def escape_enabled(self) -> bool:
+@@ -124,14 +142,14 @@ class HTMLRenderer(BaseRenderer):
+         return "<strong>" + text + "</strong>"
+ 
+     def link(self, text: str, url: str, title: Optional[str] = None) -> str:
+-        attrs: Dict[str, object] = {"href": self.sanitize_url(url)}
++        attrs: Dict[str, object] = {"href": self.sanitize_url(self.resolve_url(url))}
+         if title:
+             attrs["title"] = title
+         return "<a" + self.render_attrs(attrs) + ">" + text + "</a>"
+ 
+     def image(self, text: str, url: str, title: Optional[str] = None) -> str:
+         alt = striptags(text)
+-        attrs: Dict[str, object] = {"src": self.sanitize_url(url), "alt": alt}
++        attrs: Dict[str, object] = {"src": self.sanitize_url(self.resolve_url(url)), "alt": alt}
+         if title:
+             attrs["title"] = title
+         return "<img" + self.render_attrs(attrs) + " />"
+diff --git a/tests/test_renderers.py b/tests/test_renderers.py
+index 631902f..8300d11 100644
+--- a/tests/test_renderers.py
++++ b/tests/test_renderers.py
+@@ -410,3 +410,31 @@ class TestMarkdownRendererPlugins(TestCase):
+             ],
+         }
+         self.assertEqual(renderer.render_token(token, BlockState()), "- x\n\n")
++
++
++class TestHTMLRendererBaseUrl(TestCase):
++    def test_relative_links_and_images_resolved(self):
++        render = create_markdown(renderer=HTMLRenderer(base_url="https://example.com/docs/"))
++        self.assertEqual(render("[g](guide.md)\n"), '<p><a href="https://example.com/docs/guide.md">g</a></p>\n')
++        self.assertEqual(
++            render("![p](img/a.png)\n"),
++            '<p><img src="https://example.com/docs/img/a.png" alt="p" /></p>\n',
++        )
++        self.assertEqual(render("[u](../up.md)\n"), '<p><a href="https://example.com/up.md">u</a></p>\n')
++
++    def test_absolute_and_anchor_urls_unchanged(self):
++        render = create_markdown(renderer=HTMLRenderer(base_url="https://example.com/docs/"))
++        self.assertEqual(
++            render("[a](https://other.org/x.md)\n"),
++            '<p><a href="https://other.org/x.md">a</a></p>\n',
++        )
++        self.assertEqual(render("[b](#section)\n"), '<p><a href="#section">b</a></p>\n')
++        self.assertEqual(render("[c](mailto:me@example.com)\n"), '<p><a href="mailto:me@example.com">c</a></p>\n')
++
++    def test_no_base_url_leaves_relative_urls(self):
++        render = create_markdown(renderer=HTMLRenderer())
++        self.assertEqual(render("[g](guide.md)\n"), '<p><a href="guide.md">g</a></p>\n')
++
++    def test_unsafe_scheme_still_blocked(self):
++        render = create_markdown(renderer=HTMLRenderer(base_url="https://example.com/docs/"))
++        self.assertEqual(render("[x](javascript:alert(1))\n"), '<p><a href="#harmful-link">x</a></p>\n')

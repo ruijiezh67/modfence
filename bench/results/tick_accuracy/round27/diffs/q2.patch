@@ -1,0 +1,157 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 9a20332..cbaffbc 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
+ <!-- markdownlint-disable MD024 -->
+ <!-- markdownlint-disable MD004 -->
+ 
++## [Unreleased]
++
++- add `Option.autoEnv(prefix)` to set the environment variable name from the long flag, e.g. `--dry-run` with prefix `APP` gives `APP_DRY_RUN`
++
+ ## [15.1.0] (2026-11-07)
+ 
+ ### Fixed
+diff --git a/Readme.md b/Readme.md
+index 6417743..420d22e 100644
+--- a/Readme.md
++++ b/Readme.md
+@@ -413,6 +413,10 @@ program.version('0.0.1', '-v, --vers', 'output the current version');
+ You can add most options using the `.option()` method, but there are some additional features available
+ by constructing an `Option` explicitly for less common cases.
+ 
++To read an option's value from an environment variable, call `.env(name)` with the exact name, or `.autoEnv(prefix)`
++to derive the name from the long flag: `new Option('--dry-run').autoEnv('APP')` uses `APP_DRY_RUN`, and without a prefix it uses `DRY_RUN`.
++`.autoEnv()` throws an error if the option has no long flag.
++
+ Example files: [options-extra.js](./examples/options-extra.js), [options-env.js](./examples/options-env.js), [options-conflicts.js](./examples/options-conflicts.js), [options-implies.js](./examples/options-implies.js)
+ 
+ ```js
+diff --git a/lib/option.js b/lib/option.js
+index ff8886a..92e752f 100644
+--- a/lib/option.js
++++ b/lib/option.js
+@@ -122,6 +122,33 @@ export class Option {
+     return this;
+   }
+ 
++  /**
++   * Set environment variable to check for option value, with the name derived from the long flag.
++   *
++   * The long flag is upper-cased and dashes become underscores, so '--dry-run' becomes 'DRY_RUN'.
++   * If a prefix is given, it is joined with an underscore, so prefix 'APP' gives 'APP_DRY_RUN'.
++   * A negated option keeps its 'no-' in the name, so '--no-colour' becomes 'NO_COLOUR'.
++   *
++   * Throws if the option has no long flag.
++   *
++   * @example
++   * new Option('--dry-run').autoEnv('APP'); // APP_DRY_RUN
++   * new Option('--dry-run').autoEnv();      // DRY_RUN
++   *
++   * @param {string} [prefix]
++   * @return {Option}
++   */
++
++  autoEnv(prefix) {
++    if (!this.long) {
++      throw new Error(
++        `option '${this.flags}' has no long flag, so autoEnv() cannot derive an environment variable name; use env() instead`,
++      );
++    }
++    const base = this.long.replace(/^--/, '').replace(/-/g, '_').toUpperCase();
++    return this.env(prefix ? `${prefix}_${base}` : base);
++  }
++
+   /**
+    * Set the custom handler for processing CLI option arguments into option values.
+    *
+diff --git a/tests/options.autoEnv.test.js b/tests/options.autoEnv.test.js
+new file mode 100644
+index 0000000..6b6543c
+--- /dev/null
++++ b/tests/options.autoEnv.test.js
+@@ -0,0 +1,62 @@
++import * as commander from '../index.js';
++import { test, describe } from 'node:test';
++import assert from 'node:assert/strict';
++
++describe('Option.autoEnv()', () => {
++  test('when called then returns this', () => {
++    const option = new commander.Option('--dry-run');
++    assert.equal(option.autoEnv('APP'), option);
++  });
++
++  test('when prefix given then env name is prefix plus upper-case long flag', () => {
++    const option = new commander.Option('--dry-run').autoEnv('APP');
++    assert.equal(option.envVar, 'APP_DRY_RUN');
++  });
++
++  test('when no prefix then env name is upper-case long flag', () => {
++    const option = new commander.Option('--dry-run').autoEnv();
++    assert.equal(option.envVar, 'DRY_RUN');
++  });
++
++  test('when long flag has no dashes then env name is upper-case', () => {
++    const option = new commander.Option('-v, --verbose').autoEnv('APP');
++    assert.equal(option.envVar, 'APP_VERBOSE');
++  });
++
++  test('when short and long flags then uses long flag', () => {
++    const option = new commander.Option('-p, --port <number>').autoEnv('APP');
++    assert.equal(option.envVar, 'APP_PORT');
++  });
++
++  test('when two long flags then uses second long flag', () => {
++    const option = new commander.Option('--ws, --workspace <dir>').autoEnv('APP');
++    assert.equal(option.envVar, 'APP_WORKSPACE');
++  });
++
++  test('when negated option then keeps no_ in env name', () => {
++    const option = new commander.Option('-C, --no-colour').autoEnv('APP');
++    assert.equal(option.envVar, 'APP_NO_COLOUR');
++  });
++
++  test('when option has no long flag then throws clear error', () => {
++    assert.throws(
++      () => new commander.Option('-p <number>').autoEnv('APP'),
++      /option '-p <number>' has no long flag, so autoEnv\(\) cannot derive an environment variable name/,
++    );
++  });
++
++  test('when option has no long flag then env is not set', () => {
++    const option = new commander.Option('-p <number>');
++    assert.throws(() => option.autoEnv('APP'));
++    assert.equal(option.envVar, undefined);
++  });
++
++  test('when used on command then env value is read', () => {
++    const program = new commander.Command();
++    process.env.APP_DRY_RUN = 'yes';
++    program.addOption(new commander.Option('--dry-run <mode>').autoEnv('APP'));
++    program.parse([], { from: 'user' });
++    assert.equal(program.opts().dryRun, 'yes');
++    delete process.env.APP_DRY_RUN;
++  });
++});
+diff --git a/typings/index.d.ts b/typings/index.d.ts
+index 1b33aaa..b588e7d 100644
+--- a/typings/index.d.ts
++++ b/typings/index.d.ts
+@@ -162,6 +162,16 @@ export class Option {
+    */
+   env(name: string): this;
+ 
++  /**
++   * Set environment variable to check for option value, with the name derived from the long flag.
++   *
++   * The long flag is upper-cased with dashes replaced by underscores, and joined to the optional prefix
++   * with an underscore: '--dry-run' gives 'DRY_RUN', or 'APP_DRY_RUN' with prefix 'APP'.
++   *
++   * Throws an error if the option has no long flag.
++   */
++  autoEnv(prefix?: string): this;
++
+   /**
+    * Set the custom handler for processing CLI option arguments into option values.
+    */

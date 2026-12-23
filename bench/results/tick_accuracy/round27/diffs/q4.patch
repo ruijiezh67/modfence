@@ -1,0 +1,60 @@
+diff --git a/qrcode/main.py b/qrcode/main.py
+index 9ff86a0..3684ba7 100644
+--- a/qrcode/main.py
++++ b/qrcode/main.py
+@@ -129,10 +129,17 @@ class QRCode(Generic[GenericImage]):
+         """
+         Add data to this QR Code.
+ 
++        :param data: A string, bytes, ``util.QRData``, or a list/tuple of
++            those. Each item of a list/tuple is added as its own chunk, the
++            same as calling this method once per item.
+         :param optimize: Data will be split into multiple chunks to optimize
+             the QR size by finding to more compressed modes of at least this
+             length. Set to ``0`` to avoid optimizing at all.
+         """
++        if isinstance(data, (list, tuple)):
++            for item in data:
++                self.add_data(item, optimize=optimize)
++            return
+         if isinstance(data, util.QRData):
+             self.data_list.append(data)
+         elif optimize:
+diff --git a/qrcode/tests/test_qrcode.py b/qrcode/tests/test_qrcode.py
+index a3f03b7..622e175 100644
+--- a/qrcode/tests/test_qrcode.py
++++ b/qrcode/tests/test_qrcode.py
+@@ -76,6 +76,33 @@ def test_add_qrdata():
+     qr.make(fit=False)
+ 
+ 
++@pytest.mark.parametrize("container", [list, tuple])
++def test_add_data_list_of_strings_matches_one_call_per_item(container):
++    items = ["hello", "WORLD 123", "bcdefghijklmno"]
++
++    qr_list = qrcode.QRCode()
++    qr_list.add_data(container(items))
++
++    qr_each = qrcode.QRCode()
++    for item in items:
++        qr_each.add_data(item)
++
++    assert len(qr_list.data_list) == len(items)
++    assert [d.data for d in qr_list.data_list] == [d.data for d in qr_each.data_list]
++    assert [d.mode for d in qr_list.data_list] == [d.mode for d in qr_each.data_list]
++
++    qr_list.make()
++    qr_each.make()
++    assert qr_list.version == qr_each.version
++    assert qr_list.get_matrix() == qr_each.get_matrix()
++
++
++def test_add_data_single_string_unchanged():
++    qr = qrcode.QRCode()
++    qr.add_data("abc")
++    assert len(qr.data_list) == 1
++
++
+ def test_fit():
+     qr = qrcode.QRCode()
+     qr.add_data("a")

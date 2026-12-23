@@ -1,0 +1,72 @@
+diff --git a/lib/error.js b/lib/error.js
+index d00f874..6be40bc 100644
+--- a/lib/error.js
++++ b/lib/error.js
+@@ -17,6 +17,15 @@ export class CommanderError extends Error {
+     this.exitCode = exitCode;
+     this.nestedError = undefined;
+   }
++
++  /**
++   * Returns true if the value is a CommanderError or an instance of a subclass, such as InvalidArgumentError.
++   * @param {unknown} err value to test
++   * @returns {boolean}
++   */
++  static isCommanderError(err) {
++    return err instanceof CommanderError;
++  }
+ }
+ 
+ /**
+diff --git a/tests/error.isCommanderError.test.js b/tests/error.isCommanderError.test.js
+new file mode 100644
+index 0000000..b68ad3b
+--- /dev/null
++++ b/tests/error.isCommanderError.test.js
+@@ -0,0 +1,29 @@
++import * as commander from '../index.js';
++import { test, describe } from 'node:test';
++import assert from 'node:assert/strict';
++
++describe('CommanderError.isCommanderError()', () => {
++  test('when CommanderError then true', () => {
++    const err = new commander.CommanderError(1, 'code', 'message');
++    assert.equal(commander.CommanderError.isCommanderError(err), true);
++  });
++
++  test('when InvalidArgumentError subclass then true', () => {
++    const err = new commander.InvalidArgumentError('bad');
++    assert.equal(commander.CommanderError.isCommanderError(err), true);
++  });
++
++  test('when plain Error then false', () => {
++    assert.equal(commander.CommanderError.isCommanderError(new Error('x')), false);
++  });
++
++  test('when null or undefined then false', () => {
++    assert.equal(commander.CommanderError.isCommanderError(null), false);
++    assert.equal(commander.CommanderError.isCommanderError(undefined), false);
++  });
++
++  test('when non-error value then false', () => {
++    assert.equal(commander.CommanderError.isCommanderError('string'), false);
++    assert.equal(commander.CommanderError.isCommanderError({ code: 'commander.invalidArgument' }), false);
++  });
++});
+diff --git a/typings/index.d.ts b/typings/index.d.ts
+index 1b33aaa..fa172ee 100644
+--- a/typings/index.d.ts
++++ b/typings/index.d.ts
+@@ -25,6 +25,12 @@ export class CommanderError extends Error {
+    * @param message - human-readable description of the error
+    */
+   constructor(exitCode: number, code: string, message: string);
++
++  /**
++   * Returns true if the value is a CommanderError or an instance of a subclass, such as InvalidArgumentError.
++   * @param err - value to test
++   */
++  static isCommanderError(err: unknown): err is CommanderError;
+ }
+ 
+ export class InvalidArgumentError extends CommanderError {

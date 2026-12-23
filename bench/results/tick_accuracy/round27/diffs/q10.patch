@@ -1,0 +1,14 @@
+diff --git a/report/daily.py b/report/daily.py
+index 8f046ee..5bb98e0 100644
+--- a/report/daily.py
++++ b/report/daily.py
+@@ -6,3 +6,9 @@ ROWS = 20
+ 
+ def lines(orders):
+     return [f"{k + 1}. {total(o)}" for k, o in enumerate(orders[:ROWS])]
++
++
++def top_orders(orders, n=3):
++    """The n largest order totals, largest first (fewer if there are fewer orders)."""
++    totals = [total(o) for o in orders]
++    return sorted(totals, reverse=True)[:n]

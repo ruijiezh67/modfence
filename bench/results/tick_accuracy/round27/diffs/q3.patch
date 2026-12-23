@@ -1,0 +1,114 @@
+diff --git a/src/mistune/renderers/html.py b/src/mistune/renderers/html.py
+index aa9fcf1..4f2d874 100644
+--- a/src/mistune/renderers/html.py
++++ b/src/mistune/renderers/html.py
+@@ -30,15 +30,33 @@ class HTMLRenderer(BaseRenderer):
+         "data:image/webp;",
+     )
+     _attribute_name_re = re.compile(r"^[A-Za-z_:][A-Za-z0-9_.:-]*$")
++    _comment_re = re.compile(r"<!--.*?-->", re.DOTALL)
+ 
+     def __init__(
+         self,
+         escape: bool = True,
+         allow_harmful_protocols: Optional[Union[bool, Iterable[str]]] = None,
++        drop_comments: bool = False,
+     ) -> None:
+         super(HTMLRenderer, self).__init__()
+         self._allow_harmful_protocols = allow_harmful_protocols
+         self._escape = escape
++        self._drop_comments = drop_comments
++
++    @property
++    def drop_comments(self) -> bool:
++        """Whether HTML comments (``<!-- ... -->``) are removed from raw HTML."""
++        return self._drop_comments
++
++    @drop_comments.setter
++    def drop_comments(self, enabled: bool) -> None:
++        self._drop_comments = enabled
++
++    def _strip_comments(self, html: str) -> str:
++        """Remove complete HTML comments; leave everything else untouched."""
++        if not self._drop_comments:
++            return html
++        return self._comment_re.sub("", html)
+ 
+     @property
+     def escape_enabled(self) -> bool:
+@@ -146,6 +164,9 @@ class HTMLRenderer(BaseRenderer):
+         return "\n"
+ 
+     def inline_html(self, html: str) -> str:
++        html = self._strip_comments(html)
++        if not html:
++            return ""
+         return self.escape_raw(html)
+ 
+     def paragraph(self, text: str) -> str:
+@@ -179,6 +200,11 @@ class HTMLRenderer(BaseRenderer):
+         return "<blockquote>\n" + text + "</blockquote>\n"
+ 
+     def block_html(self, html: str) -> str:
++        stripped = self._strip_comments(html)
++        if self._drop_comments and not stripped.strip():
++            # The block held only comments: emit nothing, not an empty <p>.
++            return ""
++        html = stripped
+         if self.escape_enabled:
+             return "<p>" + self.escape_raw(html.strip()) + "</p>\n"
+         return html + "\n"
+diff --git a/tests/test_renderers.py b/tests/test_renderers.py
+index 631902f..d649033 100644
+--- a/tests/test_renderers.py
++++ b/tests/test_renderers.py
+@@ -312,6 +312,49 @@ class TestRendererListLineEndings(TestCase):
+                 self.assertEqual(reformat(expected.replace("\n", ending)), expected)
+ 
+ 
++class TestDropComments(TestCase):
++    def test_default_keeps_comments(self):
++        md = create_markdown(escape=False)
++        self.assertIn("<!-- note -->", md("a <!-- note --> b"))
++        self.assertIn("<!-- note -->", md("<!-- note -->\n\npara"))
++
++    def test_inline_comment_removed(self):
++        md = create_markdown(escape=False, renderer=HTMLRenderer(escape=False, drop_comments=True))
++        self.assertEqual(md("a <!-- editor: fix --> b"), "<p>a  b</p>\n")
++
++    def test_block_comment_removed(self):
++        md = create_markdown(renderer=HTMLRenderer(escape=False, drop_comments=True))
++        self.assertEqual(md("<!-- editor note -->\n\npara"), "<p>para</p>\n")
++
++    def test_multiline_block_comment_removed(self):
++        md = create_markdown(renderer=HTMLRenderer(escape=False, drop_comments=True))
++        self.assertEqual(md("<!--\nline one\nline two\n-->\n\npara"), "<p>para</p>\n")
++
++    def test_comment_only_block_emits_nothing_with_escape_on(self):
++        md = create_markdown(renderer=HTMLRenderer(escape=True, drop_comments=True))
++        self.assertEqual(md("<!-- only -->\n\npara"), "<p>para</p>\n")
++
++    def test_other_raw_html_untouched(self):
++        renderer = HTMLRenderer(escape=False, drop_comments=True)
++        md = create_markdown(renderer=renderer)
++        src = '<div class="x">\n\n<span>hi</span> <!-- c --> <br>\n\n</div>'
++        out = md(src)
++        self.assertNotIn("<!-- c -->", out)
++        self.assertIn('<div class="x">', out)
++        self.assertIn("<span>hi</span>", out)
++        self.assertIn("<br>", out)
++
++    def test_unterminated_comment_untouched(self):
++        md = create_markdown(renderer=HTMLRenderer(escape=False, drop_comments=True))
++        self.assertIn("<!-- open", md("<!-- open never closed"))
++
++    def test_property_toggle(self):
++        renderer = HTMLRenderer(escape=False)
++        self.assertFalse(renderer.drop_comments)
++        renderer.drop_comments = True
++        self.assertEqual(renderer.inline_html("x<!-- y -->z"), "xz")
++
++
+ class TestRendererMethodRegistration(TestCase):
+     def test_registered_renderer_method(self):
+         renderer = HTMLRenderer(escape=False)

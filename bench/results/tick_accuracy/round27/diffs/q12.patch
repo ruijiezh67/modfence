@@ -1,0 +1,20 @@
+diff --git a/lib/error.js b/lib/error.js
+index d00f874..a7f5de9 100644
+--- a/lib/error.js
++++ b/lib/error.js
+@@ -26,11 +26,14 @@ export class InvalidArgumentError extends CommanderError {
+   /**
+    * Constructs the InvalidArgumentError class
+    * @param {string} [message] explanation of why argument is invalid
++   * @param {*} [value] the offending input value; stored as `err.value` when passed
+    */
+-  constructor(message) {
++  constructor(message, value) {
+     super(1, 'commander.invalidArgument', message);
+     // properly capture stack trace in Node.js
+     Error.captureStackTrace(this, this.constructor);
+     this.name = this.constructor.name;
++    // only set `value` when the caller passed it, so one-argument calls are unchanged
++    if (arguments.length > 1) this.value = value;
+   }
+ }

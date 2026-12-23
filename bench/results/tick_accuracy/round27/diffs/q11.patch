@@ -1,0 +1,78 @@
+diff --git a/qrcode/main.py b/qrcode/main.py
+index 9ff86a0..0b1431d 100644
+--- a/qrcode/main.py
++++ b/qrcode/main.py
+@@ -250,6 +250,21 @@ class QRCode(Generic[GenericImage]):
+ 
+         return pattern
+ 
++    def finder_positions(self) -> list[tuple[int, int]]:
++        """
++        Return the (row, col) of the top-left module of each finder pattern.
++
++        The coordinates index ``self.modules`` directly, so the border is not
++        included. Order: top-left, bottom-left, top-right.
++
++        If the code has not been built yet, it is built with
++        ``make(fit=True)`` first.
++        """
++        if not self.modules_count:
++            self.make(fit=True)
++        n = self.modules_count
++        return [(0, 0), (n - 7, 0), (0, n - 7)]
++
+     def print_tty(self, out=None):
+         """
+         Output the QR Code only using TTY colors.
+diff --git a/qrcode/tests/test_qrcode.py b/qrcode/tests/test_qrcode.py
+index a3f03b7..1969d03 100644
+--- a/qrcode/tests/test_qrcode.py
++++ b/qrcode/tests/test_qrcode.py
+@@ -308,6 +308,47 @@ def test_negative_size_at_construction():
+         qrcode.QRCode(box_size=-1)
+ 
+ 
++FINDER_SHAPE = [
++    [1, 1, 1, 1, 1, 1, 1],
++    [1, 0, 0, 0, 0, 0, 1],
++    [1, 0, 1, 1, 1, 0, 1],
++    [1, 0, 1, 1, 1, 0, 1],
++    [1, 0, 1, 1, 1, 0, 1],
++    [1, 0, 0, 0, 0, 0, 1],
++    [1, 1, 1, 1, 1, 1, 1],
++]
++
++
++@pytest.mark.parametrize("version", [1, 2, 7, 40])
++@pytest.mark.parametrize("border", [0, 4])
++def test_finder_positions(version, border):
++    qr = qrcode.QRCode(version=version, border=border)
++    qr.add_data("hello")
++    qr.make(fit=False)
++    n = version * 4 + 17
++    assert qr.modules_count == n
++    positions = qr.finder_positions()
++    assert positions == [(0, 0), (n - 7, 0), (0, n - 7)]
++    # Each reported position must be the top-left corner of a real finder
++    # pattern in the module grid (the border is not part of self.modules).
++    for row, col in positions:
++        block = [
++            [1 if qr.modules[row + r][col + c] else 0 for c in range(7)]
++            for r in range(7)
++        ]
++        assert block == FINDER_SHAPE
++
++
++def test_finder_positions_builds_if_needed():
++    qr = qrcode.QRCode()
++    qr.add_data("hello world")
++    assert qr.modules_count == 0
++    positions = qr.finder_positions()
++    assert qr.modules_count > 0
++    n = qr.modules_count
++    assert positions == [(0, 0), (n - 7, 0), (0, n - 7)]
++
++
+ def test_negative_size_at_usage():
+     qr = qrcode.QRCode()
+     qr.box_size = -1
