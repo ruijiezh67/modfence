@@ -305,7 +305,20 @@ def record(ev):
         passed = test_result(ev.get("error") if failed else ev.get("tool_response"))  # a failing test run exits 1: a failure event
         if passed is not None:
             line["passed"] = passed
+        if passed is False:
+            names = failing(ev.get("error") if failed else ev.get("tool_response"))
+            if names:
+                line["failing"] = names
     return root, line
+
+
+def failing(resp):
+    """The failing tests a run names: pytest "FAILED tests/x.py::test_a", TAP (node --test) "not ok 3 - name"."""
+    if isinstance(resp, dict):
+        resp = " ".join(str(resp.get(k) or "") for k in ("stdout", "stderr", "output", "error"))
+    text = str(resp or "")
+    out = re.findall(r"^FAILED (\S+::\S+)", text, re.M) + re.findall(r"^\s*not ok \d+ - (.+?)\s*$", text, re.M)
+    return list(dict.fromkeys(out))[:30]
 
 
 TEST_CMD = re.compile(r"(?i)\b(pytest|unittest|nose2|tox|py\.test|jest|vitest|mocha)\b|\bnode\s+--test\b|\b(npm|pnpm|yarn|cargo|go|dotnet|mvn|gradle)\s+test\b|\bpython\S*\s+(?:-\S+\s+)*\S*test_\w*\.py\b")  # "python tests/test_x.py" runs it; "cat tests/test_x.py" does not

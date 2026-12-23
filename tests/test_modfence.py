@@ -1792,6 +1792,33 @@ class GoalsTest(unittest.TestCase):
         activity.snapshot(ev(os.path.join(elsewhere, "x.py"), session_id="z"))
         self.assertFalse(os.path.exists(activity._base_dir(d, "z")), "outside any project: nothing kept")
 
+    def test_failures_that_were_there_before_the_task_are_said_so(self):
+        # round 21 (2026-12-23): 3 of 4 "tests failed" were failures that existed before any change (environment tests)
+        from modfence import activity, goals, jit
+        d = project()
+        write(os.path.join(d, "MODULES.md"), "# Modules\n\n## core\nValues.\n- app/core/\n")
+        for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
+            subprocess.run(["git", *args], cwd=d, capture_output=True)
+        path = os.path.join(d, "app/core/values.py")
+
+        def run(sid, out):
+            time.sleep(1.05)
+            activity.append(*activity.record({"session_id": sid, "cwd": d, "tool_name": "Bash", "tool_input": {"command": "python -m pytest"},
+                                              "tool_response": {"stdout": out}}))
+        with contextlib.redirect_stdout(io.StringIO()):  # followed from an earlier conversation, which ran the tests
+            jit.hook(json.dumps({"cwd": d, "session_id": "earlier", "prompt": "/modfence look at the values"}))
+        run("earlier", "FAILED tests/test_env.py::test_a\nFAILED tests/test_env.py::test_b\n2 failed, 9 passed")
+        time.sleep(1.05)
+        with contextlib.redirect_stdout(io.StringIO()):
+            jit.hook(json.dumps({"cwd": d, "session_id": "f", "prompt": "/modfence make double triple its input"}))
+        time.sleep(1.05)
+        write(path, open(path, encoding="utf-8").read().replace("2 * x", "3 * x"))
+        activity.append(*activity.record({"session_id": "f", "cwd": d, "tool_name": "Edit", "tool_input": {"file_path": path}}))
+        run("f", "FAILED tests/test_env.py::test_a\nFAILED tests/test_env.py::test_b\n2 failed, 9 passed")
+        self.assertEqual(goals.warnings(d, "f"), "tests failed after the last edit (2, all failing before this task)")
+        run("f", "FAILED tests/test_env.py::test_a\nFAILED tests/test_api.py::test_new\n2 failed, 9 passed")
+        self.assertEqual(goals.warnings(d, "f"), "tests failed after the last edit (2, 1 failing before this task)")
+
     def test_a_question_stays_on_its_own_conversations_goal(self):
         from modfence import jit, mind, mod
         d = project()

@@ -65,6 +65,13 @@ def goal(root, task, end, evs, acts, latest=False):
     last = known[-1] if known else (mine[runs[-1]].get("passed") if runs else None)  # (round 19 p7: failed, then a grep)
     tests = (False if not runs else "stale" if edits and edits[-1] > runs[-1]  # Saidran's "Stale": ran, then the code changed
              else "passed" if last is True else "failed" if last is False else True)  # True: ran after the last edit, result unread
+    old = {n for a in activity.acts(root) if a["op"] == "run"
+           and (a["t"] < at - 1 or (a.get("session") != sid and a["t"] < at)  # another conversation's run before this task,
+                or (a.get("session") == sid and edits and a["t"] < mine[edits[0]]["t"]))  # or this one's before its first edit
+           for n in a.get("failing") or []}
+    last_failed = next((mine[n] for n in reversed(runs) if mine[n].get("passed") is not None), {}) if tests == "failed" else {}
+    names = last_failed.get("failing") or []
+    fails = {"names": names, "before": [n for n in names if n in old]} if names else None  # failing before this task began too
     from . import objective
     read = sorted({p for a in mine if a["op"] in ("read", "search") for p in [a.get("path")] + list(a.get("files") or []) if p}
                   | {p for a in mine if a["op"] == "run" for p in a.get("files") or []})
@@ -79,7 +86,8 @@ def goal(root, task, end, evs, acts, latest=False):
         name = next((title(x) for x in [outcome] + [s["text"] for s in steps] if x and english(x)), "Untitled task")
     return {"id": f"{sid}:{int(at)}", "session": sid, "at": at, "title": name, "text": str(task.get("text") or "")[:300],
             "followed": bool(task.get("on")), "steps": steps, "decisions": decisions, "steers": steers,
-            "outcome": outcome, "said": said[-1][:160] if said and english(said[-1]) else "", "objective": obj, "stopped": bool(stop)}
+            "outcome": outcome, "said": said[-1][:160] if said and english(said[-1]) else "", "objective": obj, "stopped": bool(stop),
+            "failing": fails}
 
 
 def is_goal(text):
@@ -138,7 +146,8 @@ def warnings(root, session):
     if not wins:
         return ""
     t, end = wins[-1]
-    o = goal(root, t, end, evs, activity.acts(root, t["at"] - 1), latest=True)["objective"]
+    g = goal(root, t, end, evs, activity.acts(root, t["at"] - 1), latest=True)
+    o, fails = g["objective"], g.get("failing")
     if not o.get("changed"):
         return ""
     asks, out = o.get("asks") or [], []
@@ -152,6 +161,9 @@ def warnings(root, session):
     for said, short in (("Tests failed after the last edit.", "tests failed after the last edit"),
                         ("Tests last ran before the last edit.", "tests ran before the last edit")):
         if said in o.get("outcome", ""):
+            if fails and said.startswith("Tests failed"):  # how many, and how many failed before this task too (round 21:
+                n, b = len(fails["names"]), len(fails["before"])  # 3 of 4 failures told were there before any change)
+                short += f" ({n}, {'all' if b == n else b} failing before this task)" if b else f" ({n})"
             out.append(short)
     return " · ".join(out)
 
