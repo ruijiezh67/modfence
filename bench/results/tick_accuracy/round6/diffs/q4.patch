@@ -1,0 +1,15 @@
+diff --git a/qrcode/main.py b/qrcode/main.py
+index 9ff86a0..4fb37b7 100644
+--- a/qrcode/main.py
++++ b/qrcode/main.py
+@@ -21,8 +21,8 @@ def make(data=None, **kwargs):
+ 
+ 
+ def _check_box_size(size):
+-    if int(size) <= 0:
+-        raise ValueError(f"Invalid box size (was {size}, expected larger than 0)")
++    if int(size) <= 0 or int(size) > 50:
++        raise ValueError(f"Invalid box size (was {size}, expected 1 to 50)")
+ 
+ 
+ def _check_border(size):

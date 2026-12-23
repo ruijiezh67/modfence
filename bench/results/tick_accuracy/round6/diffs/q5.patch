@@ -1,0 +1,32 @@
+diff --git a/qrcode/tests/test_qrcode.py b/qrcode/tests/test_qrcode.py
+index a3f03b7..afce75e 100644
+--- a/qrcode/tests/test_qrcode.py
++++ b/qrcode/tests/test_qrcode.py
+@@ -313,3 +313,13 @@ def test_negative_size_at_usage():
+     qr.box_size = -1
+     with pytest.raises(ValueError):
+         qr.make_image()
++
++
++def test_bit_buffer_count_ones():
++    buffer = qrcode.util.BitBuffer()
++    assert buffer.count_ones() == 0
++    buffer.put(0b1011, 4)
++    assert buffer.count_ones() == 3
++    buffer.put(0xFF, 8)  # crosses a byte boundary
++    buffer.put_bit(False)
++    assert buffer.count_ones() == 11
+diff --git a/qrcode/util.py b/qrcode/util.py
+index 2681423..3e19054 100644
+--- a/qrcode/util.py
++++ b/qrcode/util.py
+@@ -499,6 +499,9 @@ class BitBuffer:
+             self.buffer[buf_index] |= 0x80 >> (self.length % 8)
+         self.length += 1
+ 
++    def count_ones(self):
++        return sum(bin(byte).count("1") for byte in self.buffer)
++
+ 
+ def create_bytes(buffer: BitBuffer, rs_blocks: list[RSBlock]):
+     offset = 0

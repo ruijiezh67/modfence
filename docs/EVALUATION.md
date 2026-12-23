@@ -412,6 +412,7 @@ round is out of sample only for the rule version that existed before it. Files: 
 | 939f5c0 (named code by name; a named file is where) | round 3, 8 new runs | 1/5 | 1/10 |
 | f65efe9 | round 4, 8 new runs with exact-behaviour asks | N/A (no not-done part) | 0/14 |
 | 5834047 (a named thing must be what changed) | round 5, 8 new runs, mistune added, 5 identifier traps | 0/5 | 0/11 |
+| fb0ae20, same prompts with **Sonnet** | round 6, 8 new runs | 0/5 | 0/11 |
 
 Out of sample over rounds 2-5: **false ticks 2/13, missed 1/48**. The two false ticks (rounds 2 and 3) shared a common
 word between an absent thing ("the purge_tables method") and a real change nearby; 5834047 requires every project name
@@ -421,7 +422,7 @@ an ask gives to be among the changed names, and round 5, written after it, had n
 **Against the agent's own list** (`selfreport.py`; a part is "claimed done" when every TodoWrite step serving it is
 completed): over rounds 1-3 (48 parts) the list was wrong 5/10 on parts not done and missed 6/30 done ones (8 parts no
 claim); the evidence rule was 1/11 and 1/37 there, but it was revised on those rounds. Out of sample, rounds 2-5, the
-list was wrong 7/10 on parts not done and missed 9/36 done ones. With the change reverted, the list still said done
+list was wrong 7/10 on parts not done and missed 9/36 done ones; with Sonnet (round 6, the round-5 prompts) it claimed 3 of 3 trap parts done, so a stronger model did not make it more truthful. With the change reverted, the list still said done
 13/14 times; the evidence tick dropped every time.
 
 **What neither sees: a wrong change at the right name.** It never occurred in the 47 runs (Haiku did every

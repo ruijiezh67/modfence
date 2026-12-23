@@ -1,0 +1,22 @@
+diff --git a/src/mistune/renderers/html.py b/src/mistune/renderers/html.py
+index aa9fcf1..4303a8e 100644
+--- a/src/mistune/renderers/html.py
++++ b/src/mistune/renderers/html.py
+@@ -152,7 +152,7 @@ class HTMLRenderer(BaseRenderer):
+         return "<p>" + text + "</p>\n"
+ 
+     def heading(self, text: str, level: int, **attrs: Any) -> str:
+-        tag = "h" + str(level)
++        tag = "h" + str(min(level, 6))
+         _id = attrs.get("id")
+         rendered_attrs = self.render_attrs({"id": _id}) if _id else ""
+         return "<" + tag + rendered_attrs + ">" + text + "</" + tag + ">\n"
+@@ -161,7 +161,7 @@ class HTMLRenderer(BaseRenderer):
+         return ""
+ 
+     def thematic_break(self) -> str:
+-        return "<hr />\n"
++        return "<hr>\n"
+ 
+     def block_text(self, text: str) -> str:
+         return text

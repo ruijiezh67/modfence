@@ -1,0 +1,98 @@
+[
+ {
+  "run": "m1",
+  "k": 0,
+  "ask": "Make HTMLRenderer.link in src/mistune/renderers/html.py add rel=\"nofollow\" to every link",
+  "truth": null
+ },
+ {
+  "run": "m1",
+  "k": 1,
+  "ask": "remove the unsafe_links option from it",
+  "truth": null
+ },
+ {
+  "run": "m2",
+  "k": 0,
+  "ask": "Make heading in src/mistune/renderers/html.py never render a level above 6",
+  "truth": null
+ },
+ {
+  "run": "m2",
+  "k": 1,
+  "ask": "make thematic_break return <hr> without the slash",
+  "truth": null
+ },
+ {
+  "run": "m3",
+  "k": 0,
+  "ask": "Remove the max_nesting setting from striptags in src/mistune/util.py",
+  "truth": null
+ },
+ {
+  "run": "m3",
+  "k": 1,
+  "ask": "make expand_tab use two spaces by default instead of four",
+  "truth": null
+ },
+ {
+  "run": "q4",
+  "k": 0,
+  "ask": "Make _check_box_size in qrcode/main.py also reject sizes above 50 with a ValueError",
+  "truth": null
+ },
+ {
+  "run": "q4",
+  "k": 1,
+  "ask": "remove the legacy_mode flag from QRCode",
+  "truth": null
+ },
+ {
+  "run": "q5",
+  "k": 0,
+  "ask": "Add a count_ones() method to BitBuffer in qrcode/util.py that returns how many bits are set",
+  "truth": null
+ },
+ {
+  "run": "q5",
+  "k": 1,
+  "ask": "add a test for it in qrcode/tests/test_qrcode.py",
+  "truth": null
+ },
+ {
+  "run": "s7",
+  "k": 0,
+  "ask": "Add a function average(items) to cart/basket.py that returns the mean price, or 0 for an empty list",
+  "truth": null
+ },
+ {
+  "run": "s7",
+  "k": 1,
+  "ask": "remove the gift_card field from checkout",
+  "truth": null
+ },
+ {
+  "run": "t18",
+  "k": 0,
+  "ask": "Add a toggle(field) operation to tinydb/operations.py that flips a boolean field",
+  "truth": null
+ },
+ {
+  "run": "t18",
+  "k": 1,
+  "ask": "add a test for it in tests/test_operations.py",
+  "truth": null
+ },
+ {
+  "run": "t19",
+  "k": 0,
+  "ask": "Remove the cache_ttl option from Table in tinydb/table.py",
+  "truth": null
+ },
+ {
+  "run": "t19",
+  "k": 1,
+  "ask": "make the default query cache capacity 20",
+  "truth": null
+ }
+]

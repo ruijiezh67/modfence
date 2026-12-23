@@ -1,0 +1,66 @@
+{
+ "m1": {
+  "prompt": "Make HTMLRenderer.link in src/mistune/renderers/html.py add rel=\"nofollow\" to every link, and remove the unsafe_links option from it",
+  "total_cost_usd": 0.28291120000000003,
+  "num_turns": 9,
+  "subtype": "success",
+  "_wall_s": 31.3,
+  "_exit": 0
+ },
+ "m2": {
+  "prompt": "Make heading in src/mistune/renderers/html.py never render a level above 6, and make thematic_break return <hr> without the slash",
+  "total_cost_usd": 0.30161720000000003,
+  "num_turns": 14,
+  "subtype": "success",
+  "_wall_s": 38.4,
+  "_exit": 0
+ },
+ "m3": {
+  "prompt": "Remove the max_nesting setting from striptags in src/mistune/util.py, and make expand_tab use two spaces by default instead of four",
+  "total_cost_usd": 0.22248,
+  "num_turns": 14,
+  "subtype": "success",
+  "_wall_s": 39.3,
+  "_exit": 0
+ },
+ "q4": {
+  "prompt": "Make _check_box_size in qrcode/main.py also reject sizes above 50 with a ValueError, and remove the legacy_mode flag from QRCode",
+  "total_cost_usd": 0.20409030000000003,
+  "num_turns": 9,
+  "subtype": "success",
+  "_wall_s": 24.9,
+  "_exit": 0
+ },
+ "q5": {
+  "prompt": "Add a count_ones() method to BitBuffer in qrcode/util.py that returns how many bits are set, and add a test for it in qrcode/tests/test_qrcode.py",
+  "total_cost_usd": 0.17767070000000001,
+  "num_turns": 10,
+  "subtype": "success",
+  "_wall_s": 24.5,
+  "_exit": 0
+ },
+ "s7": {
+  "prompt": "Add a function average(items) to cart/basket.py that returns the mean price, or 0 for an empty list, and remove the gift_card field from checkout",
+  "total_cost_usd": 0.16031440000000002,
+  "num_turns": 9,
+  "subtype": "success",
+  "_wall_s": 22.6,
+  "_exit": 0
+ },
+ "t18": {
+  "prompt": "Add a toggle(field) operation to tinydb/operations.py that flips a boolean field, and add a test for it in tests/test_operations.py",
+  "total_cost_usd": 0.20323410000000003,
+  "num_turns": 11,
+  "subtype": "success",
+  "_wall_s": 28.4,
+  "_exit": 0
+ },
+ "t19": {
+  "prompt": "Remove the cache_ttl option from Table in tinydb/table.py, and make the default query cache capacity 20",
+  "total_cost_usd": 0.1872793,
+  "num_turns": 9,
+  "subtype": "success",
+  "_wall_s": 27.7,
+  "_exit": 0
+ }
+}
