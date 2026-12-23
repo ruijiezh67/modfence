@@ -1,0 +1,43 @@
+diff --git a/tests/test_operations.py b/tests/test_operations.py
+index ad0bd25..a8c7f75 100644
+--- a/tests/test_operations.py
++++ b/tests/test_operations.py
+@@ -1,5 +1,5 @@
+ from tinydb import where
+-from tinydb.operations import delete, increment, decrement, add, subtract, set
++from tinydb.operations import delete, increment, decrement, add, subtract, set, toggle
+ 
+ 
+ def test_delete(db):
+@@ -35,3 +35,13 @@ def test_increment(db):
+ def test_decrement(db):
+     db.update(decrement('int'), where('char') == 'a')
+     assert db.get(where('char') == 'a')['int'] == 0
++
++
++def test_toggle(db):
++    # The fixture has no boolean field, so insert a document that has one.
++    db.insert({'char': 'flag', 'flag': False})
++    db.update(toggle('flag'), where('char') == 'flag')
++    assert db.get(where('char') == 'flag')['flag'] is True
++
++    db.update(toggle('flag'), where('char') == 'flag')
++    assert db.get(where('char') == 'flag')['flag'] is False
+diff --git a/tinydb/operations.py b/tinydb/operations.py
+index 56a523c..01a73c8 100644
+--- a/tinydb/operations.py
++++ b/tinydb/operations.py
+@@ -73,3 +73,13 @@ def decrement(field: str) -> Callable[[MutableMapping], None]:
+         doc[field] -= 1
+ 
+     return transform
++
++
++def toggle(field: str) -> Callable[[MutableMapping], None]:
++    """
++    Flip a boolean field in the document (``True`` becomes ``False`` and vice versa).
++    """
++    def transform(doc: MutableMapping):
++        doc[field] = not doc[field]
++
++    return transform

@@ -1,0 +1,13 @@
+diff --git a/src/mistune/util.py b/src/mistune/util.py
+index c4f37a4..f866945 100644
+--- a/src/mistune/util.py
++++ b/src/mistune/util.py
+@@ -15,7 +15,7 @@ def expand_leading_tab(text: str, width: int = 4) -> str:
+     return _expand_tab_re.sub(repl, text)
+ 
+ 
+-def expand_tab(text: str, space: str = "    ") -> str:
++def expand_tab(text: str, space: str = "  ") -> str:
+     repl = r"\1" + space
+     return _expand_tab_re.sub(repl, text)
+ 

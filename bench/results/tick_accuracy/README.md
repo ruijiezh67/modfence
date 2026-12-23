@@ -117,3 +117,8 @@ numbers here are optimistic; its out-of-sample numbers are round 2 1/3 false 0/1
 modfence's word overlap, so a wrong mapping can count against either source. Haiku only; 25 runs; one AI labeler.
 The ablation is the clearest contrast: after the agent's change was reverted, its own list still said done 13 of 14
 times, while the evidence tick dropped every time.
+
+## Round 5 (2026-12-23)
+
+Out of sample for 5834047 ("a named thing must be what changed"): evidence false 0/5, missed 0/11; the agent's own
+list false 2/3, missed 1/7. Totals over rounds 2-5, out of sample: evidence 2/13 false, 1/48 missed. See `round5/`.

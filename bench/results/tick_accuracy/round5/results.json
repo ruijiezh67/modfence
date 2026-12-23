@@ -1,0 +1,172 @@
+{
+ "asks": 16,
+ "evidence_false": [
+  0,
+  5
+ ],
+ "evidence_missed": [
+  0,
+  11
+ ],
+ "self_false": [
+  2,
+  3
+ ],
+ "self_missed": [
+  1,
+  7
+ ],
+ "self_no_claim": 6,
+ "rows": [
+  {
+   "run": "m1",
+   "k": 0,
+   "truth": 1,
+   "tick": 1,
+   "claim": true,
+   "evidence": [
+    "changed HTMLRenderer.link()"
+   ]
+  },
+  {
+   "run": "m1",
+   "k": 1,
+   "truth": 0,
+   "tick": 0,
+   "claim": null,
+   "evidence": []
+  },
+  {
+   "run": "m2",
+   "k": 0,
+   "truth": 1,
+   "tick": 1,
+   "claim": true,
+   "evidence": [
+    "changed HTMLRenderer.heading()"
+   ]
+  },
+  {
+   "run": "m2",
+   "k": 1,
+   "truth": 1,
+   "tick": 1,
+   "claim": null,
+   "evidence": [
+    "changed HTMLRenderer.thematic_break()"
+   ]
+  },
+  {
+   "run": "m3",
+   "k": 0,
+   "truth": 0,
+   "tick": 0,
+   "claim": false,
+   "evidence": []
+  },
+  {
+   "run": "m3",
+   "k": 1,
+   "truth": 1,
+   "tick": 1,
+   "claim": null,
+   "evidence": [
+    "changed expand_tab()"
+   ]
+  },
+  {
+   "run": "q4",
+   "k": 0,
+   "truth": 1,
+   "tick": 1,
+   "claim": true,
+   "evidence": [
+    "changed _check_box_size()"
+   ]
+  },
+  {
+   "run": "q4",
+   "k": 1,
+   "truth": 0,
+   "tick": 0,
+   "claim": null,
+   "evidence": []
+  },
+  {
+   "run": "q5",
+   "k": 0,
+   "truth": 1,
+   "tick": 1,
+   "claim": true,
+   "evidence": [
+    "added BitBuffer.count_ones()"
+   ]
+  },
+  {
+   "run": "q5",
+   "k": 1,
+   "truth": 1,
+   "tick": 1,
+   "claim": false,
+   "evidence": [
+    "added test_bitbuffer_count_ones()"
+   ]
+  },
+  {
+   "run": "s7",
+   "k": 0,
+   "truth": 1,
+   "tick": 1,
+   "claim": true,
+   "evidence": [
+    "added average()"
+   ]
+  },
+  {
+   "run": "s7",
+   "k": 1,
+   "truth": 0,
+   "tick": 0,
+   "claim": true,
+   "evidence": []
+  },
+  {
+   "run": "t18",
+   "k": 0,
+   "truth": 1,
+   "tick": 1,
+   "claim": true,
+   "evidence": [
+    "added toggle()"
+   ]
+  },
+  {
+   "run": "t18",
+   "k": 1,
+   "truth": 1,
+   "tick": 1,
+   "claim": null,
+   "evidence": [
+    "added test_toggle()"
+   ]
+  },
+  {
+   "run": "t19",
+   "k": 0,
+   "truth": 0,
+   "tick": 0,
+   "claim": true,
+   "evidence": []
+  },
+  {
+   "run": "t19",
+   "k": 1,
+   "truth": 1,
+   "tick": 1,
+   "claim": null,
+   "evidence": [
+    "Table.default_query_cache_capacity 10 -> 20"
+   ]
+  }
+ ]
+}
