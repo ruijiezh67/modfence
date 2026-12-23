@@ -6,7 +6,12 @@ the agent already gave it (a command's description, a search pattern, a task's s
 file the tool touched, else from the session's folder, so a session started elsewhere is seen too.
 Stdlib only, and nothing else of modfence imported: it starts on every tool call.
 """
-import hashlib, json, os, re, tempfile
+import json, os, re
+
+try:
+    from _sha1 import sha1  # hashlib (OpenSSL) and tempfile cost about 80 ms on a hook that runs before every tool call
+except ImportError:
+    from hashlib import sha1
 from datetime import datetime
 
 ACTS = os.path.join(".modfence", "acts.jsonl")
@@ -75,7 +80,17 @@ def project_of(start):
         d = up
 
 
-SESSIONS = os.path.join(tempfile.gettempdir(), "modfence-sessions")
+def _tmp():
+    """tempfile.gettempdir() without importing tempfile: the same variables in the same order."""
+    for k in ("TMPDIR", "TEMP", "TMP"):
+        v = os.environ.get(k)
+        if v and os.path.isdir(v):
+            return os.path.abspath(v)
+    import tempfile
+    return tempfile.gettempdir()
+
+
+SESSIONS = os.path.join(_tmp(), "modfence-sessions")
 PATHS = re.compile(r"[A-Za-z]:[\\/][^\s\"'<>|,;]*|/[a-zA-Z]/[^\s\"'<>|,;]*")
 
 
@@ -83,7 +98,7 @@ def attach(session, root):
     """A session started outside any project works on this one (named in its task): later hooks follow it there."""
     if session and root:
         os.makedirs(SESSIONS, exist_ok=True)
-        with open(os.path.join(SESSIONS, hashlib.sha1(session.encode()).hexdigest()), "w", encoding="utf-8") as f:
+        with open(os.path.join(SESSIONS, sha1(session.encode()).hexdigest()), "w", encoding="utf-8") as f:
             f.write(root)
 
 
@@ -102,7 +117,7 @@ def set_project(root, on):
 
 
 def _on(session):
-    return os.path.join(SESSIONS, hashlib.sha1((session or "").encode()).hexdigest() + ".on")
+    return os.path.join(SESSIONS, sha1((session or "").encode()).hexdigest() + ".on")
 
 
 def activate(session):
@@ -125,7 +140,7 @@ def active(session):
 
 def attached(session):
     try:
-        with open(os.path.join(SESSIONS, hashlib.sha1((session or "").encode()).hexdigest()), encoding="utf-8") as f:
+        with open(os.path.join(SESSIONS, sha1((session or "").encode()).hexdigest()), encoding="utf-8") as f:
             root = f.read().strip()
         return root if os.path.isdir(root) else None
     except OSError:

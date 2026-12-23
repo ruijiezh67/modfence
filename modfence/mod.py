@@ -9,7 +9,7 @@ JSON, so the page and any agent read them without a parser of ours. `.mod/` is g
 `.mod/.gitignore`); delete that file to share the folder with a team. project.mod replaces MODULES.md, which is read
 once, as it was, when a project has no project.mod yet.
 """
-import json, os, re, socket, sys, time
+import json, os, re, sys, time
 from datetime import datetime
 
 DIR = ".mod"
@@ -348,6 +348,7 @@ def page_port():
     env = os.environ.get("MODFENCE_PORT")
     for port in [int(env)] if env else range(8765, 8785):
         try:
+            import socket  # here, not on top: mod is imported before every tool call
             socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
         except OSError:
             return None

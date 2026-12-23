@@ -32,8 +32,8 @@ def claimed_elsewhere(raw):
         os.close(os.open(os.path.join(d, key), os.O_CREAT | os.O_EXCL | os.O_WRONLY))
     except FileExistsError:
         return True
-    import random
-    if random.random() < 0.02:  # ponytail: an occasional sweep keeps the folder small
+    if os.urandom(1)[0] < 5:  # ponytail: an occasional sweep (about 1 in 50) keeps the folder small; time_ns() is a
+        # multiple of 100 on Windows, so it cannot pick 1 in 50
         for f in os.listdir(d):
             try:
                 if time.time() - os.path.getmtime(os.path.join(d, f)) > 600:
