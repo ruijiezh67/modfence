@@ -1,0 +1,19 @@
+diff --git a/lib/help.js b/lib/help.js
+index d39a587..e258e27 100644
+--- a/lib/help.js
++++ b/lib/help.js
+@@ -733,3 +733,14 @@ export class Help {
+     return wrappedLines.join('\n');
+   }
+ }
++
++/**
++ * Join items into one comma-separated string, e.g. ['a', 'b', 'c'] -> 'a, b, c'.
++ * An empty array gives an empty string.
++ *
++ * @param {string[]} items
++ * @returns {string}
++ */
++export function formatList(items) {
++  return items.join(', ');
++}

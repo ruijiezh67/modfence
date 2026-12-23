@@ -1,0 +1,84 @@
+diff --git a/lib/help.js b/lib/help.js
+index d39a587..36739e0 100644
+--- a/lib/help.js
++++ b/lib/help.js
+@@ -107,6 +107,17 @@ export class Help {
+     return visibleOptions;
+   }
+ 
++  /**
++   * Get the number of visible options for the command, including the implicit help option if shown.
++   *
++   * @param {Command} cmd
++   * @returns {number}
++   */
++
++  optionCount(cmd) {
++    return this.visibleOptions(cmd).length;
++  }
++
+   /**
+    * Get an array of the visible global options. (Not including help.)
+    *
+diff --git a/tests/help.optionCount.test.js b/tests/help.optionCount.test.js
+new file mode 100644
+index 0000000..b40a72e
+--- /dev/null
++++ b/tests/help.optionCount.test.js
+@@ -0,0 +1,56 @@
++import { test, describe } from 'node:test';
++import assert from 'node:assert/strict';
++import * as commander from '../index.js';
++
++describe('Help.optionCount()', () => {
++  test('when no options then count is 1 for implicit help', () => {
++    const program = new commander.Command();
++    const helper = new commander.Help();
++    assert.equal(helper.optionCount(program), 1);
++  });
++
++  test('when no options and no help option then count is 0', () => {
++    const program = new commander.Command();
++    program.helpOption(false);
++    const helper = new commander.Help();
++    assert.equal(helper.optionCount(program), 0);
++  });
++
++  test('when add options then count includes them and implicit help', () => {
++    const program = new commander.Command();
++    program.option('-v,--visible').option('-d,--debug <level>');
++    const helper = new commander.Help();
++    assert.equal(helper.optionCount(program), 3);
++  });
++
++  test('when option hidden then not counted', () => {
++    const program = new commander.Command();
++    program
++      .option('-v,--visible')
++      .addOption(new commander.Option('--invisible').hideHelp());
++    const helper = new commander.Help();
++    assert.equal(helper.optionCount(program), 2);
++  });
++
++  test('when all options hidden and help option hidden then count is 0', () => {
++    const program = new commander.Command();
++    program
++      .addOption(new commander.Option('--invisible').hideHelp())
++      .addOption(new commander.Option('-h, --help').hideHelp());
++    const helper = new commander.Help();
++    assert.equal(helper.optionCount(program), 0);
++  });
++
++  test('when count matches visibleOptions for same command', () => {
++    const program = new commander.Command();
++    program
++      .option('-a,--alpha')
++      .option('-b,--beta')
++      .addOption(new commander.Option('--gamma').hideHelp());
++    const helper = new commander.Help();
++    assert.equal(
++      helper.optionCount(program),
++      helper.visibleOptions(program).length,
++    );
++  });
++});

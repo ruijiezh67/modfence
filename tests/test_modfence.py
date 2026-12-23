@@ -2100,6 +2100,13 @@ class ObjectiveTest(unittest.TestCase):
         o = objective.check(d, ask, ["src/utils.ts"], [], False)
         self.assertEqual((o["asks"][0]["done"], o["unasked"]), (True, []), "never said to be unasked: no functions are known there")
         self.assertFalse(objective.check(d, "Remove parseQuery from src/utils.ts", ["src/utils.ts"], [], False)["asks"][0]["done"])
+        write(os.path.join(d, "src", "utils.ts"), "export class Calc {\n  add(a: number, b: number) {\n    if (a < 0) throw new Error('negative');\n    return a + b;\n  }\n}\n")
+        for args in (["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "y"]):
+            subprocess.run(["git", *args], cwd=d, capture_output=True)
+        write(os.path.join(d, "src", "utils.ts"), "export class Calc {\n  add(a: number, b: number) {\n    if (a < 0 || b < 0) throw new Error('negative');\n    return a + b;\n  }\n}\n")
+        self.assertTrue(objective.check(d, "Make Calc.add in src/utils.ts reject a negative b too", ["src/utils.ts"], [], False)["asks"][0]["done"],
+                        "a change inside add() is a change to it (round 17 j4, j6)")
+        self.assertFalse(objective.check(d, "Make subtractAll in src/utils.ts reject negatives", ["src/utils.ts"], [], False)["asks"][0]["done"])
 
     def test_a_test_removed_unasked_is_said(self):
         # rounds 9-10 (2026-12-23): to remove an option nobody asked about, the agent also deleted the tests that kept it

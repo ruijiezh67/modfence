@@ -1,0 +1,44 @@
+diff --git a/lib/suggestSimilar.js b/lib/suggestSimilar.js
+index 1993006..3ac9487 100644
+--- a/lib/suggestSimilar.js
++++ b/lib/suggestSimilar.js
+@@ -64,6 +64,9 @@ export function suggestSimilar(word, candidates) {
+     candidates = candidates.map((candidate) => candidate.slice(2));
+   }
+ 
++  // too short to guess reliably
++  if (word.length < 3) return '';
++
+   let similar = [];
+   let bestDistance = maxDistance;
+   const minSimilarity = 0.4;
+diff --git a/tests/help.suggestion.test.js b/tests/help.suggestion.test.js
+index d6f20fd..35cd4b8 100644
+--- a/tests/help.suggestion.test.js
++++ b/tests/help.suggestion.test.js
+@@ -36,9 +36,10 @@ describe('Command.showSuggestionAfterError()', () => {
+     const commandSuggestionTable = [
+       ['yyy', ['zzz'], null, 'none similar'],
+       ['a', ['b'], null, 'one edit away but not similar'],
+-      ['a', ['ab'], 'ab', 'one edit away'],
++      ['a', ['ab'], null, 'word shorter than 3 characters'],
+       ['ab', ['a'], null, 'one edit away'],
+-      ['at', ['cat'], 'cat', '1 insertion'],
++      ['at', ['cat'], null, 'word shorter than 3 characters'],
++      ['cat', ['cats'], 'cats', '1 insertion'],
+       ['cat', ['at'], 'at', '1 deletion'],
+       ['bat', ['cat'], 'cat', '1 substitution'],
+       ['act', ['cat'], 'cat', '1 transposition'],
+@@ -151,9 +152,10 @@ describe('Command.showSuggestionAfterError()', () => {
+     const optionSuggestionTable = [
+       ['--yyy', ['--zzz'], null, 'none similar'],
+       ['--a', ['--b'], null, 'one edit away but not similar'],
+-      ['--a', ['--ab'], '--ab', 'one edit away'],
++      ['--a', ['--ab'], null, 'word shorter than 3 characters'],
+       ['--ab', ['--a'], null, 'one edit away'],
+-      ['--at', ['--cat'], '--cat', '1 insertion'],
++      ['--at', ['--cat'], null, 'word shorter than 3 characters'],
++      ['--cat', ['--cats'], '--cats', '1 insertion'],
+       ['--cat', ['--at'], '--at', '1 deletion'],
+       ['--bat', ['--cat'], '--cat', '1 substitution'],
+       ['--act', ['--cat'], '--cat', '1 transposition'],

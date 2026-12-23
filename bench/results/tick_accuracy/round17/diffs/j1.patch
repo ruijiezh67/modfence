@@ -1,0 +1,21 @@
+diff --git a/lib/option.js b/lib/option.js
+index ff8886a..664257f 100644
+--- a/lib/option.js
++++ b/lib/option.js
+@@ -146,6 +146,16 @@ export class Option {
+     return this;
+   }
+ 
++  /**
++   * Return whether the option is mandatory, i.e. must have a value after parsing.
++   *
++   * @return {boolean}
++   */
++
++  isRequired() {
++    return this.mandatory;
++  }
++
+   /**
+    * Hide option in help.
+    *

@@ -1,0 +1,26 @@
+diff --git a/lib/command.js b/lib/command.js
+index c57ea3a..ec40f0e 100644
+--- a/lib/command.js
++++ b/lib/command.js
+@@ -194,6 +194,21 @@ export class Command extends EventEmitter {
+     return new Command(name);
+   }
+ 
++  /**
++   * Return whether this command has any subcommands.
++   *
++   * @example
++   * program.hasSubcommands(); // false until a subcommand is added
++   * program.command('serve');
++   * program.hasSubcommands(); // true
++   *
++   * @return {boolean}
++   */
++
++  hasSubcommands() {
++    return this.commands.length > 0;
++  }
++
+   /**
+    * You can customise the help with a subclass of Help by overriding createHelp,
+    * or by overriding Help properties using configureHelp().

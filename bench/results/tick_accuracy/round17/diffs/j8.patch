@@ -1,0 +1,39 @@
+diff --git a/lib/option.js b/lib/option.js
+index ff8886a..918d676 100644
+--- a/lib/option.js
++++ b/lib/option.js
+@@ -179,6 +179,11 @@ export class Option {
+    */
+ 
+   choices(values) {
++    if (values.length === 0) {
++      throw new Error(
++        'Option.choices() requires at least one choice, but an empty list was given.',
++      );
++    }
+     this.argChoices = values.slice();
+     this.parseArg = (arg, previous) => {
+       if (!this.argChoices.includes(arg)) {
+diff --git a/tests/options.choices.test.js b/tests/options.choices.test.js
+index 42ce8b0..01d778b 100644
+--- a/tests/options.choices.test.js
++++ b/tests/options.choices.test.js
+@@ -27,6 +27,18 @@ describe('Option.choices()', () => {
+     );
+   });
+ 
++  test('when choices called with empty list then throws clear error', () => {
++    assert.throws(
++      () => {
++        new commander.Option('--colour <shade>').choices([]);
++      },
++      {
++        message:
++          'Option.choices() requires at least one choice, but an empty list was given.',
++      },
++    );
++  });
++
+   describe('choices parameter is treated as readonly, per TypeScript declaration', () => {
+     test('when choices called then parameter does not change', () => {
+       // Unlikely this could break, but check the API we are declaring in TypeScript.

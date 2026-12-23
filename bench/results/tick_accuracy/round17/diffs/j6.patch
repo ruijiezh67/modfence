@@ -1,0 +1,12 @@
+diff --git a/lib/error.js b/lib/error.js
+index d00f874..d42e9f6 100644
+--- a/lib/error.js
++++ b/lib/error.js
+@@ -16,6 +16,7 @@ export class CommanderError extends Error {
+     this.code = code;
+     this.exitCode = exitCode;
+     this.nestedError = undefined;
++    this.createdAt = new Date();
+   }
+ }
+ 

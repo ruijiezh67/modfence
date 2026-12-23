@@ -1,0 +1,42 @@
+diff --git a/lib/argument.js b/lib/argument.js
+index 6da521d..fc140df 100644
+--- a/lib/argument.js
++++ b/lib/argument.js
+@@ -96,6 +96,11 @@ export class Argument {
+    */
+ 
+   choices(values) {
++    if (values.length === 0) {
++      throw new Error(
++        'Argument.choices() requires at least one choice; an empty list would reject every value.',
++      );
++    }
+     this.argChoices = values.slice();
+     this.parseArg = (arg, previous) => {
+       if (!this.argChoices.includes(arg)) {
+diff --git a/tests/argument.choices.test.js b/tests/argument.choices.test.js
+index 1112092..e64cb50 100644
+--- a/tests/argument.choices.test.js
++++ b/tests/argument.choices.test.js
+@@ -31,6 +31,21 @@ describe('Argument.choices()', () => {
+   });
+ });
+ 
++describe('Argument.choices() with empty list', () => {
++  test('when choices called with empty list then throws clear error', () => {
++    assert.throws(
++      () => {
++        new commander.Argument('<shade>').choices([]);
++      },
++      {
++        name: 'Error',
++        message:
++          'Argument.choices() requires at least one choice; an empty list would reject every value.',
++      },
++    );
++  });
++});
++
+ describe('Argument.choices() parameter is treated as readonly, per TypeScript declaration', () => {
+   test('when choices called then parameter does not change', () => {
+     // Unlikely this could break, but check the API we are declaring in TypeScript.

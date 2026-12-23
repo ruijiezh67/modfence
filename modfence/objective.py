@@ -135,6 +135,37 @@ def _code_names(src, ext):
     return out
 
 
+HEADER = re.compile(r"\bfunction\s*\*?\s*([A-Za-z_$][\w$]*)|\bclass\s+([A-Za-z_$][\w$]*)|^func\s+(?:\([^)]*\)\s*)?([A-Za-z_]\w*)"
+                    r"|\bfn\s+([A-Za-z_]\w*)|\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:function\b|\([^)]*\)\s*=>|[\w$]+\s*=>)"
+                    r"|^\s*(?:(?:public|private|protected|static|async|override|get|set|export|default)\s+)*([A-Za-z_$][\w$]*)\s*\([^;]*\)[^;{]*\{\s*$")
+NOT_NAMES = {"if", "for", "while", "switch", "catch", "return", "else", "do", "try", "with", "function"}
+
+
+def _enclosing(lines, changed):
+    """Names of the functions, methods and classes around the changed lines (0-based) of another language's file, by
+    the nearest less-indented header above each: a change inside suggestSimilar() is a change to it."""
+    out = set()
+    for i in changed:
+        if i >= len(lines):
+            continue
+        indent = len(lines[i]) - len(lines[i].lstrip())
+        for j in range(i, -1, -1):
+            line = lines[j]
+            if not line.strip():
+                continue
+            ind = len(line) - len(line.lstrip())
+            if ind > indent or (ind == indent and j != i):
+                continue
+            m = HEADER.search(line)
+            name = next((g for g in m.groups() if g), None) if m else None
+            if name and name not in NOT_NAMES:
+                out.add(name)
+            indent = ind
+            if ind == 0 and j != i:
+                break
+    return out
+
+
 def evidence(root, paths, base=None):
     """What changed in these files against HEAD: [{path, units: [{name, status}], values: [{name, before, after}],
     strings: [new text literals]}]; a file with no change is left out. Cached per file until it changes. `base`:
@@ -167,7 +198,15 @@ def evidence(root, paths, base=None):
             ext = os.path.splitext(p)[1].lower()
             if ext in CODE:  # not Python: only the names it adds or takes away (a TypeScript ask went unticked, 2026-12-23)
                 a, b = _code_names(before, ext), _code_names(after, ext)
-                e["names"] = sorted(n for n in set(a) | set(b) if a.get(n) != b.get(n))
+                names = {n for n in set(a) | set(b) if a.get(n) != b.get(n)}
+                import difflib
+                old, new = (before or b"").decode("utf-8", "replace").splitlines(), (after or b"").decode("utf-8", "replace").splitlines()
+                gone, came = [], []
+                for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
+                    if tag != "equal":
+                        gone += range(i1, i2)
+                        came += range(j1, j2)
+                e["names"] = sorted(names | _enclosing(new, came) | _enclosing(old, gone))
             if p.endswith(".py"):
                 a, b = _docstrings(before) if before else {}, _docstrings(after) if after else {}
                 e["docs"] = sorted(k for k in b if b[k] and b[k] != a.get(k))  # docstrings written or rewritten
