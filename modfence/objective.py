@@ -35,7 +35,7 @@ def _words(text):
 SUBORDINATE = re.compile(r"(?i)^\W*(when|whenever|if|because|since|unless|where|while|so that|otherwise)\b")
 KEEP_AS_IS = re.compile(r"(?i)^\W*(make sure|ensure|be sure)?\s*(you\s+|it\s+)?(don'?t|do not|never)\b|^\W*(also\s+)?keep\b[^,.;]{0,60}\b(unchanged|"
                         r"the same|intact|as (it|they) (is|are))(\s+\w+){0,2}\s*([,.;!]|$)|\b(left|leave)\b.{0,40}\balone\b|\bstays?\b.{0,20}\b(the same|unchanged)\b"
-                        r"|\bkeeps? working\b|\bnothing (else )?changes\b|\b(like|as) (today|now|before)\s*([,.;!]|$)|\b(must|should|does|do|will)\s*(not|n't)\s+change\b|\b(must|should|has to|have to)\s+(stay|remain)\b|\bexactly as (it|they) (do|does|did)\b"
+                        r"|\bkeeps? working\b|\bnothing (else )?changes\b|\buntouched\b|^\W*no changes? (to|in)\b|\b(like|as) (today|now|before)\s*([,.;!]|$)|\b(must|should|does|do|will)\s*(not|n't)\s+change\b|\b(must|should|has to|have to)\s+(stay|remain)\b|\bexactly as (it|they) (do|does|did)\b"
                         r"|\b(don'?t|do not|never)\s+touch\b|\bleave\b.{0,40}\balone\b|^\W*only (change|edit|touch)\b"  # round 22 w10
                         r"|\b(must|should|has to|have to)\s+(still|keep)\b|\bkeep(s)? passing\b|\bexactly as (it|they) (is|are)\b"
                         r"|^\W*nothing else\b")  # round 23: "must still raise", "the existing test has to keep passing"
@@ -43,7 +43,7 @@ ERROR_LINE = re.compile(r"^\W*(File \"[^\"]+\", line \d+|Traceback \(most recent
 COURTESY = re.compile(r"(?i)^\W*(thanks?|thank you|thx|cheers|ty)\b[\w\s,!.]{0,20}$")
 
 
-REFERENCE = re.compile(r"(?i)\s\(\s*[\w.]+(\(\))?\s*\)|\b(next to|like|similar to|same as|the same|as in|after|before|beside|from|with|using|via|calls?|calling|"
+REFERENCE = re.compile(r"(?i)\s\(\s*[\w.]+(\(\))?\s*\)|\b(next to|like|similar to|same as|the same|as in|after|before|beside|from|with|using|via|calls?|calling|works? for|works? with|"
                        r"called|marked with)\s+(the\s+|an?\s+|any\s+|every\s+|each\s+)?[\w.]+\(?[^\s,.;]*|\bas\s+(?=[\w.]+\()[\w.]+\(\)?"
                        r"|\b(e\.g\.|for example|so (that )?I can (write|call|do))\s.*$"
                        r"|\((?:[^()]|\([^()]*\))*\b(can|should|must|stays?|as is|unchanged)\b(?:[^()]|\([^()]*\))*\)")
@@ -52,6 +52,7 @@ EXAMPLE = re.compile(r"^\W*[\w.]+\(.*\)\s*->|^\W*['\"{\[(]|^\W*(e\.g\.|for examp
 
 OPTION_ASK = re.compile(r"(?i)\b(add|give|support|accept|take|introduce)\b[^.;]{0,50}\b(option|flag|setting|parameter|param|arg|argument)\b"
                         r"|\b(option|flag|setting|param)\b[^.;]{0,40}\bdefault")  # "add a flag to X" (rounds 22, 28); not "remove the X option"
+CTOR_ASK = re.compile(r"\b[A-Z]\w*\s+(accepts?|takes?|supports?)\b|\b[A-Z]\w*\(\s*\w+\s*=")  # "Could QRCode accept ...", "QRCode(x=...)"
 DUNDER = {"__eq__": {"equal", "equality", "compare", "unequal"}, "__ne__": {"equal", "unequal", "compare"},
           "__lt__": {"compare", "sort", "order"}, "__repr__": {"repr", "representation", "print", "printing"},
           "__str__": {"string", "str", "print", "printing"}, "__len__": {"length", "len", "size"}, "__hash__": {"hash", "hashable"},
@@ -62,7 +63,7 @@ DUNDER = {"__eq__": {"equal", "equality", "compare", "unequal"}, "__ne__": {"equ
 def named_in(text):
     """The project names an ask gives as what to change: not Python's own (KeyError), not a file, and not a name given
     as a reference ("next to render_toc_ul", "call make()", "marked with makeOptionMandatory": round 22)."""
-    text = re.sub(r"(['\"])[^'\"]{0,40}\1", " ", str(text or ""))  # a quoted value ('ALPHA_NUM') is data, not a name (round 27)
+    text = re.sub(r"(['\"])[^'\"]{0,80}\1", " ", str(text or ""))  # a quoted value ('ALPHA_NUM') is data, not a name (round 27)
     return {m.group().rstrip("(").lower() for m in IDENT.finditer(REFERENCE.sub(" ", re.sub(FILES, " ", text)))
             if not re.fullmatch(r"[A-Z]{2,}s", m.group())} - BUILTINS  # "URLs", "IDs": plural acronyms, no names (round 27)
 
@@ -71,7 +72,8 @@ SHIELD, SHIELD_AND = "\x00", "\x01"
 LEAD_IN = re.compile(r"(?i)^\W*(oh,?\s+)?(and\s+)?(one more thing|also|btw|by the way|p\.?s\.?)\s*[:,\-\u2013\u2014]\s*")
 CONTEXT = re.compile(r"(?i)^\W*(i'?m|i am|we'?re|we are|we have|we got|we keep|our|my|currently|right now|at the moment)\b")
 REQUEST = re.compile(r"(?i)\b(could you|can you|would you|please|pls|i'?d like|i would like|i want|i need|we need|make|add|need|should|"
-                     r"let'?s|would (be )?(handy|nice|great|good|help)|it would help|wants?|give|have)\b")
+                     r"let'?s|would (be )?(much |more |really )*(handy|nice|great|good|help|useful|helpful|better)|it would help|wants?|give|have"
+                     r"|(could|can|would)\s+\w+\s+(get|have|take|accept|support|return|gain))\b")  # "Could Option get a boolish()" (round 29)
 
 
 def _shield(sentence):
@@ -110,7 +112,8 @@ def asks(text):
     sentences = [x for x in re.split(r"(?<!e\.g\.)(?<!i\.e\.)(?<=[.;!?])\s+|\n+", t) if x.strip()]  # "e.g." ends no sentence
     for n, sentence in enumerate(sentences):
         first_word = (re.findall(r"[A-Za-z]+", sentence) or [""])[0].lower()
-        if n < len(sentences) - 1 and not REQUEST.search(sentence) and first_word not in VERBS and not TESTING.search(sentence) \
+        if n < len(sentences) - 1 and not REQUEST.search(sentence) and first_word not in VERBS \
+                and not re.search(r"(?i)\b(re)?run\b|\b(add|write|update)\b[^.]*\btests?\b", sentence) \
                 and any(REQUEST.search(x) for x in sentences[n + 1:]):
             continue  # "The toc ids are toc_1, toc_2 ...", then the ask: the situation (round 26)
         if sentence.rstrip().endswith(":") and REQUEST.search(sentence):
@@ -438,7 +441,7 @@ def check(root, prompt, edited, steps, ran_tests, read=(), base=None):
     out_items = []
     for text in items:
         w = _words(re.sub(FILES, " ", text))  # a file it names says where to look, not what to change
-        if OPTION_ASK.search(text):
+        if OPTION_ASK.search(text) or CTOR_ASK.search(text):
             w |= {"init"}  # "add a max_version param to QRCode": its __init__ is where (round 28 o6)
         if DOCS.search(text) and not IDENT.search(re.sub(FILES, " ", text)):  # "and document it": a docstring written, or a
             # docs file changed; round 11 z4 wrote the docstring, but "document" shares no word with the function's name
@@ -461,7 +464,9 @@ def check(root, prompt, edited, steps, ran_tests, read=(), base=None):
             # and every name it gives (not Python's own, like KeyError) must be among the changed names: "remove the
             # purge_tables method from TinyDB" is not done by a change to TinyDB.default_table_name (round 3, t12)
             idents = named_in(text)
-            if idents and not idents <= changed_names:
+            idents = {i for i in idents if i not in changed_names and not (len(i) >= 6 and any(
+                re.search(r"(^|_)" + re.escape(i) + r"($|_)", c) for c in changed_names))}  # error_correction, wrapped in a new
+            if idents:  # _parse_error_correction(), is changed too (round 28 o2)
                 hits = []
         nums = [n for n in re.findall(r"\d+(?:\.\d+)?", text)]
         applied = [n for n in nums if any(_num(v["after"]) == n for e in ev for v in e["values"])]
@@ -528,7 +533,7 @@ def check(root, prompt, edited, steps, ran_tests, read=(), base=None):
     asked_words |= _words(re.sub(r"```.*?(```|$)", " ", str(prompt or ""), flags=re.S)) if items else set()  # what the request
     # mentions anywhere, a context sentence too ("False after any add_data call": round 22 w5 once the sentence was no ask)
     asked_files = {e["path"] for e in ev for u in e["units"] if _words(u["name"].split(".")[-1]) & asked_words}
-    adds_option = any(OPTION_ASK.search(t) for t in items)  # "add a flag to X" (round 22); not "remove the X option"
+    adds_option = any(OPTION_ASK.search(t) or CTOR_ASK.search(t) for t in items)  # "add a flag to X" (round 22); not "remove the X option"
     if adds_option or any(w.startswith(("construct", "initiali")) for w in asked_words):  # "the version given at construction" asks
         asked_words.add("init")  # for __init__ (round 12 q5)
     place_words = set().union(*[_words(t) for t in items if not IDENT.search(t)]) if items else set()  # asks naming no code

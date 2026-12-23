@@ -2205,6 +2205,13 @@ class ObjectiveTest(unittest.TestCase):
         # round 27: plural acronyms and quoted values are no names
         self.assertEqual(named_in("relative link and image URLs get resolved against it"), set())
         self.assertEqual(named_in("Add mode_name(mode) that returns ('NUMBER', 'ALPHA_NUM')"), {"mode_name"})
+        # round 29: questions that ask, "no changes to", "untouched", a situation naming tests
+        self.assertEqual(asks("Users type yes or no. Could Option get a boolish() method? No changes to help.js please."),
+                         ["Could Option get a boolish() method?"])
+        self.assertEqual(asks("Add to_markdown_table(orders). Leave lines() itself untouched."), ["Add to_markdown_table(orders)"])
+        self.assertEqual(asks("Tests keep building BitBuffers with put_bit. A BitBuffer.from_bits('1011') would make them shorter; it should raise ValueError otherwise."),
+                         ["A BitBuffer.from_bits('1011') would make them shorter. it should raise ValueError otherwise"])
+        self.assertEqual(named_in("A toString() would be useful, and it should work for InvalidArgumentError too"), {"tostring"})
         # round 26: a situation sentence before the ask; an ask ending in a colon before a code block
         self.assertEqual(asks("The toc ids are toc_1, toc_2, which makes ugly URLs. I'd like a slug alternative in toc.py:\n```python\nx()\n```"),
                          ["I'd like a slug alternative in toc.py"])
