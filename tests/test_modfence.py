@@ -2362,6 +2362,27 @@ class ServerTest(unittest.TestCase):
         cls.httpd.shutdown()
         cls.httpd.server_close()
 
+    def test_hooks_find_the_page_by_the_port_it_wrote(self):
+        from modfence import mod
+        f, old_env = mod.page_file(), os.environ.pop("MODFENCE_PORT", None)
+        saved = open(f, encoding="utf-8").read() if os.path.exists(f) else None
+        try:
+            if os.path.exists(f):
+                os.remove(f)
+            t = time.perf_counter()
+            self.assertIsNone(mod.page_port(), "no file: no page")
+            self.assertLess(time.perf_counter() - t, 0.1, "and no probing for one")
+            with open(f, "w", encoding="utf-8") as h:
+                h.write(str(self.port))
+            self.assertEqual(mod.page_port(), self.port)
+        finally:
+            if saved is None:
+                os.path.exists(f) and os.remove(f)
+            else:
+                open(f, "w", encoding="utf-8").write(saved)
+            if old_env is not None:
+                os.environ["MODFENCE_PORT"] = old_env
+
     def test_hooks_find_the_page_not_another_program(self):
         from http.server import SimpleHTTPRequestHandler
         from modfence import mod

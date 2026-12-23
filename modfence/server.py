@@ -602,6 +602,20 @@ def serve(projects, port=8765, claude_bin=None, open_browser=True):
     if httpd is None:
         raise SystemExit(f"modfence: ports {wanted} to {wanted + 19} are all in use; pass --port")
     url = f"http://127.0.0.1:{port}/"
+    try:  # hooks read the port here instead of probing (mod.page_port); the newest page wins
+        with open(mod.page_file(), "w", encoding="utf-8") as f:
+            f.write(str(port))
+    except OSError:
+        pass
+
+    def forget(mine=str(port)):
+        try:
+            with open(mod.page_file(), encoding="utf-8") as f:
+                if f.read().strip() == mine:
+                    os.remove(mod.page_file())
+        except OSError:
+            pass
+    atexit.register(forget)
     print(f"modfence: {url}" + (f"  (port {wanted} is in use, maybe by another modfence)" if port != wanted else ""), flush=True)
     for i, p in enumerate(app.projects):
         print(f"  [{i}] {p}", flush=True)

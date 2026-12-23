@@ -341,12 +341,27 @@ def undelivered(root, session=None):
     return None
 
 
+def page_file():
+    """Where a running page writes its port (server.serve), so hooks need not probe for one: on Windows a port nobody
+    holds is found only by a 0.2 s timeout, paid on every prompt."""
+    from .activity import _tmp
+    return os.path.join(_tmp(), "modfence-page.port")
+
+
 def page_port():
-    """The port the modfence page is served on, or None. MODFENCE_PORT if set; else the server's own rule: 8765, or
-    the next port while another program holds it. The first port nobody holds ends the search (one 0.2 s timeout)."""
-    import urllib.error, urllib.request
+    """The port the modfence page is served on, or None. MODFENCE_PORT if set; else the port the page wrote, checked;
+    no file: no page, at once."""
     env = os.environ.get("MODFENCE_PORT")
-    for port in [int(env)] if env else range(8765, 8785):
+    if env:
+        ports = [int(env)]
+    else:
+        try:
+            with open(page_file(), encoding="utf-8") as f:
+                ports = [int(f.read().strip())]
+        except (OSError, ValueError):
+            return None
+    import urllib.error, urllib.request
+    for port in ports:
         try:
             import socket  # here, not on top: mod is imported before every tool call
             socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
@@ -371,10 +386,10 @@ def page_url():
 def report(root, session, event):
     """Tell the modfence page an agent session works in this project, so it follows it (it adds the project if new).
     Silent and quick when no page is served: the agent never waits on this."""
-    import urllib.request
     port = page_port()
     if port is None:
         return False
+    import urllib.request  # after the port: about 170 ms, for nothing when no page is up
     req = urllib.request.Request(f"http://127.0.0.1:{port}/api/activity", json.dumps({"root": root, "session": session or "", "event": event}).encode(),
                                  method="POST", headers={"Content-Type": "application/json", "X-Modfence": "1", "Host": f"127.0.0.1:{port}"})
     try:
@@ -460,10 +475,10 @@ def wait_cmd(root):
 
 def page_projects():
     """The project folders the modfence page serves, or [] when no page is up."""
-    import urllib.request
     port = page_port()
     if port is None:
         return []
+    import urllib.request
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/projects", timeout=0.5) as r:
             return [p["path"] for p in json.loads(r.read()).get("projects") or []]
