@@ -11,6 +11,7 @@ from modfence import analyze, brief, purpose, roles, runner, scope_guard, server
 
 FAKE = os.path.join(HERE, "fake_claude.py")
 os.environ["MODFENCE_PORT"] = "9"  # the hooks under test must never report to a page the person has open
+os.environ["CLAUDE_CODE_SESSION_ATTENDED"] = "1"  # behave as with a person present, whoever runs the tests (a -p session sets 0)
 _dirs = []
 # leave no test dirs behind; git's object files are read-only on Windows, so clear the flag before deleting
 atexit.register(lambda: [shutil.rmtree(d, onerror=lambda f, p, e: (os.chmod(p, 0o700), f(p))) for d in _dirs if os.path.exists(d)])
@@ -1539,6 +1540,26 @@ class MindTest(unittest.TestCase):
             self.jit.hook(json.dumps({"cwd": self.d, "session_id": sid, "prompt": "/modfence off"}))
         self.assertFalse(activity.active(sid) or activity.project_on(self.d))
 
+
+    def test_nobody_to_ask_lets_the_crossing_through(self):
+        # tick-accuracy round 2, s3: in a claude -p run the needed crossing was asked, nobody answered, the callers stayed
+        # broken. Claude Code sets CLAUDE_CODE_SESSION_ATTENDED=0 when no person is there.
+        cli = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "plugin", "cli.py")
+        sid = "alone-%f" % time.time()
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.jit.hook(json.dumps({"cwd": self.d, "session_id": sid, "prompt": "/modfence double_value should respect the limit"}))
+        ev = json.dumps({"session_id": sid, "cwd": self.d, "tool_name": "Edit", "tool_use_id": "u1",
+                         "tool_input": {"file_path": os.path.join(self.d, "app/api/handlers.py")}})
+        env = dict(os.environ, MODFENCE_PORT="1", CLAUDE_CODE_SESSION_ATTENDED="0")
+        p = subprocess.run([sys.executable, "-S", cli, "guard"], capture_output=True, text=True, cwd=self.d, env=env, input=ev)
+        self.assertEqual((p.returncode, p.stdout), (0, ""), "nobody to ask: the edit goes through")
+        self.assertIn("app/api/handlers.py", scope_guard.crossed(self.d), "recorded, for Undo")
+        q = subprocess.run([sys.executable, "-S", cli, "question"], capture_output=True, text=True, cwd=self.d, env=env, input=ev)
+        self.assertEqual(json.loads(q.stdout), {}, "and the mod asks nothing")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), mock_env(CLAUDE_CODE_SESSION_ATTENDED="0"):
+            self.jit.hook(json.dumps({"cwd": self.d, "session_id": sid, "prompt": "/modfence make the limit bigger"}))
+        self.assertNotIn("mod wait", buf.getvalue(), "no rules for asking when nobody can answer")
 
     def test_the_mod_asks_in_claude_codes_own_card_and_undoes_a_module(self):
         # what the Claude Code mod runs: question -> the person's pick -> answer -> the guard acts on it; undo by module

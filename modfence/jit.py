@@ -280,7 +280,8 @@ def hook(raw):
     elif f and f.get("taken"):
         story.add(root, "fence", sid, modules=[x.replace("@module:", "") for x in f["files"]], label=f.get("label", ""), by="map")
         agent = f"modfence: the user picked where this task belongs: {f.get('label') or ', '.join(f['files'])}."
-    rules = mod.PROTOCOL.format(dir=root.replace(os.sep, "/") + "/" + mod.DIR, wait=mod.wait_cmd(root)) if vague(task) else None
+    rules = (mod.PROTOCOL.format(dir=root.replace(os.sep, "/") + "/" + mod.DIR, wait=mod.wait_cmd(root))
+             if vague(task) and not scope_guard.unattended() else None)  # nobody to answer: the rules would only cost tokens
     agent = "\n".join(x for x in (answer, story.take_notices(root, sid), agent, rules) if x)
     if not agent:
         return 0

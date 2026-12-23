@@ -315,6 +315,12 @@ def ask_cross(root, rel, session=None, sub=False):
             f"background command and end your turn; when the user answers, you are told and go on.")
 
 
+def unattended():
+    """Nobody can answer now: Claude Code says so (CLAUDE_CODE_SESSION_ATTENDED=0 in `claude -p`, CI, background runs;
+    1 with a person; unset in older versions, read as attended). Asking then only leaves needed work undone."""
+    return os.environ.get("CLAUDE_CODE_SESSION_ATTENDED") == "0"
+
+
 def question(event):
     """The crossing question this edit would raise now, for a client that asks the person itself (the Claude Code mod):
     {"id", "ask", "options", "module", "root"}, after writing the intent as the page would; {} when it raises none, or it
@@ -322,7 +328,7 @@ def question(event):
     if _closed(event):
         return {}
     fence = load_fence(fence_root(event), event.get("session_id"))
-    if fence is None or not soft(fence[0]) or not _active(event.get("session_id"), fence[0]):
+    if fence is None or not soft(fence[0]) or not _active(event.get("session_id"), fence[0]) or unattended():
         return {}
     asked = []
     decide(event, *fence, asked=asked)
@@ -424,8 +430,10 @@ def main():
             return 0
         if asked == [] and soft(fence[0]) and (reason or "").startswith("modfence scope:"):
             reason = None  # a picked place fences this project's parts; a file outside the project is none of them
-        elif asked and soft(fence[0]):  # a /modfence task: the person is asked once per module, on the page
-            reason = ask_cross(fence[0], asked[0], event.get("session_id"), bool(event.get("agent_id")))
+        elif asked and soft(fence[0]):  # a /modfence task: the person is asked once per module
+            # nobody to ask (claude -p, CI): the picked place only shows; the edit goes through, recorded for Undo (rule 4).
+            # Asking there left needed crossings undone and code broken (tick-accuracy round 2, s3)
+            reason = None if unattended() else ask_cross(fence[0], asked[0], event.get("session_id"), bool(event.get("agent_id")))
             if reason is None:
                 cross(fence[0], asked[0], fence[1])
         elif asked:
