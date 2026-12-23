@@ -7,7 +7,7 @@ import json, math, os, re, subprocess, sys, time
 from datetime import datetime
 
 from . import activity, analyze, mod, modules, scope_guard, story
-from .objective import FILES
+from .objective import FILES, IDENT
 from .runner import _words, is_test
 
 DEF = re.compile(r"^[ \t]*(?:async[ \t]+)?(?:def|class)[ \t]+(\w+)|^(?: {4})?([A-Za-z_]\w*)[ \t]*(?::[^=\n]+)?=(?!=)", re.M)
@@ -152,12 +152,15 @@ def apply(root, task, session=None):
         except OSError:
             pass
         places = {k: v for k, v in ((f or {}).get("sessions") or {}).items() if k != session}
+        # a pick from plain words is a guess (intent-only prompts: first pick right 6/12, in the top three 11/12): the
+        # other top candidates count as allowed, so only an edit beyond them asks. A named file or name is no guess.
+        also = [] if re.search(FILES, task) or IDENT.search(task) else [c["module"] for c in cands[:3] if c["module"] not in pick]
         if session:  # the newest few conversations; an older one falls back to the project's last place
             places = dict(list(places.items())[-(SESSIONS - 1):]) | {session: {
                 "files": ["@module:" + m for m in pick], "label": " + ".join(pick),
-                "since": datetime.now().astimezone().isoformat(timespec="seconds"), "approved": []}}
+                "since": datetime.now().astimezone().isoformat(timespec="seconds"), "approved": also}}
         scope_guard.arm(root, ["@module:" + m for m in pick], False, " + ".join(pick), hook=False,
-                        extra={"by": "jit", "task": task[:300], "candidates": cands, **({"locked": locked} if locked else {}),
+                        extra={"by": "jit", "task": task[:300], "candidates": cands, "approved": also, **({"locked": locked} if locked else {}),
                                **({"sessions": places} if places else {})})
     return pick, cands, f
 

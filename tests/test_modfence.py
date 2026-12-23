@@ -1130,6 +1130,18 @@ class JitTest(unittest.TestCase):
         self.assertIsNone(edit("app/core/values.py"))
         self.assertEqual(mod.load_intent(self.d, "q1")["choice"]["kind"], "chat")
 
+    def test_a_guess_from_plain_words_allows_the_next_candidates(self):
+        # intent-only prompts (2026-12-23): first pick right 6/12, the right module in the top three 11/12
+        sid = "guess-%f" % time.time()
+        pick, cands, _ = self.jit.apply(self.d, "the limit should be respected when values are handled", sid)
+        f = load(os.path.join(self.d, ".modfence", "fence.json"))
+        self.assertTrue(pick and len(cands) > len(pick), "two or more candidates to choose from")
+        self.assertEqual(f["sessions"][sid]["approved"], [c["module"] for c in cands[:3] if c["module"] not in pick],
+                         "the other top candidates are allowed: only an edit beyond them asks")
+        self.jit.apply(self.d, "the limit should be respected in app/core/values.py", sid)
+        f = load(os.path.join(self.d, ".modfence", "fence.json"))
+        self.assertEqual(f["sessions"][sid]["approved"], [], "a named file is no guess: nothing more is allowed")
+
     def test_a_constant_is_a_place_and_queries_is_query(self):
         # TinyDB K1: "make the query cache bigger" is `default_query_cache_capacity = 10` in table.py; it fenced queries.py
         write(os.path.join(self.d, "MODULES.md"), "# Modules\n\n## core\nTables.\n- app/core/\n\n## query\nQuery interface.\n- app/queries.py\n")
