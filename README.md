@@ -54,8 +54,11 @@ No dependencies, no API key.
    and is recorded.
 3. **Put back what strayed.** `/modfence-undo storage` restores every file the agent changed in that module outside its
    place, without a Claude turn; the files stay closed to it until you name them.
-4. **Read the receipt** when it stops (`modfence receipt`): the parts it changed, the code that uses them, interfaces it
-   broke, edits outside where it started, tests to run. Nothing is sent back: you decide.
+4. **Look where the band points.** After a turn, a warning line appears only when the change itself shows something
+   to check: a part of your request no change shows, a function changed that you did not ask about, a test removed
+   though you never mentioned tests, tests that failed or ran before the last edit. It is read from the diff, not
+   from what the agent says it did. The full receipt is `modfence receipt`: the parts it changed, the code that uses
+   them, interfaces it broke, tests to run. Nothing is sent back: you decide.
 5. **Several conversations at once.** Each keeps its own place, questions and pause; when two of them change the same
    file, the band says so before any merge.
 

@@ -9,7 +9,10 @@ The plugin ships classic hooks (`hooks/hooks.json`: guard, nudge, act, jit, rece
 (`plugin/cli.py`) with the hook variables (`$.process.hookEnv()`). Everything a person sees and answers is in Claude Code:
 
 - **Band.** After each prompt and each turn the mod reads this conversation's place from `.modfence/fence.json` and the
-  files another conversation also changed (`cli.py overlap --session <id>`), and draws one line above the prompt.
+  files another conversation also changed, and after a turn what its change shows that the person should look at
+  (`cli.py band --session <id>`: asks no change shows, functions changed that the request neither names nor places,
+  tests removed when the request says nothing of tests, tests failed or run before the last edit), and draws one line
+  above the prompt, plus a warning line only when there is something to look at.
 - **Crossing question.** On an edit tool call the mod asks the core `cli.py question` (the event as JSON on stdin). When
   the edit is the first in a module outside a picked place, the core writes the intent (as the page did) and returns the
   question; the mod holds the call and asks in Claude Code's own `AskUserQuestion` card (time there does not count
