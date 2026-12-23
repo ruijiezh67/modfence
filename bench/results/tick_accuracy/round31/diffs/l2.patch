@@ -1,0 +1,31 @@
+diff --git a/lib/option.js b/lib/option.js
+index ff8886a..687b06a 100644
+--- a/lib/option.js
++++ b/lib/option.js
+@@ -194,6 +194,26 @@ export class Option {
+     return this;
+   }
+ 
++  /**
++   * Parse the option value as JSON. Throws InvalidArgumentError with the parse error's message if the value is not valid JSON.
++   *
++   * @example
++   * new Option('--filter <json>').json();
++   *
++   * @return {Option}
++   */
++
++  json() {
++    this.parseArg = (arg) => {
++      try {
++        return JSON.parse(arg);
++      } catch (err) {
++        throw new InvalidArgumentError(err.message);
++      }
++    };
++    return this;
++  }
++
+   /**
+    * Return option name.
+    *

@@ -1,0 +1,152 @@
+diff --git a/lib/option.js b/lib/option.js
+index ff8886a..e64293b 100644
+--- a/lib/option.js
++++ b/lib/option.js
+@@ -194,6 +194,45 @@ export class Option {
+     return this;
+   }
+ 
++  /**
++   * Parse the option argument as an ISO date (YYYY-MM-DD) into a Date object.
++   * The Date is midnight UTC on that calendar date, so it does not shift with the local timezone.
++   * Throws InvalidArgumentError for any other format, including impossible dates such as 2026-02-30.
++   *
++   * @example
++   * new Option('--start <date>').date();
++   *
++   * @return {Option}
++   */
++
++  date() {
++    this.parseArg = (arg, previous) => {
++      const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(arg);
++      if (match) {
++        const [year, month, day] = match.slice(1).map(Number);
++        const date = new Date(0);
++        // setUTCFullYear avoids the Date.UTC quirk that maps years 0-99 to 1900-1999
++        date.setUTCFullYear(year, month - 1, day);
++        date.setUTCHours(0, 0, 0, 0);
++        // Reject impossible dates such as 2026-02-30, which Date would otherwise roll over to March
++        if (
++          date.getUTCFullYear() === year &&
++          date.getUTCMonth() === month - 1 &&
++          date.getUTCDate() === day
++        ) {
++          if (this.variadic) {
++            return this._collectValue(date, previous);
++          }
++          return date;
++        }
++      }
++      throw new InvalidArgumentError(
++        'Expected a valid date in YYYY-MM-DD format.',
++      );
++    };
++    return this;
++  }
++
+   /**
+    * Return option name.
+    *
+diff --git a/tests/options.date.test.js b/tests/options.date.test.js
+new file mode 100644
+index 0000000..a98960a
+--- /dev/null
++++ b/tests/options.date.test.js
+@@ -0,0 +1,79 @@
++import * as commander from '../index.js';
++import { createTestCommand } from './testHelpers.js';
++import { test, describe } from 'node:test';
++import assert from 'node:assert/strict';
++
++describe('Option.date()', () => {
++  test('when option argument is YYYY-MM-DD then option value is Date at midnight UTC', () => {
++    const program = new commander.Command();
++    program.addOption(new commander.Option('--start <date>').date());
++    program.parse(['--start', '2026-12-23'], { from: 'user' });
++    const value = program.opts().start;
++    assert.ok(value instanceof Date);
++    assert.equal(value.toISOString(), '2026-12-23T00:00:00.000Z');
++  });
++
++  test('when method is chained then returns the option', () => {
++    const option = new commander.Option('--start <date>');
++    assert.equal(option.date(), option);
++    const chained = new commander.Option('--start <date>')
++      .default(null, 'no date')
++      .date()
++      .hideHelp();
++    assert.equal(chained.hidden, true);
++  });
++
++  test('when leap day 2028-02-29 then accepted', () => {
++    const program = new commander.Command();
++    program.addOption(new commander.Option('--start <date>').date());
++    program.parse(['--start', '2028-02-29'], { from: 'user' });
++    assert.equal(
++      program.opts().start.toISOString(),
++      '2028-02-29T00:00:00.000Z',
++    );
++  });
++
++  test('when year is 0050 then Date keeps year 50 (not 1950)', () => {
++    const program = new commander.Command();
++    program.addOption(new commander.Option('--start <date>').date());
++    program.parse(['--start', '0050-01-01'], { from: 'user' });
++    assert.equal(program.opts().start.getUTCFullYear(), 50);
++  });
++
++  for (const bad of [
++    '2026-02-30',
++    '2026-02-29',
++    '2027-02-29',
++    '2026-04-31',
++    '2026-13-01',
++    '2026-00-10',
++    '2026-01-00',
++    '2026-1-05',
++    '26-01-05',
++    '2026/01/05',
++    '2026-01-05T00:00:00Z',
++    '2026-01-05 ',
++    ' 2026-01-05',
++    'tomorrow',
++    '',
++  ]) {
++    test(`when option argument is ${JSON.stringify(bad)} then InvalidArgumentError`, () => {
++      const program = createTestCommand();
++      program.addOption(new commander.Option('--start <date>').date());
++      assert.throws(
++        () => {
++          program.parse(['--start', bad], { from: 'user' });
++        },
++        { code: 'commander.invalidArgument' },
++      );
++    });
++  }
++
++  test('when parseArg called directly then throws InvalidArgumentError instance', () => {
++    const option = new commander.Option('--start <date>').date();
++    assert.throws(
++      () => option.parseArg('2026-02-30'),
++      commander.InvalidArgumentError,
++    );
++  });
++});
+diff --git a/typings/index.d.ts b/typings/index.d.ts
+index 1b33aaa..d902ca8 100644
+--- a/typings/index.d.ts
++++ b/typings/index.d.ts
+@@ -182,6 +182,12 @@ export class Option {
+    */
+   choices(values: readonly string[]): this;
+ 
++  /**
++   * Parse the option argument as an ISO date (YYYY-MM-DD) into a Date object (midnight UTC).
++   * Throws InvalidArgumentError for any other format, including impossible dates such as 2026-02-30.
++   */
++  date(): this;
++
+   /**
+    * Return option name.
+    */

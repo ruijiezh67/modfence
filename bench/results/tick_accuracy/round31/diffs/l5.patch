@@ -1,0 +1,15 @@
+diff --git a/cart/basket.py b/cart/basket.py
+index a394bbf..0ae5c7c 100644
+--- a/cart/basket.py
++++ b/cart/basket.py
+@@ -10,3 +10,10 @@ def total(items):
+ 
+ def checkout(items):
+     return {"total": total(items), "count": len(items)}
++
++
++def average_item_price(items):
++    """Average raw price per item, before discounts. Returns 0 for an empty list."""
++    if not items:
++        return 0
++    return sum(get_price(i) for i in items) / len(items)

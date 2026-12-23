@@ -1,0 +1,61 @@
+diff --git a/src/mistune/__init__.py b/src/mistune/__init__.py
+index 19c1d3f..0b750b2 100644
+--- a/src/mistune/__init__.py
++++ b/src/mistune/__init__.py
+@@ -9,7 +9,7 @@ Documentation: https://mistune.lepture.com/
+ """
+ 
+ from functools import lru_cache
+-from typing import Any, Dict, Iterable, List, Literal, Optional, Tuple, Union
++from typing import Any, Dict, Iterable, List, Literal, Optional, Tuple, Union, cast
+ 
+ from .block_parser import BlockParser
+ from .core import BaseRenderer, BlockState, InlineState
+@@ -88,6 +88,39 @@ def markdown(
+     return md(text)
+ 
+ 
++@lru_cache(maxsize=1)
++def _token_markdown() -> Markdown:
++    # renderer=None: parse only, return the token tree, never produce HTML.
++    return create_markdown(renderer="ast", plugins=["strikethrough", "footnotes", "table", "url"])
++
++
++def _collect_link_urls(tokens: Iterable[Dict[str, Any]], urls: List[str]) -> None:
++    for tok in tokens:
++        if tok.get("type") in ("link", "image"):
++            url = tok.get("attrs", {}).get("url")
++            if url:
++                urls.append(url)
++        if "children" in tok:
++            _collect_link_urls(tok["children"], urls)
++
++
++def extract_links(text: str) -> List[str]:
++    """Return the target URL of every link and image in a markdown document.
++
++    The markdown is parsed into tokens only (no HTML rendering). URLs are
++    returned in document order, including reference-style links and bare
++    URLs recognized by the ``url`` plugin. Each URL is the value stored in
++    the token, which is already percent-encoded the way mistune writes it.
++
++    :param text: markdown string
++    :returns: list of URL strings, in document order
++    """
++    tokens, _ = _token_markdown().parse(text)
++    urls: List[str] = []
++    _collect_link_urls(cast(List[Dict[str, Any]], tokens), urls)
++    return urls
++
++
+ __all__ = [
+     "Markdown",
+     "HTMLRenderer",
+@@ -103,6 +136,7 @@ __all__ = [
+     "html",
+     "create_markdown",
+     "markdown",
++    "extract_links",
+ ]
+ 
+ __version__ = "3.4.0"

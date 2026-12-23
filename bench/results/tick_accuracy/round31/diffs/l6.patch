@@ -1,0 +1,66 @@
+diff --git a/src/mistune/renderers/rst.py b/src/mistune/renderers/rst.py
+index 94dc712..be7ce55 100644
+--- a/src/mistune/renderers/rst.py
++++ b/src/mistune/renderers/rst.py
+@@ -107,7 +107,12 @@ class RSTRenderer(BaseRenderer):
+         attrs = token["attrs"]
+         text = self.render_children(token, state)
+         marker = self.HEADING_MARKERS[attrs["level"]]
+-        return text + "\n" + marker * len(text) + "\n\n"
++        label = ""
++        heading_id = attrs.get("id")
++        if heading_id:
++            # RST hyperlink target so other documents can link to this heading
++            label = ".. _" + heading_id + ":\n\n"
++        return label + text + "\n" + marker * len(text) + "\n\n"
+ 
+     def thematic_break(self, token: Dict[str, Any], state: BlockState) -> str:
+         return "--------------\n\n"
+diff --git a/tests/test_renderers.py b/tests/test_renderers.py
+index 631902f..d6d65c6 100644
+--- a/tests/test_renderers.py
++++ b/tests/test_renderers.py
+@@ -19,6 +19,43 @@ load_renderer(RSTRenderer())
+ load_renderer(MarkdownRenderer())
+ 
+ 
++class TestRSTRendererHeadingLabels(TestCase):
++    def test_heading_with_id_emits_label(self):
++        tokens = [
++            {
++                "type": "heading",
++                "attrs": {"level": 1, "id": "the-id"},
++                "children": [{"type": "text", "raw": "Title"}],
++            }
++        ]
++        from mistune.core import BlockState
++
++        out = RSTRenderer()(tokens, BlockState())
++        self.assertEqual(out, ".. _the-id:\n\nTitle\n=====\n")
++
++    def test_heading_without_id_unchanged(self):
++        from mistune.core import BlockState
++
++        tokens = [
++            {
++                "type": "heading",
++                "attrs": {"level": 2},
++                "children": [{"type": "text", "raw": "Title"}],
++            }
++        ]
++        out = RSTRenderer()(tokens, BlockState())
++        self.assertEqual(out, "Title\n-----\n")
++
++    def test_toc_hook_ids_become_labels(self):
++        from mistune.toc import add_toc_hook
++
++        md = create_markdown(renderer=RSTRenderer())
++        add_toc_hook(md)
++        out = md("# Intro\n\ntext\n\n## Sub\n")
++        self.assertIn(".. _toc_1:\n\nIntro\n=====\n", out)
++        self.assertIn(".. _toc_2:\n\nSub\n---", out)
++
++
+ class TestRSTRendererLineBreaks(TestCase):
+     def test_tight_list_hard_breaks(self):
+         render = create_markdown(renderer=RSTRenderer())

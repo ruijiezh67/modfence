@@ -1,0 +1,14 @@
+diff --git a/lib/help.js b/lib/help.js
+index d39a587..dbaafb6 100644
+--- a/lib/help.js
++++ b/lib/help.js
+@@ -185,7 +185,8 @@ export class Help {
+    */
+ 
+   optionTerm(option) {
+-    return option.flags;
++    // Long-only options get 4 spaces, the width of '-x, ', so their --long flags line up.
++    return option.short ? option.flags : '    ' + option.flags;
+   }
+ 
+   /**

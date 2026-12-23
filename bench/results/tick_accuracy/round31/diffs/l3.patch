@@ -1,0 +1,107 @@
+diff --git a/src/mistune/directives/image.py b/src/mistune/directives/image.py
+index aff0ad7..d48481d 100644
+--- a/src/mistune/directives/image.py
++++ b/src/mistune/directives/image.py
+@@ -1,6 +1,7 @@
+ import re
+ from typing import TYPE_CHECKING, Any, Dict, List, Match, Optional
+ 
++from ..renderers.html import alt_from_src
+ from ..util import escape_url
+ from ._base import BaseDirective, DirectivePlugin
+ 
+@@ -61,8 +62,10 @@ def render_block_image(
+     height: Optional[str] = None,
+     **attrs: Any,
+ ) -> str:
+-    image_attrs: Dict[str, object] = {"src": self.sanitize_url(src)}
++    safe_src = self.sanitize_url(src)
++    image_attrs: Dict[str, object] = {"src": safe_src}
+     style = ""
++    alt = alt or alt_from_src(safe_src)
+     if alt:
+         image_attrs["alt"] = alt
+     if width and _num_re.fullmatch(width):
+diff --git a/src/mistune/renderers/html.py b/src/mistune/renderers/html.py
+index aa9fcf1..018468e 100644
+--- a/src/mistune/renderers/html.py
++++ b/src/mistune/renderers/html.py
+@@ -1,3 +1,4 @@
++import posixpath
+ import re
+ from typing import Any, ClassVar, Dict, Iterable, Literal, Mapping, Optional, Tuple, Union
+ from urllib.parse import unquote
+@@ -7,6 +8,17 @@ from ..util import escape as escape_text
+ from ..util import safe_entity, striptags
+ 
+ 
++def alt_from_src(src: str) -> str:
++    """Build fallback alt text from an image URL: the file name without its extension.
++
++    ``img/team-photo.png`` becomes ``team-photo``. Query and fragment are dropped,
++    and percent-encoding is decoded. Returns an empty string if there is no file name.
++    """
++    path = re.split(r"[?#]", src, maxsplit=1)[0]
++    name = unquote(path.rsplit("/", 1)[-1])
++    return posixpath.splitext(name)[0]
++
++
+ class HTMLRenderer(BaseRenderer):
+     """A renderer for converting Markdown to HTML."""
+ 
+@@ -130,8 +142,9 @@ class HTMLRenderer(BaseRenderer):
+         return "<a" + self.render_attrs(attrs) + ">" + text + "</a>"
+ 
+     def image(self, text: str, url: str, title: Optional[str] = None) -> str:
+-        alt = striptags(text)
+-        attrs: Dict[str, object] = {"src": self.sanitize_url(url), "alt": alt}
++        src = self.sanitize_url(url)
++        alt = striptags(text) or alt_from_src(src)
++        attrs: Dict[str, object] = {"src": src, "alt": alt}
+         if title:
+             attrs["title"] = title
+         return "<img" + self.render_attrs(attrs) + " />"
+diff --git a/tests/test_image_alt_fallback.py b/tests/test_image_alt_fallback.py
+new file mode 100644
+index 0000000..a449a2c
+--- /dev/null
++++ b/tests/test_image_alt_fallback.py
+@@ -0,0 +1,38 @@
++from unittest import TestCase
++
++from mistune import HTMLRenderer, create_markdown
++from mistune.directives import FencedDirective, Image
++
++
++class TestImageAltFallback(TestCase):
++    def test_empty_alt_falls_back_to_file_name(self):
++        md = create_markdown()
++        html = md("![](img/team-photo.png)\n")
++        self.assertIn('alt="team-photo"', html)
++        self.assertIn('src="img/team-photo.png"', html)
++
++    def test_fallback_drops_query_fragment_and_decodes(self):
++        md = create_markdown()
++        html = md("![](img/my%20photo.jpg?v=2#top)\n")
++        self.assertIn('alt="my photo"', html)
++
++    def test_existing_alt_text_is_kept(self):
++        md = create_markdown()
++        html = md("![A team photo](img/team-photo.png)\n")
++        self.assertIn('alt="A team photo"', html)
++        self.assertNotIn("team-photo\"", html)
++
++    def test_no_file_name_keeps_empty_alt(self):
++        renderer = HTMLRenderer(escape=False)
++        self.assertEqual(renderer.image("", "img/", None), '<img src="img/" alt="" />')
++
++    def test_directive_image_without_alt_falls_back(self):
++        md = create_markdown(plugins=[FencedDirective([Image()])])
++        html = md("```{image} img/team-photo.png\n```\n")
++        self.assertIn('alt="team-photo"', html)
++
++    def test_fallback_does_not_leak_harmful_src(self):
++        md = create_markdown()
++        html = md("![](javascript:alert(1))\n")
++        self.assertIn('src="#harmful-link"', html)
++        self.assertNotIn("javascript", html)

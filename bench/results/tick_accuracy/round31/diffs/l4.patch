@@ -1,0 +1,30 @@
+diff --git a/qrcode/util.py b/qrcode/util.py
+index 2681423..630388c 100644
+--- a/qrcode/util.py
++++ b/qrcode/util.py
+@@ -183,6 +183,25 @@ def check_version(version):
+         raise ValueError(f"Invalid version (was {version}, expected 1 to 40)")
+ 
+ 
++def version_for_size(size):
++    """Return the QR version (1-40) whose side length in modules is ``size``.
++
++    Side length is 21 + 4 * (version - 1), so valid sizes are 21, 25, ..., 177.
++    Anything else (including non-integers and bools) raises ValueError.
++    """
++    if (
++        isinstance(size, bool)
++        or not isinstance(size, int)
++        or size < 21
++        or size > 177
++        or (size - 21) % 4 != 0
++    ):
++        raise ValueError(
++            f"Invalid size (was {size}, expected 21, 25, ..., 177 in steps of 4)"
++        )
++    return (size - 21) // 4 + 1
++
++
+ def lost_point(modules):
+     modules_count = len(modules)
+ 

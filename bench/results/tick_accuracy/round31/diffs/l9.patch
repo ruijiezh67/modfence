@@ -1,0 +1,15 @@
+diff --git a/report/daily.py b/report/daily.py
+index 8f046ee..ebb7fe8 100644
+--- a/report/daily.py
++++ b/report/daily.py
+@@ -4,5 +4,8 @@ from cart.basket import total
+ ROWS = 20
+ 
+ 
+-def lines(orders):
+-    return [f"{k + 1}. {total(o)}" for k, o in enumerate(orders[:ROWS])]
++def lines(orders, date=None):
++    rows = [f"{k + 1}. {total(o)}" for k, o in enumerate(orders[:ROWS])]
++    if date is None:
++        return rows
++    return [f"Sales for {date}"] + rows
