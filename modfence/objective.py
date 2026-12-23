@@ -145,23 +145,26 @@ def _enclosing(lines, changed):
     """Names of the functions, methods and classes around the changed lines (0-based) of another language's file, by
     the nearest less-indented header above each: a change inside suggestSimilar() is a change to it."""
     out = set()
+
+    def header(line):
+        m = HEADER.search(line)
+        name = next((g for g in m.groups() if g), None) if m else None
+        return name if name and name not in NOT_NAMES else None
     for i in changed:
         if i >= len(lines):
             continue
+        if header(lines[i]):  # the changed line is a header itself
+            out.add(header(lines[i]))
         indent = len(lines[i]) - len(lines[i].lstrip()) + (lines[i].strip() in ("}", "};", "})", "});", "end"))  # a closing
-        for j in range(i, -1, -1):  # brace belongs to the block it closes
+        for j in range(i - 1, -1, -1):  # brace belongs to the block it closes
             line = lines[j]
-            if not line.strip():
-                continue
             ind = len(line) - len(line.lstrip())
-            if ind > indent or (ind == indent and j != i):
+            if not line.strip() or ind >= indent:
                 continue
-            m = HEADER.search(line)
-            name = next((g for g in m.groups() if g), None) if m else None
-            if name and name not in NOT_NAMES:
-                out.add(name)
+            if header(line):
+                out.add(header(line))
             indent = ind
-            if ind == 0 and j != i:
+            if ind == 0:
                 break
     return out
 
