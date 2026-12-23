@@ -456,7 +456,7 @@ tags; recomputed later with editor tags stripped: 11 of 54, and 0 of 11 false al
 Since a90f5ad the band above the prompt adds one warning line after a turn, only when the change itself shows something to check. All of it is computed from the diff, with no model:
 
 - **"N of M asks show no change"**: parts of the request no changed code shows (the ticks above).
-- **"changed, not asked"** (ac3c1e1): a changed non-test function whose name shares no word with the request, in a file the request does not name.
+- **"changed, not asked"** (ac3c1e1): an existing non-test function changed or removed whose name shares no word with the request, in a file the request does not name; not a newly added helper, and not a private helper in the same file as an asked change (901c0b5, e3edc1c). Python only.
 - **"removed tests"** (5420680): a test function removed when the request never mentions tests.
 - **"tests failed / ran before the last edit"**: from the recorded test runs.
 
