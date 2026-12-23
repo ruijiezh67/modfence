@@ -120,6 +120,21 @@ def _names(src):
     return out
 
 
+CODE = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".go", ".rs", ".java", ".kt", ".swift", ".c", ".h", ".cc", ".cpp",
+        ".hpp", ".cs", ".rb", ".php", ".scala", ".sh", ".vue", ".svelte", ".dart", ".lua"}
+
+
+def _code_names(src, ext):
+    """Name counts in another language's code, its comments stripped roughly (// and /* */, or # for shell and Ruby):
+    no parser, so a tick there rests on the names a change adds or takes away."""
+    text = (src or b"").decode("utf-8", "replace")
+    text = re.sub(r"#[^\n]*", " ", text) if ext in (".rb", ".sh") else re.sub(r"/\*.*?\*/|//[^\n]*", " ", text, flags=re.S)
+    out = {}
+    for n in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", text):
+        out[n] = out.get(n, 0) + 1
+    return out
+
+
 def evidence(root, paths, base=None):
     """What changed in these files against HEAD: [{path, units: [{name, status}], values: [{name, before, after}],
     strings: [new text literals]}]; a file with no change is left out. Cached per file until it changes. `base`:
@@ -149,6 +164,10 @@ def evidence(root, paths, base=None):
         lf = lambda b: None if b is None else b.replace(b"\r\n", b"\n")  # core.autocrlf (Git for Windows' default): CRLF on disk, LF in HEAD
         if lf(before) != lf(after):
             e = {"path": p, "units": [], "values": [], "strings": [], "names": [], "docs": []}
+            ext = os.path.splitext(p)[1].lower()
+            if ext in CODE:  # not Python: only the names it adds or takes away (a TypeScript ask went unticked, 2026-12-23)
+                a, b = _code_names(before, ext), _code_names(after, ext)
+                e["names"] = sorted(n for n in set(a) | set(b) if a.get(n) != b.get(n))
             if p.endswith(".py"):
                 a, b = _docstrings(before) if before else {}, _docstrings(after) if after else {}
                 e["docs"] = sorted(k for k in b if b[k] and b[k] != a.get(k))  # docstrings written or rewritten
@@ -255,7 +274,8 @@ def check(root, prompt, edited, steps, ran_tests, read=(), base=None):
         for v in e["values"]:  # a value is a setting of its file ("the cache's TTL")
             found.append((_words(v["name"]) | where, _moved(v, "->"), t, e["path"], _words(v["name"]) | where))
         if not e["units"] and not e["values"]:
-            found.append((where, f'changed {e["path"]}', t, e["path"], where))
+            named = set().union(*[_words(n) for n in e.get("names", [])]) if not e["path"].endswith(".py") else set()
+            found.append((named or where, f'changed {e["path"]}', t, e["path"], named | where))
     changed_names = {part.lower() for e in ev for x in e["units"] + e["values"]
                      for part in re.split(r"[.()\s]+", x["name"]) if part}  # Table.cache_size -> table, cache_size
     changed_names |= {n.lower() for e in ev if not is_test_file(e["path"]) for n in e.get("names", [])}

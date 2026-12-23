@@ -2083,6 +2083,24 @@ class ObjectiveTest(unittest.TestCase):
         self.assertEqual(o["asks"][1]["evidence"], ["documented Table.search"])
         self.assertFalse(objective.DOCS.search("reject documents that are not dicts"))
 
+    def test_another_languages_change_is_judged_by_its_names(self):
+        # TypeScript (2026-12-23): no parser, so a named ask was never ticked and the band said "no change" falsely
+        from modfence import objective
+        d = tempfile.mkdtemp(prefix="modfence-obj-")
+        _dirs.append(d)
+        os.makedirs(os.path.join(d, "src"))
+        src = "export function add(a: number, b: number) {\n  return a + b;\n}\n"
+        write(os.path.join(d, "src", "utils.ts"), src)
+        for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
+            subprocess.run(["git", *args], cwd=d, capture_output=True)
+        ask = "Add a function formatDate(d) to src/utils.ts"
+        write(os.path.join(d, "src", "utils.ts"), src.replace("a + b;", "a + b; // formatDate later"))
+        self.assertFalse(objective.check(d, ask, ["src/utils.ts"], [], False)["asks"][0]["done"], "a comment is no change")
+        write(os.path.join(d, "src", "utils.ts"), src + "\nexport function formatDate(d: Date) {\n  return d.toISOString();\n}\n")
+        o = objective.check(d, ask, ["src/utils.ts"], [], False)
+        self.assertEqual((o["asks"][0]["done"], o["unasked"]), (True, []), "never said to be unasked: no functions are known there")
+        self.assertFalse(objective.check(d, "Remove parseQuery from src/utils.ts", ["src/utils.ts"], [], False)["asks"][0]["done"])
+
     def test_a_test_removed_unasked_is_said(self):
         # rounds 9-10 (2026-12-23): to remove an option nobody asked about, the agent also deleted the tests that kept it
         from modfence import objective
