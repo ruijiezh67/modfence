@@ -1,0 +1,59 @@
+diff --git a/src/mistune/renderers/html.py b/src/mistune/renderers/html.py
+index aa9fcf1..f45f1c7 100644
+--- a/src/mistune/renderers/html.py
++++ b/src/mistune/renderers/html.py
+@@ -11,6 +11,7 @@ class HTMLRenderer(BaseRenderer):
+     """A renderer for converting Markdown to HTML."""
+ 
+     _escape: bool
++    _lazy_images: bool
+     _allow_harmful_protocols: Optional[Union[bool, Iterable[str]]]
+     NAME: ClassVar[Literal["html"]] = "html"
+     SAFE_PROTOCOLS: ClassVar[Tuple[str, ...]] = (
+@@ -35,10 +36,12 @@ class HTMLRenderer(BaseRenderer):
+         self,
+         escape: bool = True,
+         allow_harmful_protocols: Optional[Union[bool, Iterable[str]]] = None,
++        lazy_images: bool = False,
+     ) -> None:
+         super(HTMLRenderer, self).__init__()
+         self._allow_harmful_protocols = allow_harmful_protocols
+         self._escape = escape
++        self._lazy_images = lazy_images
+ 
+     @property
+     def escape_enabled(self) -> bool:
+@@ -134,6 +137,8 @@ class HTMLRenderer(BaseRenderer):
+         attrs: Dict[str, object] = {"src": self.sanitize_url(url), "alt": alt}
+         if title:
+             attrs["title"] = title
++        if self._lazy_images:
++            attrs["loading"] = "lazy"
+         return "<img" + self.render_attrs(attrs) + " />"
+ 
+     def codespan(self, text: str) -> str:
+diff --git a/tests/test_renderers.py b/tests/test_renderers.py
+index 631902f..b23dfd1 100644
+--- a/tests/test_renderers.py
++++ b/tests/test_renderers.py
+@@ -312,6 +312,20 @@ class TestRendererListLineEndings(TestCase):
+                 self.assertEqual(reformat(expected.replace("\n", ending)), expected)
+ 
+ 
++class TestLazyImages(TestCase):
++    def test_lazy_images_default_off(self):
++        md = create_markdown(escape=False, renderer=HTMLRenderer(escape=False))
++        self.assertEqual(md("![a](x.png)"), '<p><img src="x.png" alt="a" /></p>\n')
++
++    def test_lazy_images_adds_loading_to_img_only(self):
++        md = create_markdown(escape=False, renderer=HTMLRenderer(escape=False, lazy_images=True))
++        self.assertEqual(
++            md('![a](x.png "t")\n\n[l](http://z) <b>raw</b>'),
++            '<p><img src="x.png" alt="a" title="t" loading="lazy" /></p>\n'
++            '<p><a href="http://z">l</a> <b>raw</b></p>\n',
++        )
++
++
+ class TestRendererMethodRegistration(TestCase):
+     def test_registered_renderer_method(self):
+         renderer = HTMLRenderer(escape=False)

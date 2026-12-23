@@ -1,0 +1,19 @@
+diff --git a/lib/argument.js b/lib/argument.js
+index 6da521d..b59ad5f 100644
+--- a/lib/argument.js
++++ b/lib/argument.js
+@@ -91,12 +91,12 @@ export class Argument {
+   /**
+    * Only allow argument value to be one of choices.
+    *
+-   * @param {string[]} values
++   * @param {string[]|Set<string>} values
+    * @return {Argument}
+    */
+ 
+   choices(values) {
+-    this.argChoices = values.slice();
++    this.argChoices = Array.from(values);
+     this.parseArg = (arg, previous) => {
+       if (!this.argChoices.includes(arg)) {
+         throw new InvalidArgumentError(

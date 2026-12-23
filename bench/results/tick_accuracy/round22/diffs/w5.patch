@@ -1,0 +1,73 @@
+diff --git a/CHANGES.rst b/CHANGES.rst
+index 4fb3dab..2cd9fa1 100644
+--- a/CHANGES.rst
++++ b/CHANGES.rst
+@@ -40,6 +40,7 @@ Change Log
+ WIP 8.x
+ -------
+ 
++- **Added** ``QRCode.is_empty`` property: ``True`` until data is added with ``add_data``, and ``True`` again after ``clear()``.
+ - **Added** ``GappedCircleModuleDrawer`` (PIL) to render QR code modules as non-contiguous circles. (BenwestGate in `#373`_)
+ - **Added** ability to execute as a Python module: ``python -m qrcode --output qrcode.png "hello world"`` (stefansjs in `#400`_)
+ - **Removed** the hardcoded 'id' argument from SVG elements. The fixed element ID caused conflicts when embedding multiple QR codes in a single document. (m000 in `#385`_)
+diff --git a/qrcode/main.py b/qrcode/main.py
+index 9ff86a0..aa31e09 100644
+--- a/qrcode/main.py
++++ b/qrcode/main.py
+@@ -124,6 +124,15 @@ class QRCode(Generic[GenericImage]):
+         self.data_cache = None
+         self.data_list = []
+         self._version = None
++        self._is_empty = True
++
++    @property
++    def is_empty(self) -> bool:
++        """
++        ``True`` if no data has been added since the last :meth:`clear`
++        (or since creation), ``False`` otherwise.
++        """
++        return self._is_empty
+ 
+     def add_data(self, data, optimize=20):
+         """
+@@ -140,6 +149,7 @@ class QRCode(Generic[GenericImage]):
+         else:
+             self.data_list.append(util.QRData(data))
+         self.data_cache = None
++        self._is_empty = False
+ 
+     def make(self, fit=True):
+         """
+diff --git a/qrcode/tests/test_qrcode.py b/qrcode/tests/test_qrcode.py
+index a3f03b7..4e4209f 100644
+--- a/qrcode/tests/test_qrcode.py
++++ b/qrcode/tests/test_qrcode.py
+@@ -52,6 +52,28 @@ def test_glog_zero_binary_data_at_capacity():
+     qr.make(fit=False)
+ 
+ 
++def test_is_empty():
++    qr = qrcode.QRCode()
++    assert qr.is_empty is True
++
++    qr.add_data("hello")
++    assert qr.is_empty is False
++
++    qr.clear()
++    assert qr.is_empty is True
++
++    qr.add_data("")
++    assert qr.is_empty is False
++
++    qr.clear()
++    qr.add_data(QRData("abc"))
++    assert qr.is_empty is False
++
++    qr.clear()
++    qr.add_data("abc", optimize=0)
++    assert qr.is_empty is False
++
++
+ def test_invalid_version():
+     with pytest.raises(ValueError):
+         qrcode.QRCode(version=42)

@@ -1,0 +1,19 @@
+diff --git a/qrcode/util.py b/qrcode/util.py
+index 2681423..9b972de 100644
+--- a/qrcode/util.py
++++ b/qrcode/util.py
+@@ -111,6 +111,14 @@ BIT_LIMIT_TABLE = [
+ ]
+ 
+ 
++def max_data_codewords(version, error_correction):
++    """Return the number of data codewords a QR code of this version and
++    error correction level can hold, summed over all RS blocks."""
++    return sum(
++        block.data_count for block in base.rs_blocks(version, error_correction)
++    )
++
++
+ def BCH_type_info(data):
+     d = data << 10
+     while BCH_digit(d) - BCH_digit(G15) >= 0:

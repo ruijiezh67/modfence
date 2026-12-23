@@ -1,0 +1,100 @@
+diff --git a/lib/argument.js b/lib/argument.js
+index 6da521d..63de8b0 100644
+--- a/lib/argument.js
++++ b/lib/argument.js
+@@ -130,6 +130,15 @@ export class Argument {
+     this.required = false;
+     return this;
+   }
++
++  /**
++   * Whether the argument is optional (not required).
++   *
++   * @returns {boolean}
++   */
++  isOptional() {
++    return !this.required;
++  }
+ }
+ 
+ /**
+diff --git a/lib/error.js b/lib/error.js
+index d00f874..74a288e 100644
+--- a/lib/error.js
++++ b/lib/error.js
+@@ -16,6 +16,7 @@ export class CommanderError extends Error {
+     this.code = code;
+     this.exitCode = exitCode;
+     this.nestedError = undefined;
++    this.timestamp = Date.now();
+   }
+ }
+ 
+diff --git a/tests/argument.required.test.js b/tests/argument.required.test.js
+index 1a0bcb7..7d680ee 100644
+--- a/tests/argument.required.test.js
++++ b/tests/argument.required.test.js
+@@ -35,4 +35,14 @@ describe('Argument required/optional', () => {
+     argument.argOptional();
+     assert.equal(argument.required, false);
+   });
++
++  test('when required argument then isOptional() false', () => {
++    const argument = new commander.Argument('<name>');
++    assert.equal(argument.isOptional(), false);
++  });
++
++  test('when optional argument then isOptional() true', () => {
++    const argument = new commander.Argument('[name]');
++    assert.equal(argument.isOptional(), true);
++  });
+ });
+diff --git a/tests/command.error.timestamp.test.js b/tests/command.error.timestamp.test.js
+new file mode 100644
+index 0000000..a3f0ed3
+--- /dev/null
++++ b/tests/command.error.timestamp.test.js
+@@ -0,0 +1,19 @@
++import * as commander from '../index.js';
++import { test, describe } from 'node:test';
++import assert from 'node:assert/strict';
++
++describe('CommanderError timestamp', () => {
++  test('when CommanderError constructed then timestamp is set from Date.now()', (t) => {
++    t.mock.method(Date, 'now', () => 1234567890);
++    const err = new commander.CommanderError(1, 'code.test', 'message');
++    assert.equal(err.timestamp, 1234567890);
++  });
++
++  test('when InvalidArgumentError constructed then timestamp is a number within the call window', () => {
++    const before = Date.now();
++    const err = new commander.InvalidArgumentError('bad');
++    const after = Date.now();
++    assert.equal(typeof err.timestamp, 'number');
++    assert.ok(err.timestamp >= before && err.timestamp <= after);
++  });
++});
+diff --git a/typings/index.d.ts b/typings/index.d.ts
+index 1b33aaa..18c6e18 100644
+--- a/typings/index.d.ts
++++ b/typings/index.d.ts
+@@ -17,6 +17,7 @@ export class CommanderError extends Error {
+   exitCode: number;
+   message: string;
+   nestedError?: string;
++  timestamp: number;
+ 
+   /**
+    * Constructs the CommanderError class
+@@ -89,6 +90,11 @@ export class Argument {
+    * Make argument optional.
+    */
+   argOptional(): this;
++
++  /**
++   * Whether the argument is optional (not required).
++   */
++  isOptional(): boolean;
+ }
+ 
+ export class Option {

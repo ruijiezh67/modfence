@@ -1,0 +1,114 @@
+diff --git a/src/mistune/directives/image.py b/src/mistune/directives/image.py
+index aff0ad7..3e5705f 100644
+--- a/src/mistune/directives/image.py
++++ b/src/mistune/directives/image.py
+@@ -87,7 +87,8 @@ def render_block_image(
+ 
+     target = attrs.get("target")
+     if target:
+-        outer = "<a" + self.render_attrs({"class": _cls, "href": self.sanitize_url(target)}) + ">"
++        link_attrs = self.link_attrs({"class": _cls, "href": self.sanitize_url(target)})
++        outer = "<a" + self.render_attrs(link_attrs) + ">"
+         return outer + img + "</a>\n"
+     else:
+         return "<div" + self.render_attrs({"class": _cls}) + ">" + img + "</div>\n"
+diff --git a/src/mistune/renderers/html.py b/src/mistune/renderers/html.py
+index aa9fcf1..3ad99ec 100644
+--- a/src/mistune/renderers/html.py
++++ b/src/mistune/renderers/html.py
+@@ -11,6 +11,7 @@ class HTMLRenderer(BaseRenderer):
+     """A renderer for converting Markdown to HTML."""
+ 
+     _escape: bool
++    _nofollow: bool
+     _allow_harmful_protocols: Optional[Union[bool, Iterable[str]]]
+     NAME: ClassVar[Literal["html"]] = "html"
+     SAFE_PROTOCOLS: ClassVar[Tuple[str, ...]] = (
+@@ -35,10 +36,12 @@ class HTMLRenderer(BaseRenderer):
+         self,
+         escape: bool = True,
+         allow_harmful_protocols: Optional[Union[bool, Iterable[str]]] = None,
++        nofollow: bool = False,
+     ) -> None:
+         super(HTMLRenderer, self).__init__()
+         self._allow_harmful_protocols = allow_harmful_protocols
+         self._escape = escape
++        self._nofollow = nofollow
+ 
+     @property
+     def escape_enabled(self) -> bool:
+@@ -49,6 +52,21 @@ class HTMLRenderer(BaseRenderer):
+     def escape_enabled(self, enabled: bool) -> None:
+         self._escape = enabled
+ 
++    @property
++    def nofollow(self) -> bool:
++        """Whether every link gets ``rel="nofollow"``. Default is off."""
++        return self._nofollow
++
++    @nofollow.setter
++    def nofollow(self, enabled: bool) -> None:
++        self._nofollow = enabled
++
++    def link_attrs(self, attrs: Dict[str, object]) -> Dict[str, object]:
++        """Add ``rel="nofollow"`` to link attributes when nofollow is enabled."""
++        if self._nofollow:
++            attrs["rel"] = "nofollow"
++        return attrs
++
+     def escape_raw(self, value: str) -> str:
+         """Escape raw HTML when raw HTML output is disabled."""
+         if self.escape_enabled:
+@@ -127,7 +145,7 @@ class HTMLRenderer(BaseRenderer):
+         attrs: Dict[str, object] = {"href": self.sanitize_url(url)}
+         if title:
+             attrs["title"] = title
+-        return "<a" + self.render_attrs(attrs) + ">" + text + "</a>"
++        return "<a" + self.render_attrs(self.link_attrs(attrs)) + ">" + text + "</a>"
+ 
+     def image(self, text: str, url: str, title: Optional[str] = None) -> str:
+         alt = striptags(text)
+diff --git a/tests/test_renderers.py b/tests/test_renderers.py
+index 631902f..7341da9 100644
+--- a/tests/test_renderers.py
++++ b/tests/test_renderers.py
+@@ -312,6 +312,39 @@ class TestRendererListLineEndings(TestCase):
+                 self.assertEqual(reformat(expected.replace("\n", ending)), expected)
+ 
+ 
++class TestNofollow(TestCase):
++    def test_default_output_has_no_rel(self):
++        md = create_markdown(renderer=HTMLRenderer())
++        self.assertEqual(
++            md("[a](https://example.com)"),
++            '<p><a href="https://example.com">a</a></p>\n',
++        )
++
++    def test_nofollow_adds_rel_to_links(self):
++        md = create_markdown(renderer=HTMLRenderer(nofollow=True))
++        self.assertEqual(
++            md("[a](https://example.com \"t\")"),
++            '<p><a href="https://example.com" title="t" rel="nofollow">a</a></p>\n',
++        )
++
++    def test_nofollow_applies_to_autolinks(self):
++        md = create_markdown(renderer=HTMLRenderer(nofollow=True))
++        self.assertIn('rel="nofollow"', md("<https://example.com>"))
++
++    def test_nofollow_property(self):
++        renderer = HTMLRenderer()
++        self.assertFalse(renderer.nofollow)
++        renderer.nofollow = True
++        self.assertIn('rel="nofollow"', create_markdown(renderer=renderer)("[a](https://e.com)"))
++
++    def test_nofollow_on_image_directive_link(self):
++        md = create_markdown(renderer=HTMLRenderer(nofollow=True), plugins=["image"])
++        out = md("{% image src=\"https://e.com/a.png\" target=\"https://e.com\" %}")
++        self.assertIn('rel="nofollow"', out)
++        md_default = create_markdown(renderer=HTMLRenderer(), plugins=["image"])
++        self.assertNotIn("rel=", md_default("{% image src=\"https://e.com/a.png\" target=\"https://e.com\" %}"))
++
++
+ class TestRendererMethodRegistration(TestCase):
+     def test_registered_renderer_method(self):
+         renderer = HTMLRenderer(escape=False)

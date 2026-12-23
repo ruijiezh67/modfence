@@ -1,0 +1,26 @@
+diff --git a/qrcode/main.py b/qrcode/main.py
+index 9ff86a0..f7d6aa9 100644
+--- a/qrcode/main.py
++++ b/qrcode/main.py
+@@ -531,6 +531,21 @@ class QRCode(Generic[GenericImage]):
+ 
+         return code
+ 
++    def dark_ratio(self) -> float:
++        """
++        Return the fraction of dark modules, rounded to 3 decimal places.
++
++        The border is not counted: only the data modules in ``self.modules``
++        are used. If the matrix has not been built yet, ``make(fit=True)`` is
++        called first.
++        """
++        if self.data_cache is None:
++            self.make(fit=True)
++
++        total = len(self.modules) ** 2
++        dark = sum(1 for row in self.modules for module in row if module is True)
++        return round(dark / total, 3)
++
+     def active_with_neighbors(self, row: int, col: int) -> ActiveWithNeighbors:
+         context: list[bool] = []
+         for r in range(row - 1, row + 2):

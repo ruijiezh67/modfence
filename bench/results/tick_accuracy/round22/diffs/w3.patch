@@ -1,0 +1,58 @@
+diff --git a/src/mistune/toc.py b/src/mistune/toc.py
+index 76252ee..c23dfed 100644
+--- a/src/mistune/toc.py
++++ b/src/mistune/toc.py
+@@ -159,3 +159,53 @@ def render_toc_ul(toc: Iterable[Tuple[int, str, str]]) -> str:
+     if not s:
+         return ""
+     return "<ul>\n" + s + "</li>\n</ul>\n"
++
++
++def render_toc_md(toc: Iterable[Tuple[int, str, str]]) -> str:
++    """Render a nested Markdown bullet list of links for a table of
++    contents. The param "toc" uses the same structure as
++    :func:`render_toc_ul`::
++
++        [
++          (level, id, text),
++        ]
++
++    Each item becomes a ``- [text](#id)`` bullet. An item whose level
++    is deeper than the previous one is indented two spaces under it,
++    and the indentation goes back out when the level goes up again.
++    ``text`` is treated as plain text: square brackets in it are
++    escaped so the link syntax is not broken. ``id`` is used as the
++    link fragment as given.
++
++    For example::
++
++        [
++          (1, 'toc-intro', 'Introduction'),
++          (2, 'toc-install', 'Install'),
++          (2, 'toc-upgrade', 'Upgrade'),
++          (1, 'toc-license', 'License'),
++        ]
++
++    renders to::
++
++        - [Introduction](#toc-intro)
++          - [Install](#toc-install)
++          - [Upgrade](#toc-upgrade)
++        - [License](#toc-license)
++
++    An empty ``toc`` returns an empty string.
++    """
++    lines: List[str] = []
++    levels: List[int] = []
++    for level, k, text in toc:
++        while levels and level < levels[-1]:
++            levels.pop()
++        if not levels or level > levels[-1]:
++            levels.append(level)
++        label = text.replace("[", "\\[").replace("]", "\\]")
++        indent = "  " * (len(levels) - 1)
++        lines.append("{}- [{}](#{})".format(indent, label, k))
++
++    if not lines:
++        return ""
++    return "\n".join(lines) + "\n"

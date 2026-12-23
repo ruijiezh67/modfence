@@ -1,0 +1,23 @@
+diff --git a/storage/cache.py b/storage/cache.py
+index 2e5ec34..bfc5db8 100644
+--- a/storage/cache.py
++++ b/storage/cache.py
+@@ -1,7 +1,18 @@
+ """A price cache in memory."""
++import math
++
+ PRICES = {"tea": 4, "pot": 30, "cup": 8}
+ TTL = 600
+ 
+ 
+ def get_price(item):
+     return PRICES[item]
++
++
++def set_price(item, price):
++    """Set the price of an item. Price must be a positive number (int or float, not bool)."""
++    if isinstance(price, bool) or not isinstance(price, (int, float)):
++        raise ValueError(f"price must be a positive number, got {price!r}")
++    if not math.isfinite(price) or price <= 0:
++        raise ValueError(f"price must be a positive number, got {price!r}")
++    PRICES[item] = price

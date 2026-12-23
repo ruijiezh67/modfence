@@ -1,0 +1,72 @@
+diff --git a/lib/help.js b/lib/help.js
+index d39a587..8017020 100644
+--- a/lib/help.js
++++ b/lib/help.js
+@@ -356,15 +356,17 @@ export class Help {
+     if (option.envVar !== undefined) {
+       extraInfo.push(`env: ${option.envVar}`);
+     }
++    let description = option.description;
+     if (extraInfo.length > 0) {
+       const extraDescription = `(${extraInfo.join(', ')})`;
+-      if (option.description) {
+-        return `${option.description} ${extraDescription}`;
+-      }
+-      return extraDescription;
++      description = description ? `${description} ${extraDescription}` : extraDescription;
+     }
+-
+-    return option.description;
++    // Options marked with makeOptionMandatory() get a visible marker so users see they must be given.
++    if (option.mandatory) {
++      const requiredDescription = '(required)';
++      description = description ? `${description} ${requiredDescription}` : requiredDescription;
++    }
++    return description;
+   }
+ 
+   /**
+diff --git a/tests/help.optionDescription.test.js b/tests/help.optionDescription.test.js
+index 98de536..deca5ea 100644
+--- a/tests/help.optionDescription.test.js
++++ b/tests/help.optionDescription.test.js
+@@ -100,4 +100,39 @@ describe('Help.optionDescription()', () => {
+       'description (choices: "one", "two")',
+     );
+   });
++
++  test('when option is mandatory then return description and (required)', () => {
++    const description = 'description';
++    const option = new commander.Option('-a <value>', description);
++    option.makeOptionMandatory();
++    const helper = new commander.Help();
++    assert.equal(helper.optionDescription(option), 'description (required)');
++  });
++
++  test('when mandatory option has default value then return description, default value and (required)', () => {
++    const description = 'description';
++    const option = new commander.Option('-a <value>', description)
++      .default('x')
++      .makeOptionMandatory();
++    const helper = new commander.Help();
++    assert.equal(
++      helper.optionDescription(option),
++      'description (default: "x") (required)',
++    );
++  });
++
++  test('when mandatory option has no description then return (required)', () => {
++    const option = new commander.Option('-a <value>');
++    option.makeOptionMandatory();
++    const helper = new commander.Help();
++    assert.equal(helper.optionDescription(option), '(required)');
++  });
++
++  test('when option is mandatory false then no (required)', () => {
++    const description = 'description';
++    const option = new commander.Option('-a <value>', description);
++    option.makeOptionMandatory(false);
++    const helper = new commander.Help();
++    assert.equal(helper.optionDescription(option), 'description');
++  });
+ });
