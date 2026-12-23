@@ -2179,7 +2179,7 @@ class ObjectiveTest(unittest.TestCase):
         self.assertEqual(asks("checkout should return a breakdown, e.g. checkout(['tea', 'cup']) -> {'total': 12, 'count': 2}. Keep total and count exactly as they are now."),
                          ["checkout should return a breakdown, e.g. checkout(['tea', 'cup']) -> {'total': 12, 'count': 2}", "Keep total"])  # a fragment the band leaves alone
         self.assertEqual(asks("Need a summary for logs:\n```python\nqr = QRCode()\nprint(qr.summary())\n```\nAdd summary() to QRCode."),
-                         ["Add summary() to QRCode"])
+                         ["Need a summary for logs", "Add summary() to QRCode"])
         self.assertEqual(asks("check_version should accept '5'. It must still raise ValueError, and test_util.py has to keep passing."),
                          ["check_version should accept '5'"])
         from modfence.objective import named_in
@@ -2202,6 +2202,9 @@ class ObjectiveTest(unittest.TestCase):
         # round 25
         self.assertEqual(named_in("When it's set, strip whitespace before any argParser runs"), set())
         self.assertEqual(asks("printing a QRCode just shows <object at 0x1> which tells me nothing - pls add a __repr__"), ["pls add a __repr__"])
+        # round 26: a situation sentence before the ask; an ask ending in a colon before a code block
+        self.assertEqual(asks("The toc ids are toc_1, toc_2, which makes ugly URLs. I'd like a slug alternative in toc.py:\n```python\nx()\n```"),
+                         ["I'd like a slug alternative in toc.py"])
 
         self.assertEqual(named_in("remove the purge_tables method from TinyDB"), {"purge_tables"}, "round 3 t12 still needs purge_tables")
 

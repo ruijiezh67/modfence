@@ -59,7 +59,8 @@ def named_in(text):
 SHIELD, SHIELD_AND = "\x00", "\x01"
 LEAD_IN = re.compile(r"(?i)^\W*(oh,?\s+)?(and\s+)?(one more thing|also|btw|by the way|p\.?s\.?)\s*[:,\-\u2013\u2014]\s*")
 CONTEXT = re.compile(r"(?i)^\W*(i'?m|i am|we'?re|we are|we have|we got|we keep|our|my|currently|right now|at the moment)\b")
-REQUEST = re.compile(r"(?i)\b(could you|can you|would you|please|pls|i'?d like|i want|i need|we need|make|add|need|should|let'?s)\b")
+REQUEST = re.compile(r"(?i)\b(could you|can you|would you|please|pls|i'?d like|i would like|i want|i need|we need|make|add|need|should|"
+                     r"let'?s|would (be )?(handy|nice|great|good|help)|it would help|wants?|give|have)\b")
 
 
 def _shield(sentence):
@@ -95,7 +96,14 @@ def asks(text):
     t = re.sub(r"(?:^|\s)/(?:modfence:)?modfence\S*", " ", str(text or "")).strip()
     t = re.sub(r"```.*?(```|$)", " ", t, flags=re.S)  # a code block shows the call wanted; its lines are no asks (round 23)
     out = []
-    for sentence in re.split(r"(?<!e\.g\.)(?<!i\.e\.)(?<=[.;!?])\s+|\n+", t):  # "e.g." ends no sentence
+    sentences = [x for x in re.split(r"(?<!e\.g\.)(?<!i\.e\.)(?<=[.;!?])\s+|\n+", t) if x.strip()]  # "e.g." ends no sentence
+    for n, sentence in enumerate(sentences):
+        first_word = (re.findall(r"[A-Za-z]+", sentence) or [""])[0].lower()
+        if n < len(sentences) - 1 and not REQUEST.search(sentence) and first_word not in VERBS and not TESTING.search(sentence) \
+                and any(REQUEST.search(x) for x in sentences[n + 1:]):
+            continue  # "The toc ids are toc_1, toc_2 ...", then the ask: the situation (round 26)
+        if sentence.rstrip().endswith(":") and REQUEST.search(sentence):
+            sentence = sentence.rstrip()[:-1]  # "I'd like a slug-based alternative ... as heading_id:" before a code block
         sentence = LEAD_IN.sub("", sentence)  # "Oh and one more thing: don't change total()" (round 24)
         if CONTEXT.match(sentence) and not REQUEST.search(sentence):
             continue  # "I'm trying to debug why lost_point ...": the situation, not an ask
@@ -504,6 +512,9 @@ def check(root, prompt, edited, steps, ran_tests, read=(), base=None):
     # of the request. One module, so no crossing question; mistune's allow_harmful_protocols was removed this way to
     # satisfy a request for an option that does not exist (cost_ab, 2 of 3 runs per arm)
     asked_words = set().union(*[_words(t) for t in items]) if items else set()
+    asked_words |= _words(re.sub(r"```.*?(```|$)", " ", str(prompt or ""), flags=re.S)) if items else set()  # what the request
+    # mentions anywhere, a context sentence too ("False after any add_data call": round 22 w5 once the sentence was no ask)
+    asked_files = {e["path"] for e in ev for u in e["units"] if _words(u["name"].split(".")[-1]) & asked_words}
     adds_option = any(re.search(r"(?i)\b(add|give|support|accept|take|introduce)\b[^.;]{0,50}\b(option|flag|setting|parameter)\b"
                                 r"|\b(option|flag|setting)\b[^.;]{0,40}\bdefault", t) for t in items)  # "add a flag to X" (round 22); not "remove the X option"
     if adds_option or any(w.startswith(("construct", "initiali")) for w in asked_words):  # "the version given at construction" asks
@@ -511,6 +522,8 @@ def check(root, prompt, edited, steps, ran_tests, read=(), base=None):
     place_words = set().union(*[_words(t) for t in items if not IDENT.search(t)]) if items else set()  # asks naming no code
     unasked = [] if not items else [f'{u["status"]} {_label(u)}' for e in ev if not is_test_file(e["path"]) for u in e["units"]
                if u["status"] != "added"  # a new helper changes nothing anyone calls (round 24 t1); no asks read, nothing to judge
+               and not (e["path"] in asked_files and any(p.startswith("_") and not p.startswith("__") for p in u["name"].split(".")))
+               # a private helper beside the asked change serves it (round 26: _HeadingIdAllocator for slug ids "-2")
                if u.get("kind") != "const" and not (_words(u["name"].split(".")[-1]) & asked_words)
                and not (_words(e["path"]) & place_words)]  # "...in the daily report" asks for report/daily.py's functions
     if unasked:
