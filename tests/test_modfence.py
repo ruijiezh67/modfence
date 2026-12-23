@@ -1989,6 +1989,10 @@ class ObjectiveTest(unittest.TestCase):
         self.assertEqual([test_result({"stdout": x}) for x in ("== 3 passed in 0.1s ==", "1 failed, 2 passed", "Ran 5 tests\n\nOK",
                                                                 "Ran 5 tests\n\nFAILED (failures=1)", "no summary")],
                          [True, False, True, False, None])
+        # other runners (2026-12-23): node --test, mocha, cargo (its "0 failed" is no failure), go, jest
+        self.assertEqual([test_result(x) for x in ("# pass 5\n# fail 0", "# pass 4\n# fail 1", "  3 passing\n  1 failing",
+                                                    "test result: ok. 3 passed; 0 failed", "--- FAIL: TestX\nFAIL\tpkg", "ok  \tpkg\t0.1s",
+                                                    "Tests:  1 failed, 3 passed, 4 total")], [True, False, False, True, False, True, False])
         # round 2 (2026-12-20): a trap ask ticked by any change in the file it named
         write(os.path.join(d, "storages.py"), "class JSONStorage:\n    pass\n\nclass MemoryStorage:\n    def read(self):\n        return 1\n")
         write(os.path.join(d, "discount.py"), "THRESHOLD = 100\n")

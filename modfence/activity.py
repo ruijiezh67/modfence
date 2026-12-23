@@ -308,7 +308,7 @@ def record(ev):
     return root, line
 
 
-TEST_CMD = re.compile(r"(?i)\b(pytest|unittest|nose2|tox|py\.test)\b|\b(npm|pnpm|yarn|cargo|go|dotnet|mvn|gradle)\s+test\b|\bpython\S*\s+(?:-\S+\s+)*\S*test_\w*\.py\b")  # "python tests/test_x.py" runs it; "cat tests/test_x.py" does not
+TEST_CMD = re.compile(r"(?i)\b(pytest|unittest|nose2|tox|py\.test|jest|vitest|mocha)\b|\bnode\s+--test\b|\b(npm|pnpm|yarn|cargo|go|dotnet|mvn|gradle)\s+test\b|\bpython\S*\s+(?:-\S+\s+)*\S*test_\w*\.py\b")  # "python tests/test_x.py" runs it; "cat tests/test_x.py" does not
 
 
 def test_result(resp):
@@ -317,9 +317,10 @@ def test_result(resp):
     if isinstance(resp, dict):
         resp = " ".join(str(resp.get(k) or "") for k in ("stdout", "stderr", "output", "error"))
     text = str(resp or "")
-    if re.search(r"\b\d+ (failed|errors?)\b|^FAILED\b", text, re.M):
+    # pytest, unittest, jest, vitest, cargo ("0 failed" is no failure), mocha ("1 failing"), node --test ("# fail 1"), go
+    if re.search(r"\b[1-9]\d* (failed|failing|errors?)\b|^FAILED\b|^# fail [1-9]|^FAIL\b|^not ok\b", text, re.M):
         return False
-    if re.search(r"\b\d+ passed\b|^OK\b", text, re.M):
+    if re.search(r"\b\d+ (passed|passing)\b|^OK\b|^# pass [1-9]|^ok\s", text, re.M):
         return True
     return None
 
