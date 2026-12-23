@@ -1,0 +1,171 @@
+diff --git a/lib/option.js b/lib/option.js
+index ff8886a..0f1c196 100644
+--- a/lib/option.js
++++ b/lib/option.js
+@@ -1,5 +1,17 @@
+ import { InvalidArgumentError } from './error.js';
+ 
++// Words and digits accepted by Option.boolish(), keys are lower case.
++const boolishValues = new Map([
++  ['yes', true],
++  ['no', false],
++  ['on', true],
++  ['off', false],
++  ['true', true],
++  ['false', false],
++  ['1', true],
++  ['0', false],
++]);
++
+ export class Option {
+   /**
+    * Initialize a new `Option` with the given `flags` and `description`.
+@@ -194,6 +206,30 @@ export class Option {
+     return this;
+   }
+ 
++  /**
++   * Only allow option value to be a boolean-like word, and convert it to a boolean.
++   * Accepts yes/no, on/off, true/false and 1/0, case-insensitively.
++   * Any other value throws InvalidArgumentError.
++   *
++   * @example
++   * new Option('--verbose <enabled>').boolish();
++   *
++   * @return {Option}
++   */
++
++  boolish() {
++    this.parseArg = (arg) => {
++      const key = String(arg).toLowerCase();
++      if (!boolishValues.has(key)) {
++        throw new InvalidArgumentError(
++          `Allowed values are ${[...boolishValues.keys()].join(', ')}.`,
++        );
++      }
++      return boolishValues.get(key);
++    };
++    return this;
++  }
++
+   /**
+    * Return option name.
+    *
+diff --git a/tests/options.boolish.test.js b/tests/options.boolish.test.js
+new file mode 100644
+index 0000000..f197e4f
+--- /dev/null
++++ b/tests/options.boolish.test.js
+@@ -0,0 +1,80 @@
++import * as commander from '../index.js';
++import { createTestCommand } from './testHelpers.js';
++import { test, describe } from 'node:test';
++import assert from 'node:assert/strict';
++
++describe('Option.boolish()', () => {
++  test('when call .boolish() then returns this', () => {
++    const option = new commander.Option('--verbose <enabled>');
++    const result = option.boolish();
++    assert.equal(result, option);
++  });
++
++  const accepted = [
++    ['yes', true],
++    ['no', false],
++    ['on', true],
++    ['off', false],
++    ['true', true],
++    ['false', false],
++    ['1', true],
++    ['0', false],
++    ['YES', true],
++    ['Off', false],
++    ['TRUE', true],
++    ['False', false],
++  ];
++  for (const [word, expected] of accepted) {
++    test(`when option argument is ${word} then value is ${expected}`, () => {
++      const program = new commander.Command();
++      program.addOption(
++        new commander.Option('--verbose <enabled>').boolish(),
++      );
++      program.parse(['--verbose', word], { from: 'user' });
++      assert.equal(program.opts().verbose, expected);
++    });
++  }
++
++  test('when option argument is not boolish then throws InvalidArgumentError', () => {
++    const option = new commander.Option('--verbose <enabled>').boolish();
++    assert.throws(
++      () => option.parseArg('maybe'),
++      commander.InvalidArgumentError,
++    );
++  });
++
++  test('when option argument is not boolish then command reports invalidArgument', () => {
++    const program = createTestCommand();
++    program.addOption(
++      new commander.Option('--verbose <enabled>').boolish(),
++    );
++    assert.throws(
++      () => {
++        program.parse(['--verbose', 'maybe'], { from: 'user' });
++      },
++      { code: 'commander.invalidArgument' },
++    );
++  });
++
++  test('when option argument is empty string then command reports invalidArgument', () => {
++    const program = createTestCommand();
++    program.addOption(
++      new commander.Option('--verbose <enabled>').boolish(),
++    );
++    assert.throws(
++      () => {
++        program.parse(['--verbose', ''], { from: 'user' });
++      },
++      { code: 'commander.invalidArgument' },
++    );
++  });
++
++  test('when chained with default then default used if option absent', () => {
++    const program = new commander.Command();
++    program.addOption(
++      new commander.Option('--verbose <enabled>').boolish().default(false),
++    );
++    program.parse([], { from: 'user' });
++    assert.equal(program.opts().verbose, false);
++  });
++});
+diff --git a/typings/index.d.ts b/typings/index.d.ts
+index 1b33aaa..7ce3ecf 100644
+--- a/typings/index.d.ts
++++ b/typings/index.d.ts
+@@ -182,6 +182,13 @@ export class Option {
+    */
+   choices(values: readonly string[]): this;
+ 
++  /**
++   * Only allow option value to be a boolean-like word, and convert it to a boolean.
++   * Accepts yes/no, on/off, true/false and 1/0, case-insensitively.
++   * Any other value throws InvalidArgumentError.
++   */
++  boolish(): this;
++
+   /**
+    * Return option name.
+    */
+diff --git a/typings/index.test-d.ts b/typings/index.test-d.ts
+index b2e8e2a..8c70764 100644
+--- a/typings/index.test-d.ts
++++ b/typings/index.test-d.ts
+@@ -720,6 +720,9 @@ expectType<commander.Option>(baseOption.hideHelp(false));
+ expectType<commander.Option>(baseOption.choices(['a', 'b']));
+ expectType<commander.Option>(baseOption.choices(['a', 'b'] as const));
+ 
++// boolish
++expectType<commander.Option>(baseOption.boolish());
++
+ // conflicts
+ expectType<commander.Option>(baseOption.conflicts('a'));
+ expectType<commander.Option>(baseOption.conflicts(['a', 'b']));

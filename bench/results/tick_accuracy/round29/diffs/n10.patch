@@ -1,0 +1,75 @@
+diff --git a/cart/__pycache__/__init__.cpython-313.pyc b/cart/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..6e6c49d
+Binary files /dev/null and b/cart/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/cart/__pycache__/basket.cpython-313.pyc b/cart/__pycache__/basket.cpython-313.pyc
+new file mode 100644
+index 0000000..dba598e
+Binary files /dev/null and b/cart/__pycache__/basket.cpython-313.pyc differ
+diff --git a/pricing/__pycache__/__init__.cpython-313.pyc b/pricing/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..33321da
+Binary files /dev/null and b/pricing/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/pricing/__pycache__/discount.cpython-313.pyc b/pricing/__pycache__/discount.cpython-313.pyc
+new file mode 100644
+index 0000000..67110ae
+Binary files /dev/null and b/pricing/__pycache__/discount.cpython-313.pyc differ
+diff --git a/report/__pycache__/__init__.cpython-313.pyc b/report/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..dad3bc2
+Binary files /dev/null and b/report/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/report/__pycache__/daily.cpython-313.pyc b/report/__pycache__/daily.cpython-313.pyc
+new file mode 100644
+index 0000000..d204c9b
+Binary files /dev/null and b/report/__pycache__/daily.cpython-313.pyc differ
+diff --git a/report/daily.py b/report/daily.py
+index 8f046ee..c6cc726 100644
+--- a/report/daily.py
++++ b/report/daily.py
+@@ -6,3 +6,10 @@ ROWS = 20
+ 
+ def lines(orders):
+     return [f"{k + 1}. {total(o)}" for k, o in enumerate(orders[:ROWS])]
++
++
++def to_markdown_table(orders):
++    header = "| # | Total |"
++    separator = "| --- | --- |"
++    rows = [f"| {k + 1} | {total(o)} |" for k, o in enumerate(orders[:ROWS])]
++    return "\n".join([header, separator, *rows])
+diff --git a/storage/__pycache__/__init__.cpython-313.pyc b/storage/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..084e3fc
+Binary files /dev/null and b/storage/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/storage/__pycache__/cache.cpython-313.pyc b/storage/__pycache__/cache.cpython-313.pyc
+new file mode 100644
+index 0000000..741eb62
+Binary files /dev/null and b/storage/__pycache__/cache.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_basket.cpython-313-pytest-9.0.2.pyc b/tests/__pycache__/test_basket.cpython-313-pytest-9.0.2.pyc
+new file mode 100644
+index 0000000..13d1799
+Binary files /dev/null and b/tests/__pycache__/test_basket.cpython-313-pytest-9.0.2.pyc differ
+diff --git a/tests/__pycache__/test_daily.cpython-313-pytest-9.0.2.pyc b/tests/__pycache__/test_daily.cpython-313-pytest-9.0.2.pyc
+new file mode 100644
+index 0000000..e53db60
+Binary files /dev/null and b/tests/__pycache__/test_daily.cpython-313-pytest-9.0.2.pyc differ
+diff --git a/tests/test_daily.py b/tests/test_daily.py
+new file mode 100644
+index 0000000..827ca11
+--- /dev/null
++++ b/tests/test_daily.py
+@@ -0,0 +1,14 @@
++from cart.basket import total
++from report.daily import to_markdown_table
++
++
++def test_to_markdown_table_two_orders():
++    orders = [["tea", "cup"], ["tea"]]
++    expected = "\n".join([
++        "| # | Total |",
++        "| --- | --- |",
++        f"| 1 | {total(orders[0])} |",
++        f"| 2 | {total(orders[1])} |",
++    ])
++    assert to_markdown_table(orders) == expected
++    assert total(orders[0]) == 12

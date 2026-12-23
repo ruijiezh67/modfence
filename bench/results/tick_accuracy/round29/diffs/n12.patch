@@ -1,0 +1,21 @@
+diff --git a/qrcode/util.py b/qrcode/util.py
+index 2681423..076ce59 100644
+--- a/qrcode/util.py
++++ b/qrcode/util.py
+@@ -477,6 +477,16 @@ class BitBuffer:
+         self.buffer: list[int] = []
+         self.length = 0
+ 
++    @classmethod
++    def from_bits(cls, bits: str):
++        """Build a buffer holding the given '0'/'1' characters, in order."""
++        buffer = cls()
++        for ch in bits:
++            if ch not in "01":
++                raise ValueError(f"Invalid bit character {ch!r}; expected '0' or '1'")
++            buffer.put_bit(ch == "1")
++        return buffer
++
+     def __repr__(self):
+         return ".".join([str(n) for n in self.buffer])
+ 

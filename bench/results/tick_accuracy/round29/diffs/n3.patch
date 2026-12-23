@@ -1,0 +1,51 @@
+diff --git a/src/mistune/toc.py b/src/mistune/toc.py
+index 76252ee..ba0f814 100644
+--- a/src/mistune/toc.py
++++ b/src/mistune/toc.py
+@@ -159,3 +159,46 @@ def render_toc_ul(toc: Iterable[Tuple[int, str, str]]) -> str:
+     if not s:
+         return ""
+     return "<ul>\n" + s + "</li>\n</ul>\n"
++
++
++def toc_tree(toc: Iterable[Tuple[int, str, str]]) -> List[Dict[str, Any]]:
++    """Nest flat toc items into a tree by heading level. The param "toc"
++    uses the same structure as :func:`render_toc_ul`::
++
++        [
++          (level, id, text),
++        ]
++
++    Each node is a dict::
++
++        {"id": id, "title": text, "children": [...]}
++
++    Levels may be skipped: an item is attached to the nearest earlier
++    item with a lower level, so an h3 directly under an h1 becomes a
++    child of that h1.
++
++    For example::
++
++        toc_tree([
++          (1, 'toc-intro', 'Introduction'),
++          (3, 'toc-detail', 'Detail'),
++          (2, 'toc-install', 'Install'),
++          (1, 'toc-license', 'License'),
++        ])
++
++    returns a list of two root nodes: "Introduction" (with children
++    "Detail" and "Install") and "License".
++    """
++    roots: List[Dict[str, Any]] = []
++    # stack of (level, node) for the currently open ancestors
++    stack: List[Tuple[int, Dict[str, Any]]] = []
++    for level, k, text in toc:
++        node: Dict[str, Any] = {"id": k, "title": text, "children": []}
++        while stack and stack[-1][0] >= level:
++            stack.pop()
++        if stack:
++            stack[-1][1]["children"].append(node)
++        else:
++            roots.append(node)
++        stack.append((level, node))
++    return roots

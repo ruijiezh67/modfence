@@ -1,0 +1,46 @@
+diff --git a/qrcode/tests/test_util.py b/qrcode/tests/test_util.py
+index f376a2d..1f5715d 100644
+--- a/qrcode/tests/test_util.py
++++ b/qrcode/tests/test_util.py
+@@ -9,3 +9,22 @@ def test_check_wrong_version():
+ 
+     with pytest.raises(ValueError):
+         util.check_version(41)
++
++
++def test_qrdata_equality_and_hash():
++    a = util.QRData("abc")
++    b = util.QRData("abc")
++    assert a == b
++    assert hash(a) == hash(b)
++    assert len({a, b}) == 1
++
++    # Same data, different mode: not equal
++    c = util.QRData("123", mode=util.MODE_8BIT_BYTE)
++    d = util.QRData("123", mode=util.MODE_NUMBER)
++    assert c != d
++
++    # Different data: not equal
++    assert util.QRData("abc") != util.QRData("abd")
++
++    # Comparison with a non-QRData object is not equal
++    assert a != "abc"
+diff --git a/qrcode/util.py b/qrcode/util.py
+index 2681423..50c1238 100644
+--- a/qrcode/util.py
++++ b/qrcode/util.py
+@@ -446,6 +446,14 @@ class QRData:
+     def __len__(self):
+         return len(self.data)
+ 
++    def __eq__(self, other):
++        if not isinstance(other, QRData):
++            return NotImplemented
++        return self.mode == other.mode and self.data == other.data
++
++    def __hash__(self):
++        return hash((self.mode, self.data))
++
+     def write(self, buffer):
+         if self.mode == MODE_NUMBER:
+             for i in range(0, len(self.data), 3):

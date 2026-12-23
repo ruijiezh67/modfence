@@ -1,0 +1,25 @@
+diff --git a/src/mistune/renderers/markdown.py b/src/mistune/renderers/markdown.py
+index 9498cc0..c95d955 100644
+--- a/src/mistune/renderers/markdown.py
++++ b/src/mistune/renderers/markdown.py
+@@ -20,6 +20,11 @@ class MarkdownRenderer(BaseRenderer):
+ 
+     NAME = "markdown"
+ 
++    def __init__(self, hr_marker: str = "***") -> None:
++        super(MarkdownRenderer, self).__init__()
++        #: the characters written for a thematic break, e.g. "***" or "---"
++        self._hr_marker = hr_marker
++
+     def __call__(self, tokens: Iterable[Dict[str, Any]], state: BlockState) -> str:
+         tokens = list(tokens)
+         leading = ""
+@@ -157,7 +162,7 @@ class MarkdownRenderer(BaseRenderer):
+         return marker + " " + text + "\n\n"
+ 
+     def thematic_break(self, token: Dict[str, Any], state: BlockState) -> str:
+-        return "***\n\n"
++        return self._hr_marker + "\n\n"
+ 
+     def block_text(self, token: Dict[str, Any], state: BlockState) -> str:
+         return _escape_block_prefix(self.render_children(token, state)) + "\n"

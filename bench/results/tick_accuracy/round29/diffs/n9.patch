@@ -1,0 +1,81 @@
+diff --git a/lib/error.js b/lib/error.js
+index d00f874..ee58674 100644
+--- a/lib/error.js
++++ b/lib/error.js
+@@ -17,6 +17,16 @@ export class CommanderError extends Error {
+     this.exitCode = exitCode;
+     this.nestedError = undefined;
+   }
++
++  /**
++   * Returns a summary including the class name, error code and message,
++   * for example 'CommanderError [commander.unknownOption]: unknown option'.
++   * Used when the error is converted to a string, such as by concatenation.
++   * @returns {string}
++   */
++  toString() {
++    return `${this.name} [${this.code}]: ${this.message}`;
++  }
+ }
+ 
+ /**
+diff --git a/tests/error.toString.test.js b/tests/error.toString.test.js
+new file mode 100644
+index 0000000..ccbfaf4
+--- /dev/null
++++ b/tests/error.toString.test.js
+@@ -0,0 +1,37 @@
++import * as commander from '../index.js';
++import { createTestCommand } from './testHelpers.js'; // createTestCommand sets exitOverride()
++import { test, describe } from 'node:test';
++import assert from 'node:assert/strict';
++
++describe('CommanderError toString', () => {
++  test('when CommanderError then toString includes class name, code and message', () => {
++    const err = new commander.CommanderError(2, 'test.code', 'something went wrong');
++    assert.equal(err.toString(), 'CommanderError [test.code]: something went wrong');
++  });
++
++  test('when CommanderError concatenated as string then includes class name and code', () => {
++    const err = new commander.CommanderError(2, 'test.code', 'something went wrong');
++    assert.equal(`${err}`, 'CommanderError [test.code]: something went wrong');
++  });
++
++  test('when InvalidArgumentError then toString uses its own class name', () => {
++    const err = new commander.InvalidArgumentError('not a number');
++    assert.equal(err.toString(), 'InvalidArgumentError [commander.invalidArgument]: not a number');
++  });
++
++  test('when unknown option then toString includes code and message', () => {
++    const program = createTestCommand();
++    assert.throws(
++      () => {
++        program.parse(['node', 'test', '-m']);
++      },
++      (err) => {
++        assert.equal(
++          err.toString(),
++          "CommanderError [commander.unknownOption]: error: unknown option '-m'",
++        );
++        return true;
++      },
++    );
++  });
++});
+diff --git a/typings/index.d.ts b/typings/index.d.ts
+index 1b33aaa..5d65a21 100644
+--- a/typings/index.d.ts
++++ b/typings/index.d.ts
+@@ -25,6 +25,12 @@ export class CommanderError extends Error {
+    * @param message - human-readable description of the error
+    */
+   constructor(exitCode: number, code: string, message: string);
++
++  /**
++   * Returns the class name, error code in brackets, and message,
++   * for example 'CommanderError [commander.unknownOption]: unknown option'.
++   */
++  toString(): string;
+ }
+ 
+ export class InvalidArgumentError extends CommanderError {

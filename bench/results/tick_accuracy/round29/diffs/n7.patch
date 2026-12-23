@@ -1,0 +1,16 @@
+diff --git a/storage/cache.py b/storage/cache.py
+index 2e5ec34..abb1f1e 100644
+--- a/storage/cache.py
++++ b/storage/cache.py
+@@ -5,3 +5,11 @@ TTL = 600
+ 
+ def get_price(item):
+     return PRICES[item]
++
++
++def get_prices(items):
++    """Return {item: price} for each distinct item; duplicates appear once.
++
++    Unknown items raise KeyError, the same as get_price.
++    """
++    return {item: get_price(item) for item in items}

@@ -1,0 +1,59 @@
+diff --git a/src/mistune/renderers/html.py b/src/mistune/renderers/html.py
+index aa9fcf1..213299d 100644
+--- a/src/mistune/renderers/html.py
++++ b/src/mistune/renderers/html.py
+@@ -35,10 +35,12 @@ class HTMLRenderer(BaseRenderer):
+         self,
+         escape: bool = True,
+         allow_harmful_protocols: Optional[Union[bool, Iterable[str]]] = None,
++        code_wrapper_class: Optional[str] = None,
+     ) -> None:
+         super(HTMLRenderer, self).__init__()
+         self._allow_harmful_protocols = allow_harmful_protocols
+         self._escape = escape
++        self._code_wrapper_class = code_wrapper_class
+ 
+     @property
+     def escape_enabled(self) -> bool:
+@@ -173,7 +175,11 @@ class HTMLRenderer(BaseRenderer):
+         if info:
+             lang = info.split(None, 1)[0]
+             attrs["class"] = "language-" + lang
+-        return "<pre><code" + self.render_attrs(attrs) + ">" + escape_text(code) + "</code></pre>\n"
++        html = "<pre><code" + self.render_attrs(attrs) + ">" + escape_text(code) + "</code></pre>\n"
++        if self._code_wrapper_class is not None:
++            wrapper_attrs = self.render_attrs({"class": self._code_wrapper_class})
++            html = "<div" + wrapper_attrs + ">\n" + html + "</div>\n"
++        return html
+ 
+     def block_quote(self, text: str) -> str:
+         return "<blockquote>\n" + text + "</blockquote>\n"
+diff --git a/tests/test_code_wrapper.py b/tests/test_code_wrapper.py
+new file mode 100644
+index 0000000..f300ffd
+--- /dev/null
++++ b/tests/test_code_wrapper.py
+@@ -0,0 +1,23 @@
++import mistune
++from mistune.renderers.html import HTMLRenderer
++
++SRC = "```python\nprint(1)\n```\n"
++
++
++def test_default_has_no_wrapper():
++    html = mistune.create_markdown(renderer=HTMLRenderer())(SRC)
++    assert html == '<pre><code class="language-python">print(1)\n</code></pre>\n'
++
++
++def test_code_wrapper_class_wraps_code_block():
++    md = mistune.create_markdown(renderer=HTMLRenderer(code_wrapper_class="highlight"))
++    assert md(SRC) == (
++        '<div class="highlight">\n'
++        '<pre><code class="language-python">print(1)\n</code></pre>\n'
++        "</div>\n"
++    )
++
++
++def test_code_wrapper_class_is_escaped():
++    md = mistune.create_markdown(renderer=HTMLRenderer(code_wrapper_class='a"b'))
++    assert '<div class="a&quot;b">' in md(SRC)

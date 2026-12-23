@@ -1,0 +1,83 @@
+diff --git a/lib/option.js b/lib/option.js
+index ff8886a..0746cd0 100644
+--- a/lib/option.js
++++ b/lib/option.js
+@@ -194,6 +194,22 @@ export class Option {
+     return this;
+   }
+ 
++  /**
++   * Split the option value into an array of strings using the separator.
++   * Defaults to ','.
++   *
++   * @example
++   * new Option('--tags <list>').split(); // --tags a,b,c gives ['a', 'b', 'c']
++   *
++   * @param {string} [sep=',']
++   * @return {Option}
++   */
++
++  split(sep = ',') {
++    this.parseArg = (arg) => arg.split(sep);
++    return this;
++  }
++
+   /**
+    * Return option name.
+    *
+diff --git a/tests/option.split.test.js b/tests/option.split.test.js
+new file mode 100644
+index 0000000..b83d45f
+--- /dev/null
++++ b/tests/option.split.test.js
+@@ -0,0 +1,33 @@
++import * as commander from '../index.js';
++import { createTestCommand } from './testHelpers.js';
++import { test, describe } from 'node:test';
++import assert from 'node:assert/strict';
++
++describe('Option.split()', () => {
++  test('when default separator then splits on comma into array', () => {
++    const program = createTestCommand();
++    program.addOption(new commander.Option('--tags <list>').split());
++    program.parse(['--tags', 'a,b,c'], { from: 'user' });
++    assert.deepEqual(program.opts().tags, ['a', 'b', 'c']);
++  });
++
++  test('when custom separator then splits on separator', () => {
++    const program = createTestCommand();
++    program.addOption(new commander.Option('--tags <list>').split(';'));
++    program.parse(['--tags', 'a;b;c'], { from: 'user' });
++    assert.deepEqual(program.opts().tags, ['a', 'b', 'c']);
++  });
++
++  test('when single value then array with one element', () => {
++    const program = createTestCommand();
++    program.addOption(new commander.Option('--tags <list>').split());
++    program.parse(['--tags', 'a'], { from: 'user' });
++    assert.deepEqual(program.opts().tags, ['a']);
++  });
++
++  test('when call .split() then returns this', () => {
++    const option = new commander.Option('--tags <list>');
++    const result = option.split();
++    assert.equal(result, option);
++  });
++});
+diff --git a/typings/index.d.ts b/typings/index.d.ts
+index 1b33aaa..95b8fb6 100644
+--- a/typings/index.d.ts
++++ b/typings/index.d.ts
+@@ -182,6 +182,12 @@ export class Option {
+    */
+   choices(values: readonly string[]): this;
+ 
++  /**
++   * Split the option value into an array of strings using the separator.
++   * Defaults to ','.
++   */
++  split(sep?: string): this;
++
+   /**
+    * Return option name.
+    */
