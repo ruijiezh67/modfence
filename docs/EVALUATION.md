@@ -328,7 +328,8 @@ What the rounds did show:
   call 246 -> 81 ms where nobody follows the project and 305 -> 171 ms where modfence follows it; before an edit
   another 324 -> 193 ms. On each prompt (synchronous) 726 -> 321 ms where nobody follows and about 570 -> 452 ms
   where modfence follows, and at each stop 278 -> 169 ms, once the page wrote its port to a file instead of being
-  probed for (a port nobody holds answers only by a 0.2 s timeout on Windows).
+  probed for (a port nobody holds answers only by a 0.2 s timeout on Windows). Before an edit in a project with no
+  modfence state at all, 208 -> 103 ms (the guard leaves at once), and the mod no longer starts Python there.
 - **A pointer can mislead.** The "likely start" listed functions that scored close to the right one, and the agent
   searched them (one extra turn); it is now ranked by word rarity (28991a2). In rich r1 the first module (styling, from
   the words "style" and "background") still sent the agent to style.py before console.py.

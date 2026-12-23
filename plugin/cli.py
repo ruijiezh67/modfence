@@ -78,9 +78,30 @@ def followed(raw):
             d = up
     return False
 
+def untouched(raw):
+    """Before an edit: is no modfence state anywhere above the file or the session (no .modfence, .mod or MODULES.md,
+    and no worktree whose main checkout might have them)? Then the guard has nothing to keep, ask or deny. Unreadable
+    input is never untouched: the guard denies it."""
+    if not raw.lstrip().startswith("{"):
+        return False
+    starts = [os.path.dirname(p) for k in ("file_path", "notebook_path") for p in strings(raw, k) if os.path.isabs(p)]
+    for d in starts + (list(strings(raw, "cwd")) or [os.getcwd()]):
+        d = os.path.abspath(d)
+        while True:
+            if any(os.path.exists(os.path.join(d, n)) for n in (".modfence", ".mod", "MODULES.md")) or os.path.isfile(os.path.join(d, ".git")):
+                return False
+            up = os.path.dirname(d)
+            if up == d:
+                break
+            d = up
+    return True
+
+
 if any(a in HOOKS for a in sys.argv[1:]) and not sys.stdin.isatty():
     raw = sys.stdin.buffer.read().decode("utf-8", "replace")  # Claude Code sends UTF-8; Windows would read it as GBK
     if sys.argv[1:2] == ["nudge"] and not followed(raw):  # before every tool call: leave at once where nobody follows
+        sys.exit(0)
+    if sys.argv[1:2] == ["guard"] and untouched(raw):  # before every edit: leave at once where modfence never was
         sys.exit(0)
     if raw.strip():
         try:

@@ -99,7 +99,7 @@ Write-ups in [docs/EVALUATION.md](docs/EVALUATION.md). The short version, newest
 - **The place is a guess from words.** On prompts that name no file or function the first pick is right about half the time, so the next candidates are allowed and a question comes only beyond them. A fence you set yourself is hard.
 - **A tick proves a change at the right names, not that it is right.** Only a test run after the last edit says more; ticks also rest on word overlap, so an ask naming something absent can match a real change nearby.
 - **The hook sees file tools, not shell commands.** A script can still write outside the place; the receipt (from git) reports it, but `/modfence-undo` cannot put it back.
-- **Hooks cost time** (Windows, medians): about 0.08 s before each tool call where nobody follows the project, 0.17 s where modfence does (0.19 s more before an edit), 0.3-0.45 s per prompt.
+- **Hooks cost time** (Windows, medians): about 0.08 s before each tool call where nobody follows the project, 0.17 s where modfence does (0.19 s more before an edit; 0.1 s in a project never set up), 0.3-0.45 s per prompt.
 - **Questions are judged by the agent and the words.** Measured with a simulated person and the author's own prompts only.
 - **No user study yet.** All numbers are from Haiku runs and one labeler.
 

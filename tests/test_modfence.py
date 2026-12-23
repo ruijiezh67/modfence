@@ -2852,6 +2852,19 @@ class HookStartTest(unittest.TestCase):
         self.assertTrue(followed(json.dumps({"session_id": sid, "cwd": os.path.dirname(self.d)})))
         self.assertEqual(self.cli["tmp"](), tempfile.gettempdir())
 
+    def test_an_edit_where_modfence_never_was_is_left_at_once(self):
+        untouched = self.cli["untouched"]
+        sub = os.path.join(self.d, "src")
+        os.makedirs(sub)
+        ev = lambda **k: json.dumps({"session_id": "u", "tool_name": "Edit", **k})
+        self.assertTrue(untouched(ev(cwd=sub, tool_input={"file_path": os.path.join(sub, "a.py")})))
+        self.assertFalse(untouched("not json"), "unreadable: the guard decides")
+        os.makedirs(os.path.join(self.d, ".mod"))
+        self.assertFalse(untouched(ev(cwd=sub, tool_input={"file_path": os.path.join(sub, "a.py")})), "a module map above")
+        os.rmdir(os.path.join(self.d, ".mod"))
+        write(os.path.join(self.d, ".git"), "gitdir: elsewhere\n")
+        self.assertFalse(untouched(ev(cwd=sub, tool_input={"file_path": os.path.join(sub, "a.py")})), "a worktree: its main checkout may have one")
+
 
 if __name__ == "__main__":
     unittest.main()
