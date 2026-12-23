@@ -2637,5 +2637,41 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.req("POST", "/api/skills/install?p=0", {"source": "../r", "skill": "x"}, {"X-Modfence": "1"})[0], 400)
 
 
+class HookStartTest(unittest.TestCase):
+    """The plugin's entry runs before every tool call: where nobody follows, it must leave without slow imports."""
+
+    def setUp(self):
+        src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "plugin", "cli.py"),
+                   encoding="utf-8").read()
+        self.cli = {}
+        exec(compile(src.split("\nif any(")[0], "cli.py", "exec"), self.cli)
+        self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d, True)
+
+    def test_reads_ids_without_json_and_errs_towards_the_exact_path(self):
+        strings = self.cli["strings"]
+        raw = json.dumps({"session_id": 'a"b', "cwd": "C:\\x y", "tool_input": {"cwd": "D:\\z", "s": '"cwd": "E:\\q"'}})
+        self.assertEqual(list(strings(raw, "session_id")), ['a"b'])
+        self.assertEqual(list(strings(raw, "cwd")), ["C:\\x y", "D:\\z"], "a quoted key inside a string is no key")
+        self.assertEqual(list(strings('{"cwd": 3}', "cwd")), [])
+
+    def test_follows_a_project_and_a_session(self):
+        from modfence import activity
+        followed = self.cli["followed"]
+        sub = os.path.join(self.d, "src")
+        os.makedirs(sub)
+        ev = lambda **k: json.dumps({"session_id": "s-%f" % time.time(), **k})
+        self.assertFalse(followed(ev(cwd=sub)))
+        os.makedirs(os.path.join(self.d, ".modfence"))
+        open(os.path.join(self.d, ".modfence", "on"), "w").close()
+        self.assertTrue(followed(ev(cwd=sub)), "a folder inside a followed project")
+        self.assertTrue(followed(ev(cwd=os.path.dirname(self.d), tool_input={"cwd": sub})), "a nested cwd only adds a candidate")
+        sid = "followed-%f" % time.time()
+        activity.activate(sid)
+        self.addCleanup(activity.deactivate, sid)
+        self.assertTrue(followed(json.dumps({"session_id": sid, "cwd": os.path.dirname(self.d)})))
+        self.assertEqual(self.cli["tmp"](), tempfile.gettempdir())
+
+
 if __name__ == "__main__":
     unittest.main()

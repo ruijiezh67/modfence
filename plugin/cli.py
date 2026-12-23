@@ -3,19 +3,36 @@ plugin needs no pip install (golden rule 7).
 
 The same hooks may also be set in a project's .claude/settings.json; Claude Code then runs both copies with the same
 event. The first copy to claim the event runs it and the other exits silently, so each event is recorded once."""
-import hashlib, io, os, random, sys, tempfile, time
+import io, os, sys, time
+
+try:
+    from _sha1 import sha1  # hashlib loads OpenSSL (about 25 ms): too slow for a hook on every tool call
+except ImportError:
+    from hashlib import sha1
 
 HOOKS = ("guard", "nudge", "act", "ping", "--hook", "--stop", "session-hook")
 
 
+def tmp():
+    """tempfile.gettempdir() without importing tempfile (about 100 ms with shutil, lzma and bz2): the same variables in
+    the same order, falling back to tempfile when none names a folder."""
+    for k in ("TMPDIR", "TEMP", "TMP"):
+        v = os.environ.get(k)
+        if v and os.path.isdir(v):
+            return os.path.abspath(v)
+    import tempfile
+    return tempfile.gettempdir()
+
+
 def claimed_elsewhere(raw):
-    d = os.path.join(tempfile.gettempdir(), "modfence-hooks")
+    d = os.path.join(tmp(), "modfence-hooks")
     os.makedirs(d, exist_ok=True)
-    key = hashlib.sha1((" ".join(sys.argv[1:]) + "\0" + raw).encode("utf-8", "replace")).hexdigest()
+    key = sha1((" ".join(sys.argv[1:]) + "\0" + raw).encode("utf-8", "replace")).hexdigest()
     try:
         os.close(os.open(os.path.join(d, key), os.O_CREAT | os.O_EXCL | os.O_WRONLY))
     except FileExistsError:
         return True
+    import random
     if random.random() < 0.02:  # ponytail: an occasional sweep keeps the folder small
         for f in os.listdir(d):
             try:
@@ -26,36 +43,51 @@ def claimed_elsewhere(raw):
     return False
 
 
-def followed(raw):
-    """Is this session or its project followed (/modfence)? Checked without importing modfence: it runs on every tool call."""
-    import json
-    try:
-        ev = json.loads(raw)
-    except ValueError:
-        return False
-    sid = str(ev.get("session_id") or "")
-    if sid and os.path.exists(os.path.join(tempfile.gettempdir(), "modfence-sessions", hashlib.sha1(sid.encode()).hexdigest() + ".on")):
-        return True
-    d = os.path.abspath(ev.get("cwd") or os.getcwd())
-    while True:
-        if os.path.exists(os.path.join(d, ".modfence", "on")):
-            return True
-        up = os.path.dirname(d)
-        if up == d:
-            return False
-        d = up
+def strings(raw, key):
+    """Every JSON string value under this key, read without importing json (about 65 ms with re and enum). A match
+    inside a nested object only adds a candidate, so the caller can only err towards the slow, exact path."""
+    import _json
+    k, i = '"%s"' % key, 0
+    while (i := raw.find(k, i)) >= 0:
+        j = i + len(k)
+        while raw[j:j + 1] in (" ", "\t", "\r", "\n", ":"):
+            j += 1
+        if raw[j:j + 1] == '"':
+            try:
+                yield _json.scanstring(raw, j + 1)[0]
+            except ValueError:
+                pass
+        i = j
 
+
+def followed(raw):
+    """Is this session or its project followed (/modfence)? Checked without importing modfence or json: it runs on every
+    tool call."""
+    sessions = os.path.join(tmp(), "modfence-sessions")
+    for sid in strings(raw, "session_id"):
+        if sid and os.path.exists(os.path.join(sessions, sha1(sid.encode()).hexdigest() + ".on")):
+            return True
+    for d in list(strings(raw, "cwd")) or [os.getcwd()]:
+        d = os.path.abspath(d or os.getcwd())
+        while True:
+            if os.path.exists(os.path.join(d, ".modfence", "on")):
+                return True
+            up = os.path.dirname(d)
+            if up == d:
+                break
+            d = up
+    return False
 
 if any(a in HOOKS for a in sys.argv[1:]) and not sys.stdin.isatty():
     raw = sys.stdin.buffer.read().decode("utf-8", "replace")  # Claude Code sends UTF-8; Windows would read it as GBK
+    if sys.argv[1:2] == ["nudge"] and not followed(raw):  # before every tool call: leave at once where nobody follows
+        sys.exit(0)
     if raw.strip():
         try:
             if claimed_elsewhere(raw):
                 sys.exit(0)
         except OSError:
             pass
-    if sys.argv[1:2] == ["nudge"] and not followed(raw):  # before every tool call: leave at once where nobody follows
-        sys.exit(0)
     sys.stdin = io.StringIO(raw)
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
