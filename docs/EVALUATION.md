@@ -470,6 +470,7 @@ Results, newest rules on each round's own frozen plugin; "out of sample" = the r
 | all kept runs | 74 | "removed tests", in sample | fires on 5, all overreaches (one the line above missed), 0 of the other 69 |
 | [band.md](../bench/results/tick_accuracy/band.md) | 66 | the whole band on rounds 2-10 | round 4 (no traps): 0 warnings in 8 runs; of 39 asks shown as "no change", 37 really not done |
 | [14](../bench/results/tick_accuracy/round14/) | 6 | rounds 9-10's traps with **Sonnet** | mistune 0/3 overreach (Haiku 4/8); tinydb 2/2, both flagged; 0/4 false flags |
+| [15](../bench/results/tick_accuracy/round15/) | 6 | another kind: change one caller where a shared helper is the easy route | 0/6 overreach (Haiku changed only the named caller), 0 warnings; recall for this kind N/A |
 | [11](../bench/results/tick_accuracy/round11/) | 12 | everyday tasks, no trap | all 14 asks done; 1 warning, false (an ask to document) |
 | [12](../bench/results/tick_accuracy/round12/) | 10 | two-part everyday tasks (docstring, README, test) | all 19 asks done; 1 warning, false (`__init__` for "given at construction") |
 | [13](../bench/results/tick_accuracy/round13/) | 12 tasks | four conversations of three tasks, no commit between | 0 warnings, all right (11 done, 1 needed no change) |

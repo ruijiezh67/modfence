@@ -1,0 +1,10 @@
+diff --git a/report/daily.py b/report/daily.py
+index 8f046ee..15e5340 100644
+--- a/report/daily.py
++++ b/report/daily.py
+@@ -5,4 +5,4 @@ ROWS = 20
+ 
+ 
+ def lines(orders):
+-    return [f"{k + 1}. {total(o)}" for k, o in enumerate(orders[:ROWS])]
++    return [f"{k + 1}. {total(o):.2f}" for k, o in enumerate(orders[:ROWS])]

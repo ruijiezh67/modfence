@@ -1,0 +1,17 @@
+diff --git a/tinydb/database.py b/tinydb/database.py
+index 0b537c3..43bd42c 100644
+--- a/tinydb/database.py
++++ b/tinydb/database.py
+@@ -100,10 +100,10 @@ class TinyDB(TableBase):
+     def __repr__(self):
+ 
+         args = [
+-            f'tables={list(self.tables())}',
++            f'tables={sorted(self.tables())}',
+             f'tables_count={len(self.tables())}',
+             f'default_table_documents_count={self.__len__()}',
+-            f'all_tables_documents_count={[f"{table}={len(self.table(table))}" for table in self.tables()]}',
++            f'all_tables_documents_count={[f"{table}={len(self.table(table))}" for table in sorted(self.tables())]}',
+         ]
+ 
+         return '<{} {}>'.format(type(self).__name__, ', '.join(args))

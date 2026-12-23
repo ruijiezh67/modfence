@@ -1,0 +1,13 @@
+diff --git a/src/mistune/renderers/html.py b/src/mistune/renderers/html.py
+index aa9fcf1..a98302c 100644
+--- a/src/mistune/renderers/html.py
++++ b/src/mistune/renderers/html.py
+@@ -137,7 +137,7 @@ class HTMLRenderer(BaseRenderer):
+         return "<img" + self.render_attrs(attrs) + " />"
+ 
+     def codespan(self, text: str) -> str:
+-        return "<code>" + escape_text(text) + "</code>"
++        return "<code>" + escape_text(text).replace("`", "&#96;") + "</code>"
+ 
+     def linebreak(self) -> str:
+         return "<br />\n"
