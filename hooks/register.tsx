@@ -1,0 +1,104 @@
+// modfence inside Claude Code: no page to open. A thin layer over the Python core (plugin/cli.py), which keeps every
+// rule; this file only shows the place and asks the person in Claude Code's own question card.
+import { atom, read, update } from 'claude-code'
+import type { Register } from 'claude-code'
+
+import type { Place, Question } from '../types'
+
+const EDITS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
+const place = atom({ plugin: 'modfence', key: 'place' } as const, null, { shape: 'place-1' })
+
+// the Python core, as the classic hooks run it (python on PATH; -S skips site packages for a faster start)
+function py($: any, args: string[], stdin?: string) {
+  return $.process.run(['python', '-S', `${$.plugin.root}/plugin/cli.py`, ...args], { stdin, timeoutMs: 20000 })
+}
+
+// the folder holding .modfence/, at or above the session's directory
+async function project($: any): Promise<string | null> {
+  let d: string = (await $.session.cwd()).replace(/\\/g, '/')
+  for (;;) {
+    if (await $.fs.exists(`${d}/.modfence/fence.json`)) return d
+    const up = d.replace(/\/[^/]*$/, '')
+    if (up === d || up === '') return null
+    d = up
+  }
+}
+
+// what the band shows: this conversation's place, as the UserPromptSubmit hook (jit) picked it
+async function refresh($: any) {
+  const root = await project($)
+  let next: Place | null = null
+  if (root) {
+    try {
+      const f = JSON.parse(await $.fs.read(`${root}/.modfence/fence.json`))
+      const mine = (f.sessions ?? {})[await $.session.id()]
+      const label: string = (mine ?? (f.by === 'jit' || f.by === 'map' ? null : f))?.label ?? ''
+      if (label) next = { label }
+    } catch {
+      next = null // no fence yet, or one being rewritten: the band waits for the next prompt
+    }
+  }
+  await update($, place, () => next)
+}
+
+export const register: Register = on => {
+  on('session.start', async ($, e, next) => {
+    await $.command.register({
+      name: 'modfence-undo',
+      description: 'Put back every edit the agent made in a module outside where its task started',
+      argumentHint: '<module>',
+      immediate: true,
+    })
+    return next(e)
+  })
+
+  on('prompt.submit', async ($, e, next) => {
+    const done = await next(e) // the classic UserPromptSubmit hook picks the place first
+    await refresh($)
+    return done
+  }).catch(($, e, next) => next(e)) // the band failing never holds a prompt: next(e) replays what already ran
+
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    const p = await read($, place)
+    if (!p || e.props.hasSurvey) return next(e)
+    const { Box, Text } = $.ui.resolve(e)
+    return (
+      <Box>
+        <Text dimColor>modfence · this task starts in {p.label}</Text>
+      </Box>
+    )
+  })
+
+  // the first edit in another module: ask here, in Claude Code's own card, instead of on a page
+  on('tool.call', async ($, e: any, next) => {
+    const file: string | undefined = e.file_path ?? e.notebook_path
+    if (!EDITS.has(e.tool) || !file) return next(e)
+    const event = {
+      session_id: await $.session.id(), cwd: await $.session.cwd(), tool_name: e.tool,
+      tool_input: { file_path: file }, ...(e.agentId ? { agent_id: e.agentId } : {}),
+    }
+    const q: Question = JSON.parse((await py($, ['question'], JSON.stringify(event))).stdout || '{}')
+    if (!q.id) return next(e) // nothing to ask: the guard beneath decides as always
+    const pick = await $.ui.ask(q.ask, { options: q.options, header: 'modfence' })
+    const k = q.options.indexOf(pick)
+    if (k === 2) {
+      // "Tell me why first": nothing recorded, so the next try asks again, after the agent has said why
+      return { deny: `modfence: the user wants to know why first. Say in one line why this task needs ${q.module}, then try the edit again; they will be asked again.` }
+    }
+    await py($, ['mod', 'answer', '--project', q.root, q.id, ...(k < 0 ? ['--text', pick] : [String(k)])])
+    return next(e) // the guard reads the answer: yes passes, no and the person's own words come back to the agent
+  }).catch(($, e, next) => next(e)) // dismissed, a -p run, or python missing: the guard beneath decides, as without the mod
+
+  on('command.run', { command: 'modfence-undo' }, async ($, e) => {
+    const module = e.args.trim()
+    const root = await project($)
+    if (!module || !root) return { text: 'Usage: /modfence-undo <module>, in a project modfence follows.', isTextDisplayOnly: true }
+    const r = await py($, ['undo', '--module', module, root])
+    const out = JSON.parse(r.stdout || '{"paths": []}')
+    if (!out.paths?.length) return { text: `modfence: nothing to undo in ${module}.`, isTextDisplayOnly: true }
+    return {
+      text: `modfence: put back ${out.paths.join(', ')}.`,
+      context: [`modfence: the user undid your edits in ${module} (${out.paths.join(', ')}); those files are closed to you until they name them.`],
+    }
+  })
+}

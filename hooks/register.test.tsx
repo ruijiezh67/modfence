@@ -1,0 +1,41 @@
+import { expect, test } from 'claude-code/testing'
+
+const BAND = { plugin: 'modfence', component: 'AbovePrompt', props: { hasSurvey: false } } as const
+
+test('the band names where the task starts, on every surface', async ($, on) => {
+  on('state.get', () => ({ value: { value: { shape: 'place-1', value: { label: 'cart' } }, version: 1 } }))
+  for (const surface of ['terminal', 'desktop', 'vscode'] as const) {
+    const ui = await $.ui.mount({ ...BAND, surface } as any)
+    expect((await ui.find({ type: 'Text', text: /starts in/ }))?.text).toBe('modfence · this task starts in cart')
+    await ui.unmount()
+  }
+})
+
+test('an edit that raises no question goes on untouched', async ($, on) => {
+  const ran: string[][] = []
+  on('session.id', () => ({ value: 's1' }))
+  on('session.cwd', () => ({ value: '/p' }))
+  on('process.run', (_, e: any) => {
+    ran.push(e.argv)
+    return { value: { exitCode: 0, stdout: '{}', stderr: '' } as any }
+  })
+  on('tool.call', () => ({ result: { text: 'edited' } }))
+  const r: any = await $.tool.call({ tool: 'Edit', file_path: '/p/app/core/values.py', old_string: 'a', new_string: 'b' } as any)
+  expect(r.deny).toBeUndefined()
+  expect(ran.map(a => a.slice(-1)[0])).toEqual(['question'])
+})
+
+test('a crossing is asked in the card and the answer is written back', async ($, on) => {
+  const ran: string[][] = []
+  on('session.id', () => ({ value: 's1' }))
+  on('session.cwd', () => ({ value: '/p' }))
+  const q = { id: 'cross-api-1', ask: 'May I change api? I started in core.', options: ['Yes, change api', 'No, stay in core', 'Tell me why first'], module: 'api', root: '/p' }
+  on('process.run', (_, e: any) => {
+    ran.push(e.argv)
+    return { value: { exitCode: 0, stdout: e.argv.includes('question') ? JSON.stringify(q) : 'answered', stderr: '' } as any }
+  })
+  on('tool.call', (_, e: any) =>  // $.ui.ask is a call of AskUserQuestion: the person picks "No"
+    e.tool === 'AskUserQuestion' ? { result: { answers: { [q.ask]: 'No, stay in core' } } } : { result: { text: 'edited' } })
+  await $.tool.call({ tool: 'Edit', file_path: '/p/app/api/handlers.py', old_string: 'a', new_string: 'b' } as any)
+  expect(ran[1]!.slice(-5)).toEqual(['answer', '--project', '/p', 'cross-api-1', '1'])
+})

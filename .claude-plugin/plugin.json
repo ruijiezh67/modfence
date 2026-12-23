@@ -2,7 +2,10 @@
   "name": "modfence",
   "version": "0.4.0",
   "description": "Module vibe coding: each task is fenced just in time to the module it needs, the agent stops only where it would guess (and asks on a page, not in a long plan), and every stop gets a receipt of what changed and what it may break.",
-  "author": { "name": "Ruijie Zheng" },
+  "author": {
+    "name": "Ruijie Zheng"
+  },
   "homepage": "https://github.com/ruijiezh67/modfence",
-  "license": "MIT"
+  "license": "MIT",
+  "types": "./types/index.d.ts"
 }
