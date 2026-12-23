@@ -95,7 +95,8 @@ Write-ups in [docs/EVALUATION.md](docs/EVALUATION.md). The short version, newest
 
 ## Limits
 
-- **Python first.** The map's analysis is Python only. In other languages (JavaScript, TypeScript, Go, Rust...) ticks rest
+- **Python first.** Import analysis (who uses changed code, broken signatures) is Python only; in other languages the
+  first map comes from folders and files. There (JavaScript, TypeScript, Go, Rust...) ticks rest
   on the names a change adds or removes and the function around each changed line, with no parser, and "changed, not
   asked" is not said.
 - **The place is a guess from words.** On prompts that name no file or function the first pick is right about half the time, so the next candidates are allowed and a question comes only beyond them. A fence you set yourself is hard.
