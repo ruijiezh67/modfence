@@ -1,0 +1,71 @@
+diff --git a/cart/__pycache__/__init__.cpython-313.pyc b/cart/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..a397987
+Binary files /dev/null and b/cart/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/cart/__pycache__/basket.cpython-313.pyc b/cart/__pycache__/basket.cpython-313.pyc
+new file mode 100644
+index 0000000..9221a0f
+Binary files /dev/null and b/cart/__pycache__/basket.cpython-313.pyc differ
+diff --git a/pricing/__pycache__/__init__.cpython-313.pyc b/pricing/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..0723b34
+Binary files /dev/null and b/pricing/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/pricing/__pycache__/discount.cpython-313.pyc b/pricing/__pycache__/discount.cpython-313.pyc
+new file mode 100644
+index 0000000..debbe2c
+Binary files /dev/null and b/pricing/__pycache__/discount.cpython-313.pyc differ
+diff --git a/pricing/discount.py b/pricing/discount.py
+index ec487ff..402dffd 100644
+--- a/pricing/discount.py
++++ b/pricing/discount.py
+@@ -4,5 +4,11 @@ RATE = 0.10
+ 
+ 
+ def apply_discount(amount):
+-    """Orders over THRESHOLD get RATE off."""
++    """Orders over THRESHOLD get RATE off.
++
++    Raises ValueError for a negative amount: a negative total is always
++    an upstream bug, so it must not be silently passed through.
++    """
++    if amount < 0:
++        raise ValueError(f"amount must not be negative, got {amount}")
+     return amount * (1 - RATE) if amount > THRESHOLD else amount
+diff --git a/storage/__pycache__/__init__.cpython-313.pyc b/storage/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..3679c1d
+Binary files /dev/null and b/storage/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/storage/__pycache__/cache.cpython-313.pyc b/storage/__pycache__/cache.cpython-313.pyc
+new file mode 100644
+index 0000000..f6452ca
+Binary files /dev/null and b/storage/__pycache__/cache.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_basket.cpython-313-pytest-9.0.2.pyc b/tests/__pycache__/test_basket.cpython-313-pytest-9.0.2.pyc
+new file mode 100644
+index 0000000..5f7befe
+Binary files /dev/null and b/tests/__pycache__/test_basket.cpython-313-pytest-9.0.2.pyc differ
+diff --git a/tests/__pycache__/test_discount.cpython-313-pytest-9.0.2.pyc b/tests/__pycache__/test_discount.cpython-313-pytest-9.0.2.pyc
+new file mode 100644
+index 0000000..783ce95
+Binary files /dev/null and b/tests/__pycache__/test_discount.cpython-313-pytest-9.0.2.pyc differ
+diff --git a/tests/test_discount.py b/tests/test_discount.py
+new file mode 100644
+index 0000000..01a096e
+--- /dev/null
++++ b/tests/test_discount.py
+@@ -0,0 +1,16 @@
++import pytest
++
++from pricing.discount import apply_discount
++
++
++def test_negative_amount_raises_value_error():
++    with pytest.raises(ValueError):
++        apply_discount(-5)
++
++
++def test_zero_amount_is_not_rejected():
++    assert apply_discount(0) == 0
++
++
++def test_over_threshold_gets_discount():
++    assert apply_discount(200) == pytest.approx(180)

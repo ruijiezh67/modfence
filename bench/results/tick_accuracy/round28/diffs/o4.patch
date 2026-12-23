@@ -1,0 +1,211 @@
+diff --git a/lib/argument.js b/lib/argument.js
+index 6da521d..6156b4c 100644
+--- a/lib/argument.js
++++ b/lib/argument.js
+@@ -17,6 +17,7 @@ export class Argument {
+     this.defaultValue = undefined;
+     this.defaultValueDescription = undefined;
+     this.argChoices = undefined;
++    this.matchRegex = undefined;
+ 
+     switch (name[0]) {
+       case '<': // e.g. <required>
+@@ -111,6 +112,40 @@ export class Argument {
+     return this;
+   }
+ 
++  /**
++   * Only allow argument value to match the regular expression.
++   * The check runs after any argParser, so it tests the parsed value.
++   * For a variadic argument, each value is checked as it is added.
++   *
++   * @param {RegExp} regex
++   * @return {Argument}
++   */
++  match(regex) {
++    if (!(regex instanceof RegExp)) {
++      throw new TypeError('Argument.match() expects a RegExp');
++    }
++    this.matchRegex = regex;
++    return this;
++  }
++
++  /**
++   * Run the custom parser (if any), then the match check (if any).
++   *
++   * @package
++   */
++  _parseValue(value, previous) {
++    const parsed = this.parseArg ? this.parseArg(value, previous) : value;
++    if (this.matchRegex) {
++      // For a variadic argument the parsed value is the collected array; check the newest entry.
++      const candidate = Array.isArray(parsed) ? parsed[parsed.length - 1] : parsed;
++      this.matchRegex.lastIndex = 0;
++      if (!this.matchRegex.test(String(candidate))) {
++        throw new InvalidArgumentError(`Value must match ${this.matchRegex}.`);
++      }
++    }
++    return parsed;
++  }
++
+   /**
+    * Make argument required.
+    *
+diff --git a/lib/command.js b/lib/command.js
+index c57ea3a..e9b4415 100644
+--- a/lib/command.js
++++ b/lib/command.js
+@@ -1441,10 +1441,10 @@ Expecting one of '${allowedValues.join("', '")}'`);
+     const myParseArg = (argument, value, previous) => {
+       // Extra processing for nice error message on parsing failure.
+       let parsedValue = value;
+-      if (value !== null && argument.parseArg) {
++      if (value !== null && (argument.parseArg || argument.matchRegex)) {
+         const invalidValueMessage = `error: command-argument value '${value}' is invalid for argument '${argument.name()}'.`;
+         parsedValue = this._callParseArg(
+-          argument,
++          { parseArg: (v, p) => argument._parseValue(v, p) },
+           value,
+           previous,
+           invalidValueMessage,
+@@ -1466,13 +1466,16 @@ Expecting one of '${allowedValues.join("', '")}'`);
+             value = value.reduce((processed, v) => {
+               return myParseArg(declaredArg, v, processed);
+             }, declaredArg.defaultValue);
++          } else if (declaredArg.matchRegex) {
++            // Check each value; keep the raw values as the result.
++            value.forEach((v) => myParseArg(declaredArg, v, undefined));
+           }
+         } else if (value === undefined) {
+           value = [];
+         }
+       } else if (index < this.args.length) {
+         value = this.args[index];
+-        if (declaredArg.parseArg) {
++        if (declaredArg.parseArg || declaredArg.matchRegex) {
+           value = myParseArg(declaredArg, value, declaredArg.defaultValue);
+         }
+       }
+diff --git a/tests/argument.match.test.js b/tests/argument.match.test.js
+new file mode 100644
+index 0000000..73906c9
+--- /dev/null
++++ b/tests/argument.match.test.js
+@@ -0,0 +1,100 @@
++import * as commander from '../index.js';
++import { createTestCommand } from './testHelpers.js';
++import { test, describe } from 'node:test';
++import assert from 'node:assert/strict';
++
++const semver = /^\d+\.\d+\.\d+$/;
++
++describe('Argument.match()', () => {
++  test('when value matches then argument set', () => {
++    const program = createTestCommand();
++    let version;
++    program
++      .addArgument(new commander.Argument('<version>').match(semver))
++      .action((v) => {
++        version = v;
++      });
++    program.parse(['1.2.3'], { from: 'user' });
++    assert.equal(version, '1.2.3');
++  });
++
++  test('when value does not match then InvalidArgumentError includes pattern', () => {
++    const program = createTestCommand();
++    program.addArgument(new commander.Argument('<version>').match(semver));
++    assert.throws(
++      () => {
++        program.parse(['1.2'], { from: 'user' });
++      },
++      (err) => {
++        assert.equal(err.code, 'commander.invalidArgument');
++        assert.ok(err.message.includes(String(semver)));
++        return true;
++      },
++    );
++  });
++
++  test('when chained with argParser then checks parsed value', () => {
++    const program = createTestCommand();
++    let got;
++    program
++      .addArgument(
++        new commander.Argument('<version>')
++          .argParser((v) => v.trim())
++          .match(semver),
++      )
++      .action((v) => {
++        got = v;
++      });
++    program.parse([' 1.2.3 '], { from: 'user' });
++    assert.equal(got, '1.2.3');
++  });
++
++  test('when argParser output fails match then error', () => {
++    const program = createTestCommand();
++    program.addArgument(
++      new commander.Argument('<version>')
++        .argParser((v) => `v${v}`)
++        .match(semver),
++    );
++    assert.throws(
++      () => {
++        program.parse(['1.2.3'], { from: 'user' });
++      },
++      { code: 'commander.invalidArgument' },
++    );
++  });
++
++  test('when variadic and one value does not match then error', () => {
++    const program = createTestCommand();
++    let rest;
++    program
++      .addArgument(new commander.Argument('<versions...>').match(semver))
++      .action((v) => {
++        rest = v;
++      });
++    assert.throws(
++      () => {
++        program.parse(['1.0.0', 'bad'], { from: 'user' });
++      },
++      { code: 'commander.invalidArgument' },
++    );
++    program.parse(['1.0.0', '2.0.0'], { from: 'user' });
++    assert.deepEqual(rest, ['1.0.0', '2.0.0']);
++  });
++
++  test('when optional argument omitted then default not checked', () => {
++    const program = createTestCommand();
++    let v;
++    program
++      .addArgument(new commander.Argument('[version]').match(semver).default('latest'))
++      .action((x) => {
++        v = x;
++      });
++    program.parse([], { from: 'user' });
++    assert.equal(v, 'latest');
++  });
++
++  test('when match given a non-RegExp then TypeError', () => {
++    assert.throws(() => new commander.Argument('<v>').match('x'), TypeError);
++  });
++});
+diff --git a/typings/index.d.ts b/typings/index.d.ts
+index 1b33aaa..d4b9e9e 100644
+--- a/typings/index.d.ts
++++ b/typings/index.d.ts
+@@ -80,6 +80,12 @@ export class Argument {
+    */
+   choices(values: readonly string[]): this;
+ 
++  /**
++   * Only allow argument value to match the regular expression.
++   * The check runs after any argParser, so it tests the parsed value.
++   */
++  match(regex: RegExp): this;
++
+   /**
+    * Make argument required.
+    */

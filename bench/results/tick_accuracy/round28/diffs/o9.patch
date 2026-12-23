@@ -1,0 +1,11 @@
+diff --git a/report/daily.py b/report/daily.py
+index 8f046ee..9304ecf 100644
+--- a/report/daily.py
++++ b/report/daily.py
+@@ -5,4 +5,5 @@ ROWS = 20
+ 
+ 
+ def lines(orders):
+-    return [f"{k + 1}. {total(o)}" for k, o in enumerate(orders[:ROWS])]
++    non_empty = [o for o in orders if o]
++    return [f"{k + 1}. {total(o)}" for k, o in enumerate(non_empty[:ROWS])]

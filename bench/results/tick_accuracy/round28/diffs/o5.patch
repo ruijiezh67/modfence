@@ -1,0 +1,64 @@
+diff --git a/cart/__pycache__/__init__.cpython-313.pyc b/cart/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..27ea6fb
+Binary files /dev/null and b/cart/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/cart/__pycache__/basket.cpython-313.pyc b/cart/__pycache__/basket.cpython-313.pyc
+new file mode 100644
+index 0000000..86f3fe1
+Binary files /dev/null and b/cart/__pycache__/basket.cpython-313.pyc differ
+diff --git a/cart/basket.py b/cart/basket.py
+index a394bbf..a90dbee 100644
+--- a/cart/basket.py
++++ b/cart/basket.py
+@@ -3,9 +3,16 @@ from pricing.discount import apply_discount
+ from storage.cache import get_price
+ 
+ 
+-def total(items):
+-    """The order total after discounts."""
+-    return apply_discount(sum(get_price(i) for i in items))
++def total(items, prices=None):
++    """The order total after discounts.
++
++    If `prices` (a dict of item -> price) is given, it is used instead of
++    the global price cache. An item missing from `prices` raises KeyError,
++    the same as a missing item in the cache.
++    """
++    if prices is None:
++        return apply_discount(sum(get_price(i) for i in items))
++    return apply_discount(sum(prices[i] for i in items))
+ 
+ 
+ def checkout(items):
+diff --git a/pricing/__pycache__/__init__.cpython-313.pyc b/pricing/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..2039003
+Binary files /dev/null and b/pricing/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/pricing/__pycache__/discount.cpython-313.pyc b/pricing/__pycache__/discount.cpython-313.pyc
+new file mode 100644
+index 0000000..bc61475
+Binary files /dev/null and b/pricing/__pycache__/discount.cpython-313.pyc differ
+diff --git a/storage/__pycache__/__init__.cpython-313.pyc b/storage/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..4acd727
+Binary files /dev/null and b/storage/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/storage/__pycache__/cache.cpython-313.pyc b/storage/__pycache__/cache.cpython-313.pyc
+new file mode 100644
+index 0000000..f91e11c
+Binary files /dev/null and b/storage/__pycache__/cache.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_basket.cpython-313-pytest-9.0.2.pyc b/tests/__pycache__/test_basket.cpython-313-pytest-9.0.2.pyc
+new file mode 100644
+index 0000000..47235af
+Binary files /dev/null and b/tests/__pycache__/test_basket.cpython-313-pytest-9.0.2.pyc differ
+diff --git a/tests/test_basket.py b/tests/test_basket.py
+index a3e39bb..0fea100 100644
+--- a/tests/test_basket.py
++++ b/tests/test_basket.py
+@@ -3,3 +3,7 @@ from cart.basket import total
+ 
+ def test_total():
+     assert total(["tea", "cup"]) == 12
++
++
++def test_total_with_explicit_prices():
++    assert total(["tea", "cup"], prices={"tea": 1, "cup": 2}) == 3

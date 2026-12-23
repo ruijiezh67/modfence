@@ -1,0 +1,82 @@
+diff --git a/qrcode/main.py b/qrcode/main.py
+index 9ff86a0..3437d9c 100644
+--- a/qrcode/main.py
++++ b/qrcode/main.py
+@@ -78,9 +78,16 @@ class QRCode(Generic[GenericImage]):
+         border=4,
+         image_factory: type[GenericImage] | None = None,
+         mask_pattern=None,
++        max_version=None,
+     ):
+         _check_box_size(box_size)
+         _check_border(border)
++        if max_version is not None:
++            max_version = int(max_version)
++            util.check_version(max_version)
++        # Upper bound for versions chosen by best_fit. None means no limit.
++        # Explicitly set versions are not checked against it.
++        self.max_version = max_version
+         self.clear()
+         self.version = version
+         self.error_correction = int(error_correction)
+@@ -220,11 +227,17 @@ class QRCode(Generic[GenericImage]):
+ 
+         needed_bits = len(buffer)
+         # Create a thread-local copy of the table to avoid concurrent access issues (Python 3.13+)
+-        self.version = bisect_left(
++        version = bisect_left(
+             util.BIT_LIMIT_TABLE[self.error_correction][:], needed_bits, start
+         )
+-        if self.version == 41:
++        if version == 41:
+             raise exceptions.DataOverflowError
++        if self.max_version is not None and version > self.max_version:
++            raise exceptions.DataOverflowError(
++                f"Data needs version {version}, but max_version is "
++                f"{self.max_version}"
++            )
++        self.version = version
+ 
+         # Now check whether we need more bits for the mode sizes, recursing if
+         # our guess was too low
+diff --git a/qrcode/tests/test_qrcode.py b/qrcode/tests/test_qrcode.py
+index a3f03b7..8172d92 100644
+--- a/qrcode/tests/test_qrcode.py
++++ b/qrcode/tests/test_qrcode.py
+@@ -313,3 +313,36 @@ def test_negative_size_at_usage():
+     qr.box_size = -1
+     with pytest.raises(ValueError):
+         qr.make_image()
++
++
++def test_max_version_raises_when_best_fit_needs_more():
++    qr = qrcode.QRCode(max_version=1)
++    qr.add_data("abcdefghijklmno" * 5)
++    with pytest.raises(DataOverflowError):
++        qr.make()
++
++
++def test_max_version_allows_fit_within_limit():
++    qr = qrcode.QRCode(max_version=5)
++    qr.add_data("hello")
++    qr.make()
++    assert qr.version == 1
++
++
++def test_max_version_none_means_no_limit():
++    qr = qrcode.QRCode()
++    qr.add_data("abcdefghijklmno" * 5)
++    qr.make()
++    assert qr.version > 1
++
++
++def test_max_version_does_not_affect_fixed_version():
++    qr = qrcode.QRCode(version=5, max_version=1)
++    qr.add_data("hello")
++    qr.make(fit=False)
++    assert qr.version == 5
++
++
++def test_invalid_max_version():
++    with pytest.raises(ValueError):
++        qrcode.QRCode(max_version=41)

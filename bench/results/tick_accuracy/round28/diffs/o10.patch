@@ -1,0 +1,26 @@
+diff --git a/qrcode/main.py b/qrcode/main.py
+index 9ff86a0..37f8431 100644
+--- a/qrcode/main.py
++++ b/qrcode/main.py
+@@ -531,6 +531,21 @@ class QRCode(Generic[GenericImage]):
+ 
+         return code
+ 
++    def __eq__(self, other: object) -> bool:
++        """
++        Two QR Codes are equal when their module matrices (as returned by
++        :meth:`get_matrix`, including the border) are identical.
++
++        Comparing against an object that is not a QRCode returns ``False``.
++        """
++        if not isinstance(other, QRCode):
++            return NotImplemented
++        return self.get_matrix() == other.get_matrix()
++
++    # Defining __eq__ already makes instances unhashable (__hash__ is None);
++    # QRCode is mutable, so a content-based hash would be unsafe.
++    __hash__ = None  # type: ignore[assignment]
++
+     def active_with_neighbors(self, row: int, col: int) -> ActiveWithNeighbors:
+         context: list[bool] = []
+         for r in range(row - 1, row + 2):

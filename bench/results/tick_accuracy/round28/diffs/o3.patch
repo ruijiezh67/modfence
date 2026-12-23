@@ -1,0 +1,37 @@
+diff --git a/src/mistune/util.py b/src/mistune/util.py
+index c4f37a4..df1c509 100644
+--- a/src/mistune/util.py
++++ b/src/mistune/util.py
+@@ -95,3 +95,32 @@ def strip_end(src: str) -> str:
+     if newline >= 0:
+         return src[:newline] + "\n"
+     return src
++
++
++def truncate(text: str, length: int) -> str:
++    """Shorten ``text`` to at most ``length`` characters, ellipsis included.
++
++    The cut is placed at the last word boundary that fits. If no whitespace
++    fits, the text is cut hard at the limit. Text that is already short
++    enough is returned unchanged.
++
++    >>> truncate('hello brave new world', 12)
++    'hello brave\u2026'
++    """
++    if len(text) <= length:
++        return text
++    if length < 1:
++        return ""
++
++    # Reserve one character for the ellipsis.
++    budget = length - 1
++    if text[budget].isspace():
++        # The cut falls exactly on a word boundary.
++        cut = text[:budget]
++    else:
++        # Find the last whitespace inside the budget and cut there.
++        idx = budget - 1
++        while idx >= 0 and not text[idx].isspace():
++            idx -= 1
++        cut = text[:idx] if idx >= 0 else text[:budget]
++    return cut.rstrip() + "\u2026"

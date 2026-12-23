@@ -1,0 +1,83 @@
+diff --git a/lib/help.js b/lib/help.js
+index d39a587..7b68369 100644
+--- a/lib/help.js
++++ b/lib/help.js
+@@ -14,6 +14,7 @@ export class Help {
+   constructor() {
+     this.helpWidth = undefined;
+     this.minWidthToWrap = 40;
++    this.maxTermWidth = undefined;
+     this.sortSubcommands = false;
+     this.sortOptions = false;
+     this.showGlobalOptions = false;
+@@ -227,12 +228,15 @@ export class Help {
+    */
+ 
+   longestOptionTermLength(cmd, helper) {
+-    return helper.visibleOptions(cmd).reduce((max, option) => {
++    const longest = helper.visibleOptions(cmd).reduce((max, option) => {
+       return Math.max(
+         max,
+         this.displayWidth(helper.styleOptionTerm(helper.optionTerm(option))),
+       );
+     }, 0);
++    // Optional cap so one very long flag does not push every description to the right.
++    if (this.maxTermWidth === undefined) return longest;
++    return Math.min(longest, this.maxTermWidth);
+   }
+ 
+   /**
+diff --git a/tests/help.longestOptionTermLength.test.js b/tests/help.longestOptionTermLength.test.js
+index 0ce0951..9a53be7 100644
+--- a/tests/help.longestOptionTermLength.test.js
++++ b/tests/help.longestOptionTermLength.test.js
+@@ -35,4 +35,36 @@ describe('Help.longestOptionTermLength()', () => {
+       longestOptionFlags.length,
+     );
+   });
++
++  test('when maxTermWidth not set then no cap applied', () => {
++    const program = new commander.Command();
++    program.option('--a-very-long-flag-name-that-goes-on <value>');
++    const helper = new commander.Help();
++    assert.equal(helper.maxTermWidth, undefined);
++    assert.equal(
++      helper.longestOptionTermLength(program, helper),
++      '--a-very-long-flag-name-that-goes-on <value>'.length,
++    );
++  });
++
++  test('when maxTermWidth set and longest term is longer then returns maxTermWidth', () => {
++    const program = new commander.Command();
++    program
++      .option('-b')
++      .option('--a-very-long-flag-name-that-goes-on <value>');
++    const helper = new commander.Help();
++    helper.maxTermWidth = 20;
++    assert.equal(helper.longestOptionTermLength(program, helper), 20);
++  });
++
++  test('when maxTermWidth set and longest term is shorter then returns longest term', () => {
++    const program = new commander.Command();
++    program.option('--short');
++    const helper = new commander.Help();
++    helper.maxTermWidth = 40;
++    assert.equal(
++      helper.longestOptionTermLength(program, helper),
++      '-h, --help'.length,
++    );
++  });
+ });
+diff --git a/typings/index.d.ts b/typings/index.d.ts
+index 1b33aaa..a9888ea 100644
+--- a/typings/index.d.ts
++++ b/typings/index.d.ts
+@@ -210,6 +210,8 @@ export class Help {
+   /** output helpWidth, long lines are wrapped to fit */
+   helpWidth?: number;
+   minWidthToWrap: number;
++  /** cap on the option term column width; undefined means no cap */
++  maxTermWidth?: number;
+   sortSubcommands: boolean;
+   sortOptions: boolean;
+   showGlobalOptions: boolean;

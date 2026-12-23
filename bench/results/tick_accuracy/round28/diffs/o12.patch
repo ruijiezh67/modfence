@@ -1,0 +1,54 @@
+diff --git a/lib/suggestSimilar.js b/lib/suggestSimilar.js
+index 1993006..cd06754 100644
+--- a/lib/suggestSimilar.js
++++ b/lib/suggestSimilar.js
+@@ -64,6 +64,12 @@ export function suggestSimilar(word, candidates) {
+     candidates = candidates.map((candidate) => candidate.slice(2));
+   }
+ 
++  // Names starting with '_' are hidden internal commands/options.
++  // Only suggest them when the typed word also starts with '_'.
++  if (!word.startsWith('_')) {
++    candidates = candidates.filter((candidate) => !candidate.startsWith('_'));
++  }
++
+   let similar = [];
+   let bestDistance = maxDistance;
+   const minSimilarity = 0.4;
+diff --git a/tests/help.suggestion.test.js b/tests/help.suggestion.test.js
+index d6f20fd..46b4e49 100644
+--- a/tests/help.suggestion.test.js
++++ b/tests/help.suggestion.test.js
+@@ -260,4 +260,32 @@ describe('Command.showSuggestionAfterError()', () => {
+     const suggestion = getSuggestion(program, ['sub', '--hepl']);
+     assert.equal(suggestion, '--help');
+   });
++
++  test('when command name starts with underscore and typed word does not then not suggested', () => {
++    const program = new Command();
++    program.command('_internal');
++    const suggestion = getSuggestion(program, 'internl');
++    assert.equal(suggestion, null);
++  });
++
++  test('when command name starts with underscore and typed word also starts with underscore then suggested', () => {
++    const program = new Command();
++    program.command('_internal');
++    const suggestion = getSuggestion(program, '_internl');
++    assert.equal(suggestion, '_internal');
++  });
++
++  test('when option name starts with underscore and typed word does not then not suggested', () => {
++    const program = new Command();
++    program.option('--_debug-dump');
++    const suggestion = getSuggestion(program, '--debug-dum');
++    assert.equal(suggestion, null);
++  });
++
++  test('when option name starts with underscore and typed word also starts with underscore then suggested', () => {
++    const program = new Command();
++    program.option('--_debug-dump');
++    const suggestion = getSuggestion(program, '--_debug-dum');
++    assert.equal(suggestion, '--_debug-dump');
++  });
+ });

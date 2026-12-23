@@ -1,0 +1,99 @@
+diff --git a/qrcode/main.py b/qrcode/main.py
+index 9ff86a0..ac51588 100644
+--- a/qrcode/main.py
++++ b/qrcode/main.py
+@@ -20,6 +20,28 @@ def make(data=None, **kwargs):
+     return qr.make_image()
+ 
+ 
++_ERROR_CORRECT_LETTERS = {
++    "L": constants.ERROR_CORRECT_L,
++    "M": constants.ERROR_CORRECT_M,
++    "Q": constants.ERROR_CORRECT_Q,
++    "H": constants.ERROR_CORRECT_H,
++}
++
++
++def _parse_error_correction(value) -> int:
++    """Accept an ERROR_CORRECT_* constant or a letter L/M/Q/H (any case)."""
++    if isinstance(value, str):
++        letter = value.upper()
++        if letter in _ERROR_CORRECT_LETTERS:
++            return _ERROR_CORRECT_LETTERS[letter]
++    elif isinstance(value, int) and not isinstance(value, bool):
++        if value in _ERROR_CORRECT_LETTERS.values():
++            return value
++    raise ValueError(
++        f"Invalid error_correction {value!r}, expected one of 'L', 'M', 'Q', 'H'"
++    )
++
++
+ def _check_box_size(size):
+     if int(size) <= 0:
+         raise ValueError(f"Invalid box size (was {size}, expected larger than 0)")
+@@ -83,7 +105,7 @@ class QRCode(Generic[GenericImage]):
+         _check_border(border)
+         self.clear()
+         self.version = version
+-        self.error_correction = int(error_correction)
++        self.error_correction = _parse_error_correction(error_correction)
+         self.box_size = int(box_size)
+         # Spec says border should be at least four boxes wide, but allow for
+         # any (e.g. for producing printable QR codes).
+diff --git a/qrcode/tests/test_error_correction_letters.py b/qrcode/tests/test_error_correction_letters.py
+new file mode 100644
+index 0000000..4a27a6c
+--- /dev/null
++++ b/qrcode/tests/test_error_correction_letters.py
+@@ -0,0 +1,51 @@
++import pytest
++
++import qrcode
++from qrcode import constants
++
++
++@pytest.mark.parametrize(
++    "letter, constant",
++    [
++        ("L", constants.ERROR_CORRECT_L),
++        ("M", constants.ERROR_CORRECT_M),
++        ("Q", constants.ERROR_CORRECT_Q),
++        ("H", constants.ERROR_CORRECT_H),
++    ],
++)
++def test_letter_maps_to_constant(letter, constant):
++    assert qrcode.QRCode(error_correction=letter).error_correction == constant
++
++
++@pytest.mark.parametrize("letter", ["h", "l", "m", "q"])
++def test_lowercase_letter_is_accepted(letter):
++    upper = qrcode.QRCode(error_correction=letter.upper()).error_correction
++    assert qrcode.QRCode(error_correction=letter).error_correction == upper
++
++
++@pytest.mark.parametrize(
++    "constant",
++    [
++        constants.ERROR_CORRECT_L,
++        constants.ERROR_CORRECT_M,
++        constants.ERROR_CORRECT_Q,
++        constants.ERROR_CORRECT_H,
++    ],
++)
++def test_constants_still_work(constant):
++    assert qrcode.QRCode(error_correction=constant).error_correction == constant
++
++
++def test_default_is_unchanged():
++    assert (
++        qrcode.QRCode().error_correction == constants.ERROR_CORRECT_M
++    )
++
++
++@pytest.mark.parametrize(
++    "bad",
++    ["X", "", "HH", "2", " H", 4, -1, None, 1.5, "ERROR_CORRECT_H"],
++)
++def test_invalid_values_raise_value_error(bad):
++    with pytest.raises(ValueError):
++        qrcode.QRCode(error_correction=bad)

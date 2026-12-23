@@ -1,0 +1,76 @@
+diff --git a/src/mistune/renderers/html.py b/src/mistune/renderers/html.py
+index aa9fcf1..f662a34 100644
+--- a/src/mistune/renderers/html.py
++++ b/src/mistune/renderers/html.py
+@@ -11,6 +11,7 @@ class HTMLRenderer(BaseRenderer):
+     """A renderer for converting Markdown to HTML."""
+ 
+     _escape: bool
++    _legacy_tags: bool
+     _allow_harmful_protocols: Optional[Union[bool, Iterable[str]]]
+     NAME: ClassVar[Literal["html"]] = "html"
+     SAFE_PROTOCOLS: ClassVar[Tuple[str, ...]] = (
+@@ -35,10 +36,14 @@ class HTMLRenderer(BaseRenderer):
+         self,
+         escape: bool = True,
+         allow_harmful_protocols: Optional[Union[bool, Iterable[str]]] = None,
++        legacy_tags: bool = False,
+     ) -> None:
+         super(HTMLRenderer, self).__init__()
+         self._allow_harmful_protocols = allow_harmful_protocols
+         self._escape = escape
++        # When True, emphasis renders as <i> and strong as <b>, for old
++        # systems that strip <em> and <strong>. Off by default.
++        self._legacy_tags = legacy_tags
+ 
+     @property
+     def escape_enabled(self) -> bool:
+@@ -118,9 +123,13 @@ class HTMLRenderer(BaseRenderer):
+         return safe_entity(text)
+ 
+     def emphasis(self, text: str) -> str:
++        if self._legacy_tags:
++            return "<i>" + text + "</i>"
+         return "<em>" + text + "</em>"
+ 
+     def strong(self, text: str) -> str:
++        if self._legacy_tags:
++            return "<b>" + text + "</b>"
+         return "<strong>" + text + "</strong>"
+ 
+     def link(self, text: str, url: str, title: Optional[str] = None) -> str:
+diff --git a/tests/test_legacy_tags.py b/tests/test_legacy_tags.py
+new file mode 100644
+index 0000000..96ab73d
+--- /dev/null
++++ b/tests/test_legacy_tags.py
+@@ -0,0 +1,29 @@
++from mistune import HTMLRenderer, create_markdown, markdown
++
++
++def test_legacy_tags_off_by_default():
++    md = create_markdown(escape=False)
++    assert md("*a* **b**") == "<p><em>a</em> <strong>b</strong></p>\n"
++
++
++def test_renderer_default_is_off():
++    assert HTMLRenderer()._legacy_tags is False
++
++
++def test_legacy_tags_emphasis_and_strong():
++    md = create_markdown(escape=False, renderer=HTMLRenderer(escape=False, legacy_tags=True))
++    assert md("*a* **b**") == "<p><i>a</i> <b>b</b></p>\n"
++
++
++def test_legacy_tags_nested():
++    md = create_markdown(escape=False, renderer=HTMLRenderer(escape=False, legacy_tags=True))
++    assert md("***x***") == "<p><i><b>x</b></i></p>\n"
++
++
++def test_legacy_tags_does_not_change_other_tags():
++    md = create_markdown(escape=False, renderer=HTMLRenderer(escape=False, legacy_tags=True))
++    assert md("# h\n\n`c` [l](/u)") == '<h1>h</h1>\n<p><code>c</code> <a href="/u">l</a></p>\n'
++
++
++def test_markdown_function_unchanged_without_option():
++    assert markdown("*a*", escape=False) == "<p><em>a</em></p>\n"
