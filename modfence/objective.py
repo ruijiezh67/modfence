@@ -228,7 +228,8 @@ def check(root, prompt, edited, steps, ran_tests, read=()):
             hits = [label for own, label, t, _, wide in found if not t and w & (own if named else wide)]
         nums = [n for n in re.findall(r"\d+(?:\.\d+)?", text)]
         applied = [n for n in nums if any(_num(v["after"]) == n for e in ev for v in e["values"])]
-        out_items.append({"text": text, "done": bool(hits) or bool(applied), "evidence": hits[:4],
+        done = bool(hits) or bool(applied)  # a change at the right names; "tested": and tests passed after the last edit
+        out_items.append({"text": text, "done": done, "tested": done and ran_tests == "passed", "evidence": hits[:4],
                           "missing": [n for n in nums if n not in applied and ev] or None})
     values = [{"name": v["name"], "path": e["path"], "before": v["before"], "after": v["after"],
                "source": "you" if _num(v["after"]) in said else "chose"} for e in ev for v in e["values"]]
@@ -248,7 +249,7 @@ def check(root, prompt, edited, steps, ran_tests, read=()):
         if s["status"] != "completed":
             proof = None
         elif is_test and re.search(r"(?i)\b(run|pass|verify)\w*", s["text"]):
-            proof = ran_tests  # it said the tests ran: did any, and on the code as it ended ("stale": only before an edit)?
+            proof = True if ran_tests == "passed" else ran_tests  # did any run, on the code as it ended ("stale": only before an edit)?
         elif READING.match(s["text"]):
             proof = True if w & read_words else None  # reading leaves no change to check; confirm it when the file was read
         elif named_files(s["text"]):  # it names its files: each must have changed (words alone matched too loosely)
@@ -286,6 +287,8 @@ def check(root, prompt, edited, steps, ran_tests, read=()):
         outcome += " No tests ran."
     if ran_tests == "stale" and ev:  # tests passing on code that later changed say nothing of the code as it is
         outcome += " Tests last ran before the last edit."
+    if ran_tests == "failed":  # a change at the right names is no proof it is right (wrong-edit ablation 2026-12-23: 5/5 ticked)
+        outcome += " Tests failed after the last edit."
     return {"asks": out_items, "values": values, "choices": {"found": chosen, "noted": noted,
                                                             "unnoted": [c for c in chosen if not any(_words(c) & _words(n) for n in noted)]},
             "steps": out_steps, "outcome": outcome, "changed": [e["path"] for e in ev], "current": current[:4]}

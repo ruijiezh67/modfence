@@ -190,7 +190,27 @@ def record(ev):
     if op == "edit":
         resp = ev.get("tool_response") if isinstance(ev.get("tool_response"), dict) else {}
         line["ok"] = not resp.get("error")
+    elif op == "run" and TEST_RUN.search(line["label"]):  # did the tests pass? read from their own summary, no model
+        passed = test_result(ev.get("tool_response"))
+        if passed is not None:
+            line["passed"] = passed
     return root, line
+
+
+TEST_RUN = re.compile(r"(?i)\btest|pytest|unittest")
+
+
+def test_result(resp):
+    """True when a test command's output says its tests passed, False when it says some failed, None when it says
+    neither (pytest "3 passed" / "1 failed"; unittest "OK" / "FAILED (failures=1)")."""
+    if isinstance(resp, dict):
+        resp = " ".join(str(resp.get(k) or "") for k in ("stdout", "stderr", "output", "error"))
+    text = str(resp or "")
+    if re.search(r"\b\d+ (failed|errors?)\b|^FAILED\b", text, re.M):
+        return False
+    if re.search(r"\b\d+ passed\b|^OK\b", text, re.M):
+        return True
+    return None
 
 
 def append(root, line):

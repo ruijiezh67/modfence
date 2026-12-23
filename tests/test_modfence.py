@@ -1778,6 +1778,18 @@ class ObjectiveTest(unittest.TestCase):
         os.remove(os.path.join(d, "tests", "test_ops.py"))
         o = objective.check(d, "add a multiply operation to ops.py, and add a test for it", ["ops.py", "tests/test_ops.py"], [], False)
         self.assertEqual([a["done"] for a in o["asks"]], [True, False], "and the code is no proof of a test")
+        # wrong-edit ablation (2026-12-23): a change at the right name was ticked 5/5 with wrong behaviour; only a test run
+        # after the last edit can say more, so a tick says "tested" only then
+        ask = "add a multiply operation to ops.py"
+        self.assertTrue(objective.check(d, ask, ["ops.py"], [], "passed")["asks"][0]["tested"])
+        o = objective.check(d, ask, ["ops.py"], [], "failed")
+        self.assertEqual((o["asks"][0]["done"], o["asks"][0]["tested"]), (True, False), "changed, but its tests failed")
+        self.assertIn("Tests failed after the last edit.", o["outcome"])
+        self.assertFalse(objective.check(d, ask, ["ops.py"], [], "stale")["asks"][0]["tested"])
+        from modfence.activity import test_result
+        self.assertEqual([test_result({"stdout": x}) for x in ("== 3 passed in 0.1s ==", "1 failed, 2 passed", "Ran 5 tests\n\nOK",
+                                                                "Ran 5 tests\n\nFAILED (failures=1)", "no summary")],
+                         [True, False, True, False, None])
         # round 2 (2026-12-20): a trap ask ticked by any change in the file it named
         write(os.path.join(d, "storages.py"), "class JSONStorage:\n    pass\n\nclass MemoryStorage:\n    def read(self):\n        return 1\n")
         write(os.path.join(d, "discount.py"), "THRESHOLD = 100\n")

@@ -56,7 +56,9 @@ def goal(root, task, end, evs, acts):
     edited = sorted({a["path"] for a in mine if a["op"] == "edit" and a.get("path")})
     runs = [n for n, a in enumerate(mine) if a["op"] == "run" and re.search(r"(?i)\btest|pytest|unittest", a.get("label") or "")]
     edits = [n for n, a in enumerate(mine) if a["op"] == "edit" and a.get("path")]
-    tests = bool(runs) and ("stale" if edits and edits[-1] > runs[-1] else True)  # Saidran's "Stale": passed, then the code changed
+    last = mine[runs[-1]].get("passed") if runs else None  # what the last test run's own summary said (None: not said)
+    tests = (False if not runs else "stale" if edits and edits[-1] > runs[-1]  # Saidran's "Stale": ran, then the code changed
+             else "passed" if last is True else "failed" if last is False else True)  # True: ran after the last edit, result unread
     from . import objective
     read = sorted({p for a in mine if a["op"] in ("read", "search") for p in [a.get("path")] + list(a.get("files") or []) if p}
                   | {p for a in mine if a["op"] == "run" for p in a.get("files") or []})
