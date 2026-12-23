@@ -120,9 +120,10 @@ def _names(src):
     return out
 
 
-def evidence(root, paths):
+def evidence(root, paths, base=None):
     """What changed in these files against HEAD: [{path, units: [{name, status}], values: [{name, before, after}],
-    strings: [new text literals]}]; a file with no change is left out. Cached per file until it changes."""
+    strings: [new text literals]}]; a file with no change is left out. Cached per file until it changes. `base`:
+    {path: content to compare with instead of HEAD (None: the file did not exist)}, the goal's own baseline."""
     out = []
     for p in sorted(set(paths)):
         full = os.path.join(root, p)
@@ -131,12 +132,14 @@ def evidence(root, paths):
             key = (st.st_size, st.st_mtime_ns)
         except OSError:
             key = None
+        if base and p in base:
+            key = (key, "base", hash(base[p]))
         hit = _cache.get((root, p))
         if hit and hit[0] == key:
             if hit[1]:
                 out.append(hit[1])
             continue
-        before = _head(root, p)
+        before = base[p] if base and p in base else _head(root, p)
         try:
             with open(full, "rb") as f:
                 after = f.read()
@@ -233,10 +236,10 @@ TESTING = re.compile(r"(?i)\btests?\b|\bpytest\b|\bunittest\b")
 IDENT = re.compile(r"\b[A-Za-z]+_\w+|\b\w*[a-z][A-Z]\w*|\b[A-Z]{2,}[a-z]\w*|\b[A-Za-z]\w*\(")  # snake_case, CamelCase, JSONStorage, call(
 
 
-def check(root, prompt, edited, steps, ran_tests, read=()):
+def check(root, prompt, edited, steps, ran_tests, read=(), base=None):
     """The objective as asked, and what the evidence says about each part."""
     items = asks(prompt)
-    ev = evidence(root, [p for p in edited if not tooling(p)])
+    ev = evidence(root, [p for p in edited if not tooling(p)], base)
     changed = [e["path"] for e in ev]
     read = [p for p in read if not tooling(p)]
     said = set(re.findall(r"\d+(?:\.\d+)?", str(prompt or "")))

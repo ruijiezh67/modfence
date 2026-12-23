@@ -33,8 +33,10 @@ def _intents(root, start, end, session=None, acts=None):
     return out
 
 
-def goal(root, task, end, evs, acts):
-    """One goal from its task event up to `end` (the next task of the same conversation, or now)."""
+def goal(root, task, end, evs, acts, latest=False):
+    """One goal from its task event up to `end` (the next task of the same conversation, or now). `latest`: the
+    conversation's newest goal, whose files were kept as they were before its first edit (activity.snapshot); an
+    older goal's evidence is against HEAD."""
     from .mind import title
     sid, at = task.get("session"), task["at"]
     mine = [a for a in acts if a.get("session") == sid and at - 1 <= a["t"] < end]
@@ -63,7 +65,7 @@ def goal(root, task, end, evs, acts):
     from . import objective
     read = sorted({p for a in mine if a["op"] in ("read", "search") for p in [a.get("path")] + list(a.get("files") or []) if p}
                   | {p for a in mine if a["op"] == "run" for p in a.get("files") or []})
-    obj = objective.check(root, task.get("text"), edited, steps, tests, read)
+    obj = objective.check(root, task.get("text"), edited, steps, tests, read, activity.base(root, sid, edited) if latest else None)
     outcome = obj["outcome"] if edited or stop else ""  # from the change itself; the agent's own line is kept beside it
     steers = [{**{k: e.get(k) for k in ("at", "act", "module", "text", "steps") if e.get(k) is not None}, "step": step_at(e["at"]),
                "got": any(a["t"] > e["at"] and not a.get("agent") and a.get("session") == sid for a in acts)}  # a later call of the agent itself took it; a subagent never does
@@ -119,7 +121,7 @@ def fold(root, session):
     if not wins:
         return None
     t, end = wins[-1]
-    g = goal(root, t, end, evs, activity.acts(root, t["at"] - 1))
+    g = goal(root, t, end, evs, activity.acts(root, t["at"] - 1), latest=True)
     story._append(root, GOALS, g)
     return g
 
@@ -133,7 +135,7 @@ def warnings(root, session):
     if not wins:
         return ""
     t, end = wins[-1]
-    o = goal(root, t, end, evs, activity.acts(root, t["at"] - 1))["objective"]
+    o = goal(root, t, end, evs, activity.acts(root, t["at"] - 1), latest=True)["objective"]
     if not o.get("changed"):
         return ""
     asks, out = o.get("asks") or [], []
@@ -159,7 +161,7 @@ def tree(root, evs, acts, states):
     for t, end in _windows(evs):
         latest[t.get("session")] = (t, end)
     for sid, (t, end) in latest.items():
-        g = goal(root, t, end, evs, acts)
+        g = goal(root, t, end, evs, acts, latest=True)
         state = states.get(sid) or ("done" if g["stopped"] else "stopped")
         goals[g["id"]] = {**g, "state": state if state != "stopped" or not g["stopped"] else "done"}
     for t, end in _windows(evs):  # goals still in the story but never folded (before this existed): kept too

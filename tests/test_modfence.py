@@ -1724,6 +1724,46 @@ class GoalsTest(unittest.TestCase):
         write(os.path.join(d, "tests", "test_api.py"), "def test_handle():\n    assert 1\n\n\ndef test_keep():\n    assert 2\n")
         self.assertEqual(goals.warnings(d, "w"), "", "every ask shows a change, nothing else: nothing to say")
 
+    def test_a_goal_is_measured_from_its_own_start(self):
+        # two tasks on one file with no commit between: the second goal's evidence was HEAD's diff, so the band said the
+        # first task's function was "changed, not asked" (2026-12-23); the guard now keeps the file before each goal's
+        # first edit of it, and a new goal starts over
+        from modfence import activity, goals, jit
+        d = project()
+        write(os.path.join(d, "MODULES.md"), "# Modules\n\n## core\nValues.\n- app/core/\n")
+        write(os.path.join(d, "app/core/values.py"), "def double(x):\n    return 2 * x\n\n\ndef half(x):\n    return x / 2\n")
+        for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
+            subprocess.run(["git", *args], cwd=d, capture_output=True)
+        cli = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "plugin", "cli.py")
+        path = os.path.join(d, "app/core/values.py")
+
+        def prompt(text):
+            with contextlib.redirect_stdout(io.StringIO()):
+                jit.hook(json.dumps({"cwd": d, "session_id": "b", "prompt": text}))
+
+        def edit(old, new):
+            time.sleep(1.05)
+            ev = {"session_id": "b", "cwd": d, "tool_name": "Edit", "tool_use_id": "e%f" % time.time(), "tool_input": {"file_path": path}}
+            subprocess.run([sys.executable, "-S", cli, "guard"], input=json.dumps(ev), capture_output=True, text=True, cwd=d)
+            with open(path, encoding="utf-8") as f:
+                src = f.read()
+            write(path, src.replace(old, new))
+            activity.append(*activity.record(ev))
+        prompt("/modfence make double triple its input")
+        edit("2 * x", "3 * x")
+        self.assertEqual(goals.warnings(d, "b"), "")
+        time.sleep(1.05)
+        prompt("make half round down")
+        edit("x / 2", "x // 2")
+        edit("x // 2", "int(x // 2)")  # a second edit keeps the first baseline
+        self.assertEqual(goals.warnings(d, "b"), "", "the first task's change is not this goal's")
+        old = activity._base_dir(d, "idle")
+        os.makedirs(old)
+        os.utime(old, (time.time() - 8 * 86400,) * 2)
+        activity.reset_base(d, "b")
+        self.assertFalse(os.path.exists(old), "a conversation idle for a week loses its baselines")
+        self.assertEqual(os.listdir(activity._base_dir(d, "b")), [], "and a new goal starts over")
+
     def test_a_question_stays_on_its_own_conversations_goal(self):
         from modfence import jit, mind, mod
         d = project()

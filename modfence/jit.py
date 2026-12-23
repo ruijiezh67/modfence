@@ -262,6 +262,9 @@ def hook(raw):
     answered = None if system else mod.answer_in_chat(root, task, sid)  # this message is the answer: it holds edits no longer
     if not answered:
         story.add(root, "task", sid, text=task[:2000], **({"on": True} if on else {}))
+        from .goals import is_goal
+        if is_goal(task):  # a new goal: what it changes is measured from here
+            activity.reset_base(root, sid)
     if not on or system or answered:  # an answer is no new task: the place and what was approved stay  # recorded, not told: only an answer the agent is owed goes through; a system message keeps the place
         if answer:
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": answer}}))

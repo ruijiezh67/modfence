@@ -6,7 +6,7 @@ the agent already gave it (a command's description, a search pattern, a task's s
 file the tool touched, else from the session's folder, so a session started elsewhere is seen too.
 Stdlib only, and nothing else of modfence imported: it starts on every tool call.
 """
-import json, os, re
+import json, os, re, time
 
 try:
     from _sha1 import sha1  # hashlib (OpenSSL) and tempfile cost about 80 ms on a hook that runs before every tool call
@@ -78,6 +78,81 @@ def project_of(start):
         if up == d:
             return None
         d = up
+
+
+BASE = os.path.join(".modfence", "base")  # per conversation: each file as it was before its goal's first edit
+BASE_MAX = 2_000_000  # bytes: a bigger file keeps HEAD as its baseline
+
+
+def _base_dir(root, session):
+    return os.path.join(root, BASE, sha1((session or "").encode()).hexdigest()[:16])
+
+
+def snapshot(event):
+    """PreToolUse, before an edit: keep the file as it is now, once per goal, so the goal's evidence is what this goal
+    changed and not every uncommitted change before it (two tasks on one file between commits: the second was told
+    the first one's function was "changed, not asked", 2026-12-23)."""
+    ti = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+    path = next((ti[k] for k in ("file_path", "notebook_path") if isinstance(ti.get(k), str) and ti[k]), None)
+    if not path:
+        return
+    path = os.path.abspath(path if os.path.isabs(path) else os.path.join(event.get("cwd") or os.getcwd(), path))
+    root = project_of(os.path.dirname(path)) or attached(event.get("session_id"))
+    if not root:
+        return
+    rel = os.path.relpath(path, root).replace(os.sep, "/")
+    if rel.startswith((".", "..")):  # outside the project, or modfence's and the editor's own files
+        return
+    blob = os.path.join(_base_dir(root, event.get("session_id")), sha1(rel.encode()).hexdigest())
+    if os.path.exists(blob) or os.path.exists(blob + ".none"):
+        return  # kept already: this goal edited it before
+    try:
+        size = os.path.getsize(path)
+    except OSError:
+        size = None
+    if size is not None and size > BASE_MAX:
+        return
+    os.makedirs(os.path.dirname(blob), exist_ok=True)
+    if size is None:  # a file this goal creates
+        open(blob + ".none", "w").close()
+        return
+    with open(path, "rb") as f, open(blob, "wb") as out:
+        out.write(f.read())
+
+
+def reset_base(root, session):
+    """A new goal: its baselines start over. Conversations idle for a week lose theirs (the folder stays small)."""
+    mine, top = _base_dir(root, session), os.path.join(root, BASE)
+    for d in [os.path.join(top, n) for n in (os.listdir(top) if os.path.isdir(top) else [])]:
+        try:
+            stale = d != mine and time.time() - os.path.getmtime(d) > 7 * 86400
+        except OSError:
+            continue
+        if d != mine and not stale:
+            continue
+        for name in os.listdir(d):
+            try:
+                os.remove(os.path.join(d, name))
+            except OSError:
+                pass
+        if stale:
+            try:
+                os.rmdir(d)
+            except OSError:
+                pass
+
+
+def base(root, session, paths):
+    """{path: its content before the goal's first edit, None if the goal created it} for the paths kept."""
+    d, out = _base_dir(root, session), {}
+    for p in paths:
+        blob = os.path.join(d, sha1(p.replace(os.sep, "/").encode()).hexdigest())
+        if os.path.exists(blob + ".none"):
+            out[p] = None
+        elif os.path.exists(blob):
+            with open(blob, "rb") as f:
+                out[p] = f.read()
+    return out
 
 
 def _tmp():

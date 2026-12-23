@@ -420,6 +420,11 @@ def main():
     except ValueError:
         event = {"tool_name": "Edit"}  # unreadable input: treat as an edit, so it is denied below
     try:
+        from . import activity
+        activity.snapshot(event)  # the file before this goal's first edit of it: the goal's own evidence
+    except Exception:  # noqa: BLE001 - a baseline that cannot be kept never holds an edit; HEAD stands in
+        pass
+    try:
         closed = _closed(event)  # a module the person closed on the map: for every conversation, task or not
         if closed:
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
