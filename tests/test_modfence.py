@@ -12,7 +12,8 @@ from modfence import analyze, brief, purpose, roles, runner, scope_guard, server
 FAKE = os.path.join(HERE, "fake_claude.py")
 os.environ["MODFENCE_PORT"] = "9"  # the hooks under test must never report to a page the person has open
 _dirs = []
-atexit.register(lambda: [shutil.rmtree(d, ignore_errors=True) for d in _dirs])  # leave no test dirs behind
+# leave no test dirs behind; git's object files are read-only on Windows, so clear the flag before deleting
+atexit.register(lambda: [shutil.rmtree(d, onerror=lambda f, p, e: (os.chmod(p, 0o700), f(p))) for d in _dirs if os.path.exists(d)])
 
 
 def project():
