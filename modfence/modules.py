@@ -150,6 +150,56 @@ def from_graph(graph):
     return out
 
 
+LEFT_OUT = {"node_modules", "dist", "build", "out", "coverage", "vendor", "target", "bin", "obj", "examples", "example",
+            "docs", "doc", "tests", "test", "__tests__", "spec", "e2e", "scripts", "benchmark", "benchmarks"}
+
+
+def from_files(root, limit=10):
+    """Any language, when the Python analysis finds no code (a JavaScript repository's first /modfence found "no
+    modules", 2026-12-23): the tracked code files, tests, docs, examples and build output left out. A root file is a
+    module; a folder of up to `limit` files directly in it is one module per file (lib/command.js -> command), a folder
+    with one file is one module by the folder's name, and a bigger folder one module per subfolder."""
+    import subprocess
+    from .objective import CODE
+    try:
+        files = subprocess.run(["git", "ls-files"], cwd=root, capture_output=True, text=True, timeout=30).stdout.split("\n")
+    except (OSError, subprocess.SubprocessError):
+        files = []
+    code = sorted(f for f in files if os.path.splitext(f)[1].lower() in CODE | {".py"} and not f.endswith(".min.js")
+                  and not any(p in LEFT_OUT or p.startswith(".") for p in f.split("/")[:-1]) and not _is_test(f)
+                  and not re.search(r"\.(test|spec)(-d)?\.[cm]?[jt]sx?$", f) and not os.path.basename(f).startswith("."))
+    groups = {}
+    for f in code:
+        parts = f.split("/")
+        if len(parts) == 1:
+            if re.search(r"\.config\.|^(setup|gulpfile|gruntfile|webpack|rollup|vite|jest|babel)\b", f, re.I):
+                groups.setdefault(("config", "config"), []).append(f)  # the tools' settings: one module
+            else:
+                groups.setdefault(("file", f), [f])
+            continue
+        inside = [g for g in code if g.startswith(parts[0] + "/")]
+        flat = [g for g in inside if g.count("/") == 1]
+        if len(inside) == 1:
+            groups.setdefault(("dir", parts[0] + "/"), []).append(f)
+        elif len(inside) == len(flat) and len(flat) <= limit:
+            groups.setdefault(("file", f), [f])
+        elif len(parts) == 2:
+            groups.setdefault(("dir", parts[0] + "/"), []).append(f)  # the folder's own files, beside its subfolders
+        else:
+            groups.setdefault(("dir", "/".join(parts[:2]) + "/"), []).append(f)
+    out, names = [], set()
+    for (kind, key), fs in groups.items():
+        base = os.path.splitext(os.path.basename(key))[0] if kind == "file" else key.rstrip("/").split("/")[-1]
+        base = base.split(".")[0] or "root"
+        name, k = base, 2
+        while name in names:
+            name, k = f"{base}{k}", k + 1
+        names.add(name)
+        own = [key] if kind == "file" else fs if kind == "config" else (fs if key.count("/") == 1 and len(fs) < len([g for g in code if g.startswith(key)]) else [key])
+        out.append({"name": name, "purpose": "", "paths": own})
+    return out
+
+
 def sync_store(store, mods, code):
     """The map's areas as MODULES.md says: one area per module, in its order, holding the roles most of whose files it
     owns. Returns True when the areas changed. Roles no module owns are left out (the map lists them apart)."""

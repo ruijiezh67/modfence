@@ -7,7 +7,7 @@ import json, math, os, re, subprocess, sys, time
 from datetime import datetime
 
 from . import activity, analyze, mod, modules, scope_guard, story
-from .objective import FILES, IDENT
+from .objective import CODE, FILES, HEADER, IDENT, NOT_NAMES
 from .runner import _words, is_test
 
 DEF = re.compile(r"^[ \t]*(?:async[ \t]+)?(?:def|class)[ \t]+(\w+)|^(?: {4})?([A-Za-z_]\w*)[ \t]*(?::[^=\n]+)?=(?!=)", re.M)
@@ -34,7 +34,8 @@ def candidates(root, task, mods=None, k=3):
     if not q or not mods:
         return []
     found, df, n = {}, {}, 0  # df: how many functions use each task word (for where to start, not for the module)
-    for path in analyze.walk(root):
+    other = re.compile(HEADER.pattern, re.M)  # functions in other languages' files (a JavaScript task picked nothing)
+    for path in analyze.walk(root, (".py",) + tuple(CODE)):
         m = modules.owner(mods, path)
         if not m or is_test(path):
             continue
@@ -43,7 +44,8 @@ def candidates(root, task, mods=None, k=3):
         except (OSError, ValueError):
             continue
         in_file = 3 * len(q & _words(os.path.basename(path)))
-        defs = [(d.start(), d.group(1) or d.group(2)) for d in DEF.finditer(text)]
+        defs = ([(d.start(), d.group(1) or d.group(2)) for d in DEF.finditer(text)] if path.endswith(".py") else
+                [(d.start(), g) for d in other.finditer(text) for g in [next((x for x in d.groups() if x), None)] if g and g not in NOT_NAMES])
         for i, (at, name) in enumerate(defs):
             body = text[at:defs[i + 1][0] if i + 1 < len(defs) else len(text)]
             nw, bw = q & _words(name), q & _words(body)

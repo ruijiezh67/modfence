@@ -1807,6 +1807,40 @@ class GoalsTest(unittest.TestCase):
         self.assertEqual(g["B"]["decisions"], [])
 
 
+class OtherLanguageTest(unittest.TestCase):
+    """A JavaScript repository (commander.js, 2026-12-23): the first map said "no modules found" and a task naming no
+    file picked nothing, because both read Python only."""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp(prefix="modfence-js-")
+        _dirs.append(self.d)
+        files = {"index.js": "export { Command } from './lib/command.js';\n",
+                 "eslint.config.js": "export default [];\n",
+                 "lib/command.js": "export class Command {\n  addCommand(cmd) {\n    this.commands.push(cmd);\n  }\n}\n",
+                 "lib/help.js": "export class Help {\n  subcommandTerm(cmd) {\n    return cmd.name + '|' + cmd.alias;\n  }\n}\n",
+                 "lib/option.js": "export class Option {\n  hideHelp(hide = true) {\n    this.hidden = hide;\n  }\n}\n",
+                 "typings/index.d.ts": "export class Command {}\n", "typings/index.test-d.ts": "expectType(1);\n",
+                 "tests/help.test.js": "test('x', () => {});\n", "examples/pizza.js": "new Command();\n"}
+        for rel, text in files.items():
+            os.makedirs(os.path.dirname(os.path.join(self.d, rel)), exist_ok=True)
+            write(os.path.join(self.d, rel), text)
+        for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
+            subprocess.run(["git", *args], cwd=self.d, capture_output=True)
+
+    def test_a_first_map_from_the_files(self):
+        from modfence import modules
+        self.assertEqual({m["name"]: m["paths"] for m in modules.from_files(self.d)},
+                         {"config": ["eslint.config.js"], "index": ["index.js"], "command": ["lib/command.js"],
+                          "help": ["lib/help.js"], "option": ["lib/option.js"], "typings": ["typings/"]})
+
+    def test_a_task_naming_no_file_finds_its_module(self):
+        from modfence import jit, modules
+        modules.save(self.d, modules.from_files(self.d))
+        c = jit.candidates(self.d, "put the alias of a subcommand in parentheses in the help output")
+        self.assertEqual(c[0]["module"], "help")
+        self.assertIn(["lib/help.js", 2, "subcommandTerm"], c[0]["where"])
+
+
 class ObjectiveTest(unittest.TestCase):
     """The person's objective, checked by evidence from the code (the 2026-11-17 eval: the page showed the agent's own
     plan and statuses, lost half of a two-part request, and never showed values or silent choices)."""

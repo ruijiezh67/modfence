@@ -109,6 +109,7 @@ def propose(root):
             pass
         store = roles.load_store(root)
         mods = modules.from_store(store, roles.code_files(graph)) if store and store.get("areas") else modules.from_graph(graph)
+        mods = mods or modules.from_files(root)  # not Python: modules from the files, by folder
         if mods:
             modules.save(root, mods)
             activity.set_project(root, True)
