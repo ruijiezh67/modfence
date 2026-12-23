@@ -55,11 +55,14 @@ def goal(root, task, end, evs, acts, latest=False):
     stop = next((e for e in reversed(window) if e["kind"] == "stop" and e.get("session") == sid), None)
     words = str((stop or {}).get("words") or "").strip()
     said = re.findall(r"(?im)^\W*outcome[\W_]*?:[\W_]*(.+?)[\s*_.]*$", words)  # the English line the agent is asked to end with
-    edited = sorted({a["path"] for a in mine if a["op"] == "edit" and a.get("path")})
+    edited = sorted({a["path"] for a in mine if a["op"] == "edit" and a.get("path")}
+                    | {p for a in mine if a["op"] == "run" for p in a.get("writes") or []})  # written by a shell command
     runs = [n for n, a in enumerate(mine) if a["op"] == "run" and (a["test"] if "test" in a else  # by the command since 2026-12-23
                                                                   bool(re.search(r"(?i)\btest|pytest|unittest", a.get("label") or "")))]
     edits = [n for n, a in enumerate(mine) if a["op"] == "edit" and a.get("path")]
-    last = mine[runs[-1]].get("passed") if runs else None  # what the last test run's own summary said (None: not said)
+    after = [mine[n].get("passed") for n in runs if not edits or n > edits[-1]]  # runs on the code as it is
+    known = [p for p in after if p is not None]  # a run whose output was filtered says nothing: the last that said counts
+    last = known[-1] if known else (mine[runs[-1]].get("passed") if runs else None)  # (round 19 p7: failed, then a grep)
     tests = (False if not runs else "stale" if edits and edits[-1] > runs[-1]  # Saidran's "Stale": ran, then the code changed
              else "passed" if last is True else "failed" if last is False else True)  # True: ran after the last edit, result unread
     from . import objective

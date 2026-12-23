@@ -48,6 +48,19 @@ def files_in(command, cwd, root):
     return out[:20]
 
 
+def writes_in(command, named):
+    """Which of the named files a shell command writes: after > or >>, tee, or sed -i / perl -i. A heuristic: a script
+    that writes a file it does not name on the line is not seen (round 19 p2 appended a test with a heredoc and >>)."""
+    cmd = command or ""
+    out = []
+    for r in named:
+        base = re.escape(os.path.basename(r))
+        if re.search(r">>?\s*['\"]?[^\s'\"]*" + base + r"\b", cmd) or re.search(r"\btee\b[^|;&]*" + base + r"\b", cmd) \
+                or (re.search(r"\b(sed|perl)\b[^|;&]*\s-(i|pi)\b", cmd) and re.search(base + r"\b", cmd)):
+            out.append(r)
+    return out
+
+
 def main_checkout(d):
     """The main checkout of a git worktree (its .git is a file "gitdir: <main>/.git/worktrees/<name>"), else None."""
     try:
@@ -268,6 +281,9 @@ def record(ev):
             "tool": tool, "op": op, "path": rel, "label": str(label)[:160]}
     if named:
         line["files"] = named
+        written = writes_in(str(ti.get("command") or ""), named)
+        if written:
+            line["writes"] = written
     if ev.get("agent_id"):
         line["agent"] = ev["agent_id"]
     if os.path.normcase(os.path.abspath(cwd)) != os.path.normcase(root) and not os.path.normcase(os.path.abspath(cwd)).startswith(os.path.normcase(root) + os.sep):

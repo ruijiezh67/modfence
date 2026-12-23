@@ -2098,6 +2098,23 @@ class ObjectiveTest(unittest.TestCase):
         write(os.path.join(d, "table.py"), src.replace("list(docs)", "sorted(docs, key=lambda x: x.doc_id)"))
         self.assertTrue(objective.check(d, ask, ["table.py"], [], False)["asks"][0]["done"])
 
+    def test_running_the_tests_is_its_own_ask_and_a_filtered_run_says_nothing(self):
+        # round 19 (2026-12-23): "..., and run the tests" was folded into the code ask, which then needed a changed test
+        # file; and a last run whose output was filtered hid the failure before it
+        from modfence import activity, objective
+        self.assertEqual(objective.asks("Make total round to 2 decimals, and run the tests"), ["Make total round to 2 decimals", "run the tests"])
+        d = tempfile.mkdtemp(prefix="modfence-obj-")
+        _dirs.append(d)
+        write(os.path.join(d, "cart.py"), "def total(x):\n    return x\n")
+        for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
+            subprocess.run(["git", *args], cwd=d, capture_output=True)
+        write(os.path.join(d, "cart.py"), "def total(x):\n    return round(x, 2)\n")
+        ask = "Make total in cart.py round to 2 decimals, and run the tests"
+        self.assertEqual([a["done"] for a in objective.check(d, ask, ["cart.py"], [], "failed")["asks"]], [True, True])
+        self.assertEqual([a["done"] for a in objective.check(d, ask, ["cart.py"], [], "stale")["asks"]], [True, False])
+        self.assertEqual(activity.writes_in("cat >> tests/t.py <<'EOF'", ["tests/t.py"]), ["tests/t.py"])
+        self.assertEqual(activity.writes_in("tail -30 tests/t.py", ["tests/t.py"]), [])
+
     def test_documenting_is_proven_by_a_docstring(self):
         # round 11 z4 (2026-12-23): "..., and document it in the docstring" was done, but the ask shares no word with
         # the function; TinyDB's "documents" is no ask to document
