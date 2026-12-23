@@ -1541,6 +1541,31 @@ class MindTest(unittest.TestCase):
         self.assertFalse(activity.active(sid) or activity.project_on(self.d))
 
 
+    def test_the_mod_asks_only_for_a_followed_soft_place(self):
+        # mutation run r9: question()'s early returns were never pinned
+        from modfence import steer
+        sid = "q-%f" % time.time()
+        ev = lambda s=sid, path="app/api/handlers.py": {"session_id": s, "cwd": self.d, "tool_name": "Edit",
+                                                         "tool_input": {"file_path": os.path.join(self.d, path)}}
+        self.assertEqual(scope_guard.question(ev()), {}, "no task yet: no place, nothing to ask")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.jit.hook(json.dumps({"cwd": self.d, "session_id": sid, "prompt": "/modfence double_value should respect the limit"}))
+        self.assertEqual(scope_guard.question(ev(path="app/core/values.py")), {}, "inside the place")
+        q = scope_guard.question(ev())
+        since = re.sub(r"\D", "", load(os.path.join(self.d, ".modfence", "fence.json"))["sessions"][sid]["since"])[:14]
+        self.assertEqual((q["id"], q["module"], q["root"]), (f"cross-api-{since}", "api", self.d), "named after this conversation's place")
+        self.assertEqual(scope_guard.question(ev())["id"], q["id"], "a card dismissed unanswered: the next try asks again")
+        f0 = load(os.path.join(self.d, ".modfence", "fence.json"))
+        scope_guard.arm(self.d, ["@module:core"], False, "core", hook=False)  # the person's own fence: hard, never asked
+        self.assertEqual(scope_guard.question(ev()), {}, "a fence the person set denies; the mod does not ask")
+        scope_guard._write_json(os.path.join(self.d, ".modfence", "fence.json"), f0)
+        self.assertTrue(scope_guard.question(ev()), "the picked place again: asked")
+        steer.apply(self.d, "block", "api")
+        self.assertEqual(scope_guard.question(ev()), {}, "closed on the map: the guard denies, nothing to ask")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.jit.hook(json.dumps({"cwd": self.d, "session_id": sid, "prompt": "/modfence off"}))
+        self.assertEqual(scope_guard.question(ev(path="app/cli/main.py")), {}, "not followed any more: nothing to ask")
+
     def test_nobody_to_ask_lets_the_crossing_through(self):
         # tick-accuracy round 2, s3: in a claude -p run the needed crossing was asked, nobody answered, the callers stayed
         # broken. Claude Code sets CLAUDE_CODE_SESSION_ATTENDED=0 when no person is there.

@@ -330,10 +330,17 @@ def question(event):
     fence = load_fence(fence_root(event), event.get("session_id"))
     if fence is None or not soft(fence[0]) or not _active(event.get("session_id"), fence[0]) or unattended():
         return {}
-    asked = []
-    decide(event, *fence, asked=asked)
-    if not asked or ask_cross(fence[0], asked[0], event.get("session_id"), bool(event.get("agent_id"))) is None:
+    tool, ti = normalise(event)
+    path = next((ti[k] for k in PATH_KEYS if ti.get(k)), None) if tool in EDIT_TOOLS else None
+    rel = _rel(path, fence[0]) if path else None
+    locked = set((_read_json(os.path.join(fence[0], FENCE_FILE)) or {}).get("locked", ()))
+    if not rel or rel in locked or allowed(path, fence[0], fence[1]):  # inside, outside the project, or undone: no question
         return {}
+    # not decide(): its hold on an open question would hide this very question once asked and left unanswered (a card
+    # dismissed), and the mod would never ask again
+    if ask_cross(fence[0], rel, event.get("session_id"), bool(event.get("agent_id"))) is None:
+        return {}
+    asked = [rel]
     _story()
     from modfence import mod
     module = _module_owner(fence[0], asked[0])
