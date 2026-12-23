@@ -2202,6 +2202,9 @@ class ObjectiveTest(unittest.TestCase):
         # round 25
         self.assertEqual(named_in("When it's set, strip whitespace before any argParser runs"), set())
         self.assertEqual(asks("printing a QRCode just shows <object at 0x1> which tells me nothing - pls add a __repr__"), ["pls add a __repr__"])
+        # round 27: plural acronyms and quoted values are no names
+        self.assertEqual(named_in("relative link and image URLs get resolved against it"), set())
+        self.assertEqual(named_in("Add mode_name(mode) that returns ('NUMBER', 'ALPHA_NUM')"), {"mode_name"})
         # round 26: a situation sentence before the ask; an ask ending in a colon before a code block
         self.assertEqual(asks("The toc ids are toc_1, toc_2, which makes ugly URLs. I'd like a slug alternative in toc.py:\n```python\nx()\n```"),
                          ["I'd like a slug alternative in toc.py"])

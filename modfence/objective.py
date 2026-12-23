@@ -53,7 +53,9 @@ EXAMPLE = re.compile(r"^\W*[\w.]+\(.*\)\s*->|^\W*['\"{\[(]|^\W*(e\.g\.|for examp
 def named_in(text):
     """The project names an ask gives as what to change: not Python's own (KeyError), not a file, and not a name given
     as a reference ("next to render_toc_ul", "call make()", "marked with makeOptionMandatory": round 22)."""
-    return {m.group().rstrip("(").lower() for m in IDENT.finditer(REFERENCE.sub(" ", re.sub(FILES, " ", str(text or ""))))} - BUILTINS
+    text = re.sub(r"(['\"])[^'\"]{0,40}\1", " ", str(text or ""))  # a quoted value ('ALPHA_NUM') is data, not a name (round 27)
+    return {m.group().rstrip("(").lower() for m in IDENT.finditer(REFERENCE.sub(" ", re.sub(FILES, " ", text)))
+            if not re.fullmatch(r"[A-Z]{2,}s", m.group())} - BUILTINS  # "URLs", "IDs": plural acronyms, no names (round 27)
 
 
 SHIELD, SHIELD_AND = "\x00", "\x01"
