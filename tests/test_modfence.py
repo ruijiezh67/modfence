@@ -1837,6 +1837,19 @@ class ObjectiveTest(unittest.TestCase):
         self.assertNotIn("No tests ran", o["outcome"])
         self.assertIs(o["steps"][0]["proof"], True, "a test run that passed after the last edit proves the step")
         self.assertIs(objective.check(d, "update the readme intro", ["README.md"], run, False)["steps"][0]["proof"], False)
+        # tested_e2e e3 (2026-12-23): a failing pytest exits 1, and Claude Code sends it to PostToolUseFailure, not
+        # PostToolUse: modfence saw no test run and said "No tests ran." while the agent had run them
+        from modfence import activity
+        write(os.path.join(d, "MODULES.md"), "# Modules\n\n## shop\nThe shop.\n- cache.py\n")  # a project, so acts are recorded
+        hooks = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks", "hooks.json")))
+        self.assertEqual(hooks["hooks"]["PostToolUseFailure"], hooks["hooks"]["PostToolUse"], "failed calls are recorded too")
+        _, line = activity.record({"session_id": "f", "cwd": d, "hook_event_name": "PostToolUseFailure", "tool_name": "Bash",
+                                   "tool_input": {"command": "python -m pytest", "description": "Run pytest"},
+                                   "error": "Exit code 1\n=== 1 failed, 1 passed in 0.1s ==="})
+        self.assertIs(line["passed"], False)
+        _, line = activity.record({"session_id": "f", "cwd": d, "hook_event_name": "PostToolUseFailure", "tool_name": "Edit",
+                                   "tool_input": {"file_path": os.path.join(d, "README.md")}, "error": "String not found"})
+        self.assertIs(line["ok"], False, "a refused edit is no change")
         extra = [{"text": "Write tests for the readme", "status": "completed"}]
         self.assertIsNone(objective.check(d, "update the readme intro", ["README.md"], extra, False)["steps"][0]["serves"],
                           "tests nobody asked for are the agent's additions")

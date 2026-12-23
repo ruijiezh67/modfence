@@ -187,11 +187,12 @@ def record(ev):
                          for t in ti["todos"] if isinstance(t, dict)][:20]
     elif tool in ("TaskCreate", "TaskUpdate"):
         line["task"] = {k: ti[k] for k in ("taskId", "id", "subject", "status", "activeForm") if k in ti}
+    failed = ev.get("hook_event_name") == "PostToolUseFailure"  # Claude Code sends a failed call here, not to PostToolUse
     if op == "edit":
         resp = ev.get("tool_response") if isinstance(ev.get("tool_response"), dict) else {}
-        line["ok"] = not resp.get("error")
+        line["ok"] = not (failed or resp.get("error"))
     elif op == "run" and TEST_RUN.search(line["label"]):  # did the tests pass? read from their own summary, no model
-        passed = test_result(ev.get("tool_response"))
+        passed = test_result(ev.get("error") if failed else ev.get("tool_response"))  # a failing test run exits 1: a failure event
         if passed is not None:
             line["passed"] = passed
     return root, line

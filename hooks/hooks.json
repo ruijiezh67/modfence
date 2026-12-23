@@ -135,6 +135,24 @@
           }
         ]
       }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "timeout": 10,
+            "async": true,
+            "args": [
+              "-S",
+              "${CLAUDE_PLUGIN_ROOT}/plugin/cli.py",
+              "act"
+            ]
+          }
+        ]
+      }
     ]
   },
   "modules": [
