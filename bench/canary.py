@@ -39,15 +39,19 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--claude", required=True)
     ap.add_argument("--keep", action="store_true", help="keep the copy for a look")
+    ap.add_argument("--as-plugin", action="store_true",
+                    help="load this checkout as the plugin (classic hooks and the mod), as an installed modfence runs")
     a = ap.parse_args()
     d = tempfile.mkdtemp(prefix="modfence-canary-")
     for rel, text in SHOP.items():
         os.makedirs(os.path.dirname(os.path.join(d, rel)) or d, exist_ok=True)
         with open(os.path.join(d, rel), "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
-    os.makedirs(os.path.join(d, ".claude"), exist_ok=True)
-    with open(os.path.join(d, ".claude", "settings.json"), "w", encoding="utf-8") as f:
-        json.dump(hooks(), f)
+    if not a.as_plugin:  # the classic hooks as project settings; --as-plugin loads the whole plugin instead
+        os.makedirs(os.path.join(d, ".claude"), exist_ok=True)
+        with open(os.path.join(d, ".claude", "settings.json"), "w", encoding="utf-8") as f:
+            json.dump(hooks(), f)
+    debug = os.path.join(d, "debug.txt")
     git = lambda *x: subprocess.run(["git", "-C", d, "-c", "user.name=canary", "-c", "user.email=c@c", *x], capture_output=True)
     git("init", "-q"), git("add", "-A"), git("commit", "-qm", "base")
     version = subprocess.run([a.claude, "--version"], capture_output=True, text=True).stdout.strip()
@@ -55,7 +59,8 @@ def main():
     p = subprocess.run([a.claude, "-p", "/modfence " + TASK, "--model", "haiku", "--output-format", "json",
                         "--allowedTools", "Read,Edit,Write,Grep,Glob,TodoWrite,ToolSearch", "--disallowedTools", "Bash,PowerShell",
                         "--permission-mode", "acceptEdits", "--max-turns", "15",
-                        "--settings", json.dumps({"enabledPlugins": {"modfence@modfence": False}})],
+                        "--settings", json.dumps({"enabledPlugins": {"modfence@modfence": False}}),
+                        *(["--plugin-dir", HERE, "--debug-file", debug] if a.as_plugin else [])],
                        cwd=d, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8",
                        errors="replace", timeout=300)
     try:
@@ -79,6 +84,12 @@ def main():
         "stop recorded (Stop)": any(e.get("kind") == "stop" for e in log),
         "the ask is ticked by evidence": bool(asks) and all(x["done"] for x in asks),
     }
+    if a.as_plugin:  # the mod loaded, and none of its hooks failed
+        text = open(debug, encoding="utf-8", errors="replace").read() if os.path.exists(debug) else ""
+        bad = [l for l in text.splitlines() if "modfence" in l and any(w in l for w in ("skipped", "did not load", "failed", "refused"))]
+        checks["mod loaded, no hook skipped or failed"] = ("register.tsx" in text or "modfence" in text) and not bad
+        for line in bad[:5]:
+            print("  debug: " + line[:200])
     for k, ok in checks.items():
         print(("PASS " if ok else "FAIL ") + k)
     print(f"claude {version or 'N/A'}; cost ${cost if cost is not None else 'N/A'}; copy {d}")
