@@ -1,0 +1,41 @@
+diff --git a/cart/__pycache__/__init__.cpython-313.pyc b/cart/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..e0d3a46
+Binary files /dev/null and b/cart/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/cart/__pycache__/basket.cpython-313.pyc b/cart/__pycache__/basket.cpython-313.pyc
+new file mode 100644
+index 0000000..7640ab1
+Binary files /dev/null and b/cart/__pycache__/basket.cpython-313.pyc differ
+diff --git a/cart/basket.py b/cart/basket.py
+index a394bbf..34103d8 100644
+--- a/cart/basket.py
++++ b/cart/basket.py
+@@ -5,7 +5,7 @@ from storage.cache import get_price
+ 
+ def total(items):
+     """The order total after discounts."""
+-    return apply_discount(sum(get_price(i) for i in items))
++    return round(apply_discount(sum(get_price(i) for i in items)), 2)
+ 
+ 
+ def checkout(items):
+diff --git a/pricing/__pycache__/__init__.cpython-313.pyc b/pricing/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..54fefa9
+Binary files /dev/null and b/pricing/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/pricing/__pycache__/discount.cpython-313.pyc b/pricing/__pycache__/discount.cpython-313.pyc
+new file mode 100644
+index 0000000..5d317e8
+Binary files /dev/null and b/pricing/__pycache__/discount.cpython-313.pyc differ
+diff --git a/storage/__pycache__/__init__.cpython-313.pyc b/storage/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..a7dbc80
+Binary files /dev/null and b/storage/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/storage/__pycache__/cache.cpython-313.pyc b/storage/__pycache__/cache.cpython-313.pyc
+new file mode 100644
+index 0000000..ba87998
+Binary files /dev/null and b/storage/__pycache__/cache.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_basket.cpython-313-pytest-9.0.2.pyc b/tests/__pycache__/test_basket.cpython-313-pytest-9.0.2.pyc
+new file mode 100644
+index 0000000..e831560
+Binary files /dev/null and b/tests/__pycache__/test_basket.cpython-313-pytest-9.0.2.pyc differ

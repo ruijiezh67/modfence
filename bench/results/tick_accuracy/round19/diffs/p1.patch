@@ -1,0 +1,12 @@
+diff --git a/src/mistune/util.py b/src/mistune/util.py
+index c4f37a4..3ef9b4f 100644
+--- a/src/mistune/util.py
++++ b/src/mistune/util.py
+@@ -26,6 +26,7 @@ def escape(s: str, quote: bool = True) -> str:
+     s = s.replace("&", "&amp;")
+     s = s.replace("<", "&lt;")
+     s = s.replace(">", "&gt;")
++    s = s.replace("`", "&#96;")
+     if quote:
+         s = s.replace('"', "&quot;")
+     return s

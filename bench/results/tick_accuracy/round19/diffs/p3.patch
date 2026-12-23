@@ -1,0 +1,34 @@
+diff --git a/qrcode/main.py b/qrcode/main.py
+index 9ff86a0..4eba01e 100644
+--- a/qrcode/main.py
++++ b/qrcode/main.py
+@@ -132,7 +132,10 @@ class QRCode(Generic[GenericImage]):
+         :param optimize: Data will be split into multiple chunks to optimize
+             the QR size by finding to more compressed modes of at least this
+             length. Set to ``0`` to avoid optimizing at all.
++        :raises ValueError: If ``data`` is an empty string or empty bytes.
+         """
++        if isinstance(data, (str, bytes)) and len(data) == 0:
++            raise ValueError("Cannot add empty data to a QR Code")
+         if isinstance(data, util.QRData):
+             self.data_list.append(data)
+         elif optimize:
+diff --git a/qrcode/tests/test_qrcode.py b/qrcode/tests/test_qrcode.py
+index a3f03b7..613b66c 100644
+--- a/qrcode/tests/test_qrcode.py
++++ b/qrcode/tests/test_qrcode.py
+@@ -76,6 +76,14 @@ def test_add_qrdata():
+     qr.make(fit=False)
+ 
+ 
++@pytest.mark.parametrize("data", ["", b""])
++def test_add_empty_data_raises(data):
++    qr = qrcode.QRCode()
++    with pytest.raises(ValueError):
++        qr.add_data(data)
++    assert qr.data_list == []
++
++
+ def test_fit():
+     qr = qrcode.QRCode()
+     qr.add_data("a")

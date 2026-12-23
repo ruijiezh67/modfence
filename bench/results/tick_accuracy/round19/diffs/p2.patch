@@ -1,0 +1,32 @@
+diff --git a/src/mistune/util.py b/src/mistune/util.py
+index c4f37a4..6860dfc 100644
+--- a/src/mistune/util.py
++++ b/src/mistune/util.py
+@@ -95,3 +95,10 @@ def strip_end(src: str) -> str:
+     if newline >= 0:
+         return src[:newline] + "\n"
+     return src
++
++
++def word_count(text: str) -> int:
++    """Count the words in ``text``. Words are runs of non-whitespace
++    characters separated by any whitespace, so empty or whitespace-only
++    text returns 0."""
++    return len(text.split())
+diff --git a/tests/test_misc.py b/tests/test_misc.py
+index 155548b..4c8118c 100644
+--- a/tests/test_misc.py
++++ b/tests/test_misc.py
+@@ -517,3 +517,12 @@ class TestMiscCases(TestCase):
+ 
+         pyproject = Path("pyproject.toml").read_text(encoding="utf-8")
+         self.assertIn('mistune = "mistune.__main__:cli"', pyproject)
++
++    def test_word_count(self):
++        from mistune.util import word_count
++
++        self.assertEqual(word_count(""), 0)
++        self.assertEqual(word_count("   \t\n  "), 0)
++        self.assertEqual(word_count("hello"), 1)
++        self.assertEqual(word_count("one two  three"), 3)
++        self.assertEqual(word_count("  leading and\ttrailing\n\nlines  "), 4)
