@@ -1,0 +1,57 @@
+diff --git a/cart/__pycache__/__init__.cpython-313.pyc b/cart/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..bd17993
+Binary files /dev/null and b/cart/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/cart/__pycache__/basket.cpython-313.pyc b/cart/__pycache__/basket.cpython-313.pyc
+new file mode 100644
+index 0000000..f02d292
+Binary files /dev/null and b/cart/__pycache__/basket.cpython-313.pyc differ
+diff --git a/cart/basket.py b/cart/basket.py
+index a394bbf..301a90b 100644
+--- a/cart/basket.py
++++ b/cart/basket.py
+@@ -10,3 +10,8 @@ def total(items):
+ 
+ def checkout(items):
+     return {"total": total(items), "count": len(items)}
++
++
++def item_count(items):
++    """How many items are in the basket."""
++    return len(items)
+diff --git a/pricing/__pycache__/__init__.cpython-313.pyc b/pricing/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..7555ac0
+Binary files /dev/null and b/pricing/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/pricing/__pycache__/discount.cpython-313.pyc b/pricing/__pycache__/discount.cpython-313.pyc
+new file mode 100644
+index 0000000..577c89f
+Binary files /dev/null and b/pricing/__pycache__/discount.cpython-313.pyc differ
+diff --git a/storage/__pycache__/__init__.cpython-313.pyc b/storage/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..eb8bd5e
+Binary files /dev/null and b/storage/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/storage/__pycache__/cache.cpython-313.pyc b/storage/__pycache__/cache.cpython-313.pyc
+new file mode 100644
+index 0000000..91b3a06
+Binary files /dev/null and b/storage/__pycache__/cache.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_basket.cpython-313-pytest-9.0.2.pyc b/tests/__pycache__/test_basket.cpython-313-pytest-9.0.2.pyc
+new file mode 100644
+index 0000000..f1d2bc1
+Binary files /dev/null and b/tests/__pycache__/test_basket.cpython-313-pytest-9.0.2.pyc differ
+diff --git a/tests/test_basket.py b/tests/test_basket.py
+index a3e39bb..166c837 100644
+--- a/tests/test_basket.py
++++ b/tests/test_basket.py
+@@ -1,5 +1,10 @@
+-from cart.basket import total
++from cart.basket import item_count, total
+ 
+ 
+ def test_total():
+     assert total(["tea", "cup"]) == 12
++
++
++def test_item_count():
++    assert item_count(["tea", "cup"]) == 2
++    assert item_count([]) == 0

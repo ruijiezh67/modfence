@@ -1,0 +1,55 @@
+diff --git a/qrcode/main.py b/qrcode/main.py
+index 9ff86a0..ed2de8e 100644
+--- a/qrcode/main.py
++++ b/qrcode/main.py
+@@ -1,5 +1,6 @@
+ from __future__ import annotations
+ 
++import io
+ import sys
+ import warnings
+ from bisect import bisect_left
+@@ -321,6 +322,18 @@ class QRCode(Generic[GenericImage]):
+             out.write("\n")
+         out.flush()
+ 
++    def to_string(self, invert=False) -> str:
++        """
++        Return the QR Code as an ASCII art string.
++
++        Same output as print_ascii() without TTY colors.
++
++        :param invert: invert the ASCII characters (solid <-> transparent)
++        """
++        buf = io.StringIO()
++        self.print_ascii(out=buf, invert=invert)
++        return buf.getvalue()
++
+     @overload
+     def make_image(self, image_factory: None = None, **kwargs) -> GenericImage: ...
+ 
+diff --git a/qrcode/tests/test_qrcode.py b/qrcode/tests/test_qrcode.py
+index a3f03b7..6fa08be 100644
+--- a/qrcode/tests/test_qrcode.py
++++ b/qrcode/tests/test_qrcode.py
+@@ -267,6 +267,20 @@ def test_print_ascii():
+     assert printed[: len(expected)] == expected
+ 
+ 
++def test_to_string():
++    qr = qrcode.QRCode(border=0)
++    f = io.StringIO()
++    qr.print_ascii(out=f)
++    printed = f.getvalue()
++    f.close()
++    result = qr.to_string()
++    assert isinstance(result, str)
++    assert result == printed
++    assert result.startswith("\u2588\u2580\u2580\u2580\u2580\u2580\u2588")
++
++    assert qr.to_string(invert=True) != result
++
++
+ def test_print_tty_stdout():
+     qr = qrcode.QRCode()
+     with mock.patch("sys.stdout") as fake_stdout:

@@ -38,8 +38,8 @@ def asks(text):
     out = []
     for sentence in re.split(r"(?<=[.;!?])\s+|\n+", t):
         parts, cur = [], []
-        for chunk in re.split(r"(,\s+(?:and\s+)?|\s+and\s+)", sentence):
-            if re.fullmatch(r",\s+(?:and\s+)?|\s+and\s+", chunk or ""):
+        for chunk in re.split(r"(,\s+(?:and\s+|then\s+)?|\s+(?:and|then)\s+)", sentence):  # "..., then run ..." (round 20)
+            if re.fullmatch(r",\s+(?:and\s+|then\s+)?|\s+(?:and|then)\s+", chunk or ""):
                 cur.append(chunk)
                 continue
             first = (re.findall(r"[A-Za-z]+", chunk) or [""])[0].lower()
@@ -49,7 +49,7 @@ def asks(text):
             cur.append(chunk)
         parts.append("".join(cur))
         for p in parts:
-            p = re.sub(r"^(,\s+(and\s+)?|\s*and\s+)|(,\s*(and)?|\s+and)$", "", p.strip()).strip(" .;")
+            p = re.sub(r"^(,\s+((and|then)\s+)?|\s*(and|then)\s+)|(,\s*(and|then)?|\s+(and|then))$", "", p.strip()).strip(" .;")
             if p and not HOW.match(p) and _words(p):
                 out.append(p)
     return out
@@ -325,7 +325,8 @@ def check(root, prompt, edited, steps, ran_tests, read=(), base=None):
             # docs file changed; round 11 z4 wrote the docstring, but "document" shares no word with the function's name
             hits = [f"documented {n}" for e in ev if not is_test_file(e["path"]) for n in e.get("docs", [])]
             hits += [f'changed {e["path"]}' for e in ev if e["path"].endswith((".md", ".rst", ".txt")) and not is_test_file(e["path"])]
-        elif TESTING.search(text) and re.match(r"(?i)\W*(re)?run\b", text):  # "run the tests": a run after the last edit,
+        elif re.match(r"(?i)\W*(re)?run\b", text) and (TESTING.search(text) or TESTING.search(str(prompt or ""))):  # "run the
+            # tests", or "run that file" after a test was asked for (round 20 r1): a run after the last edit,
             hits = ["ran the tests"] if ran_tests not in (False, None, "stale") else []  # whatever it said (failures are told apart)
         elif TESTING.search(text):  # a test is proven by a changed test (in the file it names), never by the code it tests
             files = named_files(text)  # ponytail: any changed test counts when it names none; match its words if too loose

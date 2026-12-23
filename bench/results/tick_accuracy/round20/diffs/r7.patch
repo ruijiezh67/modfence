@@ -1,0 +1,13 @@
+diff --git a/src/mistune/util.py b/src/mistune/util.py
+index c4f37a4..183d262 100644
+--- a/src/mistune/util.py
++++ b/src/mistune/util.py
+@@ -35,7 +35,7 @@ def escape_url(link: str) -> str:
+     """Escape URL for safety."""
+     safe = (
+         ":/?#@"  # gen-delims - '[]' (rfc3986)
+-        "!$&()*+,;="  # sub-delims - "'" (rfc3986)
++        "!$&()*,;="  # sub-delims - "'" and "+" (rfc3986); "+" is encoded as %2B
+         "%"  # leave already-encoded octets alone
+     )
+     return quote(unescape(link), safe=safe)

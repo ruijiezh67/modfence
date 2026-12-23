@@ -478,6 +478,7 @@ Results, newest rules on each round's own frozen plugin; "out of sample" = the r
 | [17](../bench/results/tick_accuracy/round17/) | 8 | a JavaScript project (commander.js), everyday tasks | all asks done; warnings 6/8 with path-only evidence, 2/8 with the names a change adds or removes (97f4a28), 0/8 with the enclosing function too (in sample) |
 | [18](../bench/results/tick_accuracy/round18/) | 8 | commander.js again, out of sample for 79e3bcd; two asks about absent things | 6 done, 2 rightly unchanged; warnings 5/8 path-only, 2/8 names only, **0/8** with the enclosing function; no absent thing ticked |
 | [19](../bench/results/tick_accuracy/round19/) | 8 | runs allowed to run pytest | 3e43dff: 5 false "no change" ("and run the tests" folded into the code ask) and a real failure not said; after b7bf0f6: p7's failure said, 1 false "no change" left (a test written by `>>` before writes were recorded), 1 failure told that existed before the change |
+| [20](../bench/results/tick_accuracy/round20/) | 8 | pytest allowed, out of sample for b7bf0f6 | all done, all final tests pass; 2 false "no change" from splitting ("and run that file", ", then run ..."), fixed after |
 | all kept runs | 74 | "removed tests", in sample | fires on 5, all overreaches (one the line above missed), 0 of the other 69 |
 | [band.md](../bench/results/tick_accuracy/band.md) | 66 | the whole band on rounds 2-10 | round 4 (no traps): 0 warnings in 8 runs; of 39 asks shown as "no change", 37 really not done |
 

@@ -1,0 +1,48 @@
+diff --git a/qrcode/main.py b/qrcode/main.py
+index 9ff86a0..8e24a95 100644
+--- a/qrcode/main.py
++++ b/qrcode/main.py
+@@ -147,7 +147,10 @@ class QRCode(Generic[GenericImage]):
+ 
+         :param fit: If ``True`` (or if a size has not been provided), find the
+             best fit for the data to avoid data overflow errors.
++        :raises ValueError: If no data has been added with :meth:`add_data`.
+         """
++        if not self.data_list:
++            raise ValueError("No data has been added to the QR Code")
+         if fit or (self.version is None):
+             self.best_fit(start=self.version)
+         if self.mask_pattern is None:
+diff --git a/qrcode/tests/test_qrcode.py b/qrcode/tests/test_qrcode.py
+index a3f03b7..be962a9 100644
+--- a/qrcode/tests/test_qrcode.py
++++ b/qrcode/tests/test_qrcode.py
+@@ -251,6 +251,7 @@ def test_print_ascii_stdout():
+ 
+ def test_print_ascii():
+     qr = qrcode.QRCode(border=0)
++    qr.add_data("1")
+     f = io.StringIO()
+     qr.print_ascii(out=f)
+     printed = f.getvalue()
+@@ -277,6 +278,7 @@ def test_print_tty_stdout():
+ 
+ def test_print_tty():
+     qr = qrcode.QRCode()
++    qr.add_data("1")
+     f = io.StringIO()
+     f.isatty = lambda: True
+     qr.print_tty(out=f)
+@@ -290,6 +292,12 @@ def test_print_tty():
+     assert printed[: len(expected)] == expected
+ 
+ 
++def test_make_without_data_raises():
++    qr = qrcode.QRCode()
++    with pytest.raises(ValueError):
++        qr.make()
++
++
+ def test_get_matrix():
+     qr = qrcode.QRCode(border=0)
+     qr.add_data("1")

@@ -2113,6 +2113,9 @@ class ObjectiveTest(unittest.TestCase):
         self.assertEqual([a["done"] for a in objective.check(d, ask, ["cart.py"], [], "failed")["asks"]], [True, True])
         self.assertEqual([a["done"] for a in objective.check(d, ask, ["cart.py"], [], "stale")["asks"]], [True, False])
         self.assertEqual(activity.writes_in("cat >> tests/t.py <<'EOF'", ["tests/t.py"]), ["tests/t.py"])
+        self.assertEqual(objective.asks("Make codespan add a class, then run tests/test_misc.py"), ["Make codespan add a class", "run tests/test_misc.py"])
+        self.assertEqual([x["done"] for x in objective.check(d, "Make total in cart.py round, add a test for it, and run that file", ["cart.py"], [], "passed")["asks"]],
+                         [True, False, True], "run that file, after a test was asked for: a run (round 20 r1)")
         self.assertEqual(activity.writes_in("tail -30 tests/t.py", ["tests/t.py"]), [])
 
     def test_documenting_is_proven_by_a_docstring(self):
