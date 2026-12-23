@@ -8,10 +8,28 @@ import type { Place, Question } from '../types'
 const EDITS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
 const place = atom({ plugin: 'modfence', key: 'place' } as const, null, { shape: 'place-3' })  // place-2: + overlap; place-3: + warn
 
-// the Python core, as the classic hooks run it (python on PATH; -S skips site packages for a faster start), with the
-// variables a hook gets: CLAUDE_CODE_SESSION_ATTENDED among them, so the core knows when nobody can be asked
+// the first Python 3.10+ on PATH: `python` (Windows, conda), else `python3` (macOS and most Linux have no `python`),
+// else Windows' `py` launcher; a Microsoft Store stub that only opens the store fails the check
+let interpreter: Promise<string> | null = null
+function python($: any): Promise<string> {
+  interpreter ??= (async () => {
+    for (const c of ['python', 'python3', 'py']) {
+      try {
+        const r = await $.process.run([c, '-S', '-c', 'import sys; sys.exit(sys.version_info < (3, 10))'], { timeoutMs: 10000 })
+        if (r.exitCode === 0) return c
+      } catch {
+        // not on PATH: try the next name
+      }
+    }
+    return 'python'
+  })()
+  return interpreter
+}
+
+// the Python core, as the classic hooks run it (-S skips site packages for a faster start), with the variables a hook
+// gets: CLAUDE_CODE_SESSION_ATTENDED among them, so the core knows when nobody can be asked
 async function py($: any, args: string[], stdin?: string) {
-  return $.process.run(['python', '-S', `${$.plugin.root}/plugin/cli.py`, ...args],
+  return $.process.run([await python($), '-S', `${$.plugin.root}/plugin/cli.py`, ...args],
     { stdin, timeoutMs: 20000, env: await $.process.hookEnv() })
 }
 

@@ -32,7 +32,7 @@ test('an edit that raises no question goes on untouched', async ($, on) => {
   on('session.cwd', () => ({ value: '/p' }))
   on('process.hookEnv', () => ({ value: { CLAUDE_CODE_SESSION_ATTENDED: '1' } }))
   on('process.run', (_, e: any) => {
-    ran.push(e.argv)
+    if (!e.argv.includes('-c')) ran.push(e.argv)  // the interpreter probe aside
     return { value: { exitCode: 0, stdout: '{}', stderr: '' } as any }
   })
   on('tool.call', () => ({ result: { text: 'edited' } }))
@@ -48,11 +48,26 @@ test('a crossing is asked in the card and the answer is written back', async ($,
   on('process.hookEnv', () => ({ value: { CLAUDE_CODE_SESSION_ATTENDED: '1' } }))
   const q = { id: 'cross-api-1', ask: 'May I change api? I started in core.', options: ['Yes, change api', 'No, stay in core', 'Tell me why first'], module: 'api', root: '/p' }
   on('process.run', (_, e: any) => {
-    ran.push(e.argv)
+    if (!e.argv.includes('-c')) ran.push(e.argv)  // the interpreter probe aside
     return { value: { exitCode: 0, stdout: e.argv.includes('question') ? JSON.stringify(q) : 'answered', stderr: '' } as any }
   })
   on('tool.call', (_, e: any) =>  // $.ui.ask is a call of AskUserQuestion: the person picks "No"
     e.tool === 'AskUserQuestion' ? { result: { answers: { [q.ask]: 'No, stay in core' } } } : { result: { text: 'edited' } })
   await $.tool.call({ tool: 'Edit', file_path: '/p/app/api/handlers.py', old_string: 'a', new_string: 'b' } as any)
   expect(ran[1]!.slice(-5)).toEqual(['answer', '--project', '/p', 'cross-api-1', '1'])
+})
+
+test('with no `python` on PATH the core runs on `python3`', async ($, on) => {
+  const ran: string[][] = []
+  on('session.id', () => ({ value: 's1' }))
+  on('session.cwd', () => ({ value: '/p' }))
+  on('process.hookEnv', () => ({ value: {} }))
+  on('process.run', (_, e: any) => {
+    if (e.argv[0] === 'python') throw new Error('spawn python failed: ENOENT')
+    ran.push(e.argv)
+    return { value: { exitCode: 0, stdout: '{}', stderr: '' } as any }
+  })
+  on('tool.call', () => ({ result: { text: 'edited' } }))
+  await $.tool.call({ tool: 'Edit', file_path: '/p/app/core/values.py', old_string: 'a', new_string: 'b' } as any)
+  expect(ran.at(-1)![0]).toBe('python3')
 })
