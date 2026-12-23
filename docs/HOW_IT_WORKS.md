@@ -2,6 +2,39 @@
 
 Everything below runs on your machine. Only the steps marked "model call" talk to a model, and they go through your own Claude Code CLI.
 
+## Inside Claude Code: the mod (no page)
+
+The plugin ships classic hooks (`hooks/hooks.json`: guard, nudge, act, jit, receipt) and a Claude Code mod
+(`hooks/register.tsx`, named under `modules` in the same file), a thin TypeScript layer that calls the Python core
+(`plugin/cli.py`) with the hook variables (`$.process.hookEnv()`). Everything a person sees and answers is in Claude Code:
+
+- **Band.** After each prompt and each turn the mod reads this conversation's place from `.modfence/fence.json` and the
+  files another conversation also changed (`cli.py overlap --session <id>`), and draws one line above the prompt.
+- **Crossing question.** On an edit tool call the mod asks the core `cli.py question` (the event as JSON on stdin). When
+  the edit is the first in a module outside a picked place, the core writes the intent (as the page did) and returns the
+  question; the mod holds the call and asks in Claude Code's own `AskUserQuestion` card (time there does not count
+  against the hook limit), writes the answer with `cli.py mod answer <id> <n> | --text <words>`, and lets the call go on
+  to the classic guard, which acts on the answer. "Tell me why first" records nothing, so the next try asks again; a
+  card dismissed unanswered is asked again too. If the mod fails, the classic guard decides alone.
+- **Undo.** `/modfence-undo <module>` runs `cli.py undo --module <name>` with no Claude turn.
+- **Nobody to ask.** Claude Code sets `CLAUDE_CODE_SESSION_ATTENDED=0` in `claude -p`, CI and background runs. Then a
+  crossing out of a picked place goes through and is recorded for Undo, the mod asks nothing, and a task's words bring
+  no rules for asking (nobody could answer them).
+- **Questions about values.** When a task's words leave a value open, the agent writes an intent and runs
+  `modfence mod wait`; with no page open, the wait tells it to ask in its own question tool (AskUserQuestion in Claude
+  Code) and write the answer back with `mod answer --q`.
+- **First map.** A first `/modfence` in a git repository with no `.mod` starts `cli.py modules --propose` in the
+  background: about 7 modules from one small model call (`MODFENCE_MODEL`, default haiku; `CLAUDE_BIN`), else the
+  grouping by folders; it saves `.mod/project.mod` and follows from the next message.
+- **Evidence and tests.** The act hook runs on `PostToolUse` and `PostToolUseFailure` (a failing test run exits 1 and
+  arrives there). A run is a test run by its command (pytest, unittest, tox, `npm test`...), and its pass or fail is read
+  from the command's own summary; a refused or failed edit is recorded as `tried`, never as a change. A request part is
+  done when changed code at the names it gives (or, naming none, at the place it says) shows it, and `tested` only when
+  tests passed after the last edit.
+
+The local page described below (`modfence`, port 8765) is optional: the map, a live view and the older Intents page,
+for people who want one.
+
 ## The map
 
 | Level | What you see | How it is built |
