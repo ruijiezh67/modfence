@@ -292,6 +292,16 @@ def check(root, prompt, edited, steps, ran_tests, read=()):
         if not e["units"] and not e["values"]:
             parts.append(f'Changed {e["path"]}')
     outcome = ". ".join(parts[:4]) + "." if parts else "I changed no code."
+    # changed but asked for by nobody: a function whose own name (its class and file aside) shares no word with any part
+    # of the request. One module, so no crossing question; mistune's allow_harmful_protocols was removed this way to
+    # satisfy a request for an option that does not exist (cost_ab, 2 of 3 runs per arm)
+    asked_words = set().union(*[_words(t) for t in items]) if items else set()
+    place_words = set().union(*[_words(t) for t in items if not IDENT.search(t)]) if items else set()  # asks naming no code
+    unasked = [f'{u["status"]} {_label(u)}' for e in ev if not is_test_file(e["path"]) for u in e["units"]
+               if u.get("kind") != "const" and not (_words(u["name"].split(".")[-1]) & asked_words)
+               and not (_words(e["path"]) & place_words)]  # "...in the daily report" asks for report/daily.py's functions
+    if unasked:
+        outcome += " Also changed, not asked for: " + ", ".join(unasked[:4]) + "."
     if not ran_tests and any(TESTING.search(s["text"]) and re.search(r"(?i)\b(run|pass|verify)\w*", s["text"]) for s in out_steps):
         outcome += " No tests ran."
     if ran_tests == "stale" and ev:  # tests passing on code that later changed say nothing of the code as it is
@@ -300,4 +310,5 @@ def check(root, prompt, edited, steps, ran_tests, read=()):
         outcome += " Tests failed after the last edit."
     return {"asks": out_items, "values": values, "choices": {"found": chosen, "noted": noted,
                                                             "unnoted": [c for c in chosen if not any(_words(c) & _words(n) for n in noted)]},
-            "steps": out_steps, "outcome": outcome, "changed": [e["path"] for e in ev], "current": current[:4]}
+            "steps": out_steps, "outcome": outcome, "changed": [e["path"] for e in ev], "current": current[:4],
+            "unasked": unasked}

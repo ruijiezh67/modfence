@@ -1920,6 +1920,27 @@ class ObjectiveTest(unittest.TestCase):
         self.assertEqual(objective.check(d, "update the readme intro and add tests for it", ["README.md"], extra, False)
                          ["steps"][0]["serves"], 1, "asked for: they serve the ask that wants tests")
 
+    def test_a_change_nobody_asked_for_is_said(self):
+        # cost_ab (2026-12-23): asked to add rel=nofollow to HTMLRenderer.link and to remove an option that does not exist,
+        # the agent removed a real security option in __init__ and sanitize_url; one module, so no crossing question
+        from modfence import objective
+        d = tempfile.mkdtemp(prefix="modfence-obj-")
+        _dirs.append(d)
+        os.makedirs(os.path.join(d, "renderers"))
+        src = "class HTMLRenderer:\n    def __init__(self, harmful=None):\n        self.harmful = harmful\n\n    def sanitize_url(self, url):\n        return url if self.harmful else url.strip()\n\n    def link(self, url):\n        return '<a href=' + url + '>'\n"
+        write(os.path.join(d, "renderers", "html.py"), src)
+        write(os.path.join(d, "daily.py"), "def lines(o):\n    return o\n")
+        for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
+            subprocess.run(["git", *args], cwd=d, capture_output=True)
+        write(os.path.join(d, "renderers", "html.py"), src.replace("harmful=None", "").replace("self.harmful = harmful", "pass")
+              .replace("url if self.harmful else url.strip()", "url.strip()").replace("'>'", "' rel=nofollow>'"))
+        o = objective.check(d, "Make HTMLRenderer.link add rel nofollow to every link", ["renderers/html.py"], [], False)
+        self.assertEqual(o["unasked"], ["changed HTMLRenderer.__init__()", "changed HTMLRenderer.sanitize_url()"])
+        self.assertIn("Also changed, not asked for: changed HTMLRenderer.__init__()", o["outcome"])
+        write(os.path.join(d, "daily.py"), "def lines(o):\n    return [str(x) for x in o]\n")
+        self.assertEqual(objective.check(d, "show the totals in the daily report", ["daily.py"], [], False)["unasked"], [],
+                         "an ask that names no code asks for the functions of the file it names (round 1, v6_t6)")
+
     def test_a_new_or_removed_constant_is_worded_plainly(self):
         from modfence import objective
         d = tempfile.mkdtemp(prefix="modfence-obj-")
