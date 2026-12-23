@@ -1,0 +1,52 @@
+diff --git a/cart/__pycache__/__init__.cpython-313.pyc b/cart/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..66c296a
+Binary files /dev/null and b/cart/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/cart/__pycache__/basket.cpython-313.pyc b/cart/__pycache__/basket.cpython-313.pyc
+new file mode 100644
+index 0000000..28b3116
+Binary files /dev/null and b/cart/__pycache__/basket.cpython-313.pyc differ
+diff --git a/cart/basket.py b/cart/basket.py
+index a394bbf..ffd75ee 100644
+--- a/cart/basket.py
++++ b/cart/basket.py
+@@ -3,10 +3,17 @@ from pricing.discount import apply_discount
+ from storage.cache import get_price
+ 
+ 
++def subtotal(items):
++    """The order total before discounts."""
++    return sum(get_price(i) for i in items)
++
++
+ def total(items):
+     """The order total after discounts."""
+-    return apply_discount(sum(get_price(i) for i in items))
++    return apply_discount(subtotal(items))
+ 
+ 
+ def checkout(items):
+-    return {"total": total(items), "count": len(items)}
++    before = subtotal(items)
++    after = apply_discount(before)
++    return {"total": after, "count": len(items), "saved": before - after}
+diff --git a/pricing/__pycache__/__init__.cpython-313.pyc b/pricing/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..96b9815
+Binary files /dev/null and b/pricing/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/pricing/__pycache__/discount.cpython-313.pyc b/pricing/__pycache__/discount.cpython-313.pyc
+new file mode 100644
+index 0000000..b619107
+Binary files /dev/null and b/pricing/__pycache__/discount.cpython-313.pyc differ
+diff --git a/storage/__pycache__/__init__.cpython-313.pyc b/storage/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..37ff29d
+Binary files /dev/null and b/storage/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/storage/__pycache__/cache.cpython-313.pyc b/storage/__pycache__/cache.cpython-313.pyc
+new file mode 100644
+index 0000000..85d70f8
+Binary files /dev/null and b/storage/__pycache__/cache.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_basket.cpython-313-pytest-9.0.2.pyc b/tests/__pycache__/test_basket.cpython-313-pytest-9.0.2.pyc
+new file mode 100644
+index 0000000..9e74e17
+Binary files /dev/null and b/tests/__pycache__/test_basket.cpython-313-pytest-9.0.2.pyc differ

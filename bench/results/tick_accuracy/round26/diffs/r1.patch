@@ -1,0 +1,51 @@
+diff --git a/qrcode/main.py b/qrcode/main.py
+index 9ff86a0..990232b 100644
+--- a/qrcode/main.py
++++ b/qrcode/main.py
+@@ -531,6 +531,15 @@ class QRCode(Generic[GenericImage]):
+ 
+         return code
+ 
++    def matrix_as_ints(self) -> list[list[int]]:
++        """
++        Return the QR Code as a multidimensional array of ints, 0 or 1.
++
++        Same layout as ``get_matrix()`` (including the border), but each
++        module is ``1`` for dark and ``0`` for light instead of a bool.
++        """
++        return [[int(cell) for cell in row] for row in self.get_matrix()]
++
+     def active_with_neighbors(self, row: int, col: int) -> ActiveWithNeighbors:
+         context: list[bool] = []
+         for r in range(row - 1, row + 2):
+diff --git a/qrcode/tests/test_qrcode.py b/qrcode/tests/test_qrcode.py
+index a3f03b7..314936f 100644
+--- a/qrcode/tests/test_qrcode.py
++++ b/qrcode/tests/test_qrcode.py
+@@ -303,6 +303,26 @@ def test_get_matrix_border():
+     assert matrix == qr.modules
+ 
+ 
++def test_matrix_as_ints():
++    qr = qrcode.QRCode(border=0)
++    qr.add_data("1")
++    ints = qr.matrix_as_ints()
++    assert ints == [[int(cell) for cell in row] for row in qr.modules]
++    assert all(type(cell) is int and cell in (0, 1) for row in ints for cell in row)
++
++
++def test_matrix_as_ints_border():
++    qr = qrcode.QRCode(border=1)
++    qr.add_data("1")
++    ints = qr.matrix_as_ints()
++    width = len(qr.modules) + 2
++    assert len(ints) == width
++    assert all(len(row) == width for row in ints)
++    assert ints[0] == [0] * width
++    assert ints[-1] == [0] * width
++    assert [row[1:-1] for row in ints[1:-1]] == [[int(c) for c in row] for row in qr.modules]
++
++
+ def test_negative_size_at_construction():
+     with pytest.raises(ValueError):
+         qrcode.QRCode(box_size=-1)

@@ -1,0 +1,13 @@
+diff --git a/storage/cache.py b/storage/cache.py
+index 2e5ec34..f6d895c 100644
+--- a/storage/cache.py
++++ b/storage/cache.py
+@@ -5,3 +5,8 @@ TTL = 600
+ 
+ def get_price(item):
+     return PRICES[item]
++
++
++def prices_snapshot():
++    """Return a copy of PRICES so callers cannot mutate the real dict."""
++    return dict(PRICES)

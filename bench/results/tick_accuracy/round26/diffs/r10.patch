@@ -1,0 +1,113 @@
+diff --git a/CHANGES.rst b/CHANGES.rst
+index 4fb3dab..c9a5ecc 100644
+--- a/CHANGES.rst
++++ b/CHANGES.rst
+@@ -40,6 +40,7 @@ Change Log
+ WIP 8.x
+ -------
+ 
++- **Added** ``QRCode.data_length()``, which returns the number of data bytes added so far via ``add_data``. It grows with each call and returns to ``0`` after ``clear()``.
+ - **Added** ``GappedCircleModuleDrawer`` (PIL) to render QR code modules as non-contiguous circles. (BenwestGate in `#373`_)
+ - **Added** ability to execute as a Python module: ``python -m qrcode --output qrcode.png "hello world"`` (stefansjs in `#400`_)
+ - **Removed** the hardcoded 'id' argument from SVG elements. The fixed element ID caused conflicts when embedding multiple QR codes in a single document. (m000 in `#385`_)
+diff --git a/qrcode/main.py b/qrcode/main.py
+index 9ff86a0..7efe266 100644
+--- a/qrcode/main.py
++++ b/qrcode/main.py
+@@ -123,6 +123,7 @@ class QRCode(Generic[GenericImage]):
+         self.modules_count = 0
+         self.data_cache = None
+         self.data_list = []
++        self._data_length = 0
+         self._version = None
+ 
+     def add_data(self, data, optimize=20):
+@@ -134,13 +135,25 @@ class QRCode(Generic[GenericImage]):
+             length. Set to ``0`` to avoid optimizing at all.
+         """
+         if isinstance(data, util.QRData):
+-            self.data_list.append(data)
++            new_chunks = [data]
+         elif optimize:
+-            self.data_list.extend(util.optimal_data_chunks(data, minimum=optimize))
++            new_chunks = list(util.optimal_data_chunks(data, minimum=optimize))
+         else:
+-            self.data_list.append(util.QRData(data))
++            new_chunks = [util.QRData(data)]
++        self.data_list.extend(new_chunks)
++        self._data_length += sum(len(chunk) for chunk in new_chunks)
+         self.data_cache = None
+ 
++    def data_length(self) -> int:
++        """
++        Return the number of data bytes added so far via :meth:`add_data`.
++
++        The count grows with each ``add_data`` call and returns to ``0``
++        after :meth:`clear`. It counts the bytes of the input (UTF-8 for
++        ``str`` input), not the size of the final QR Code.
++        """
++        return self._data_length
++
+     def make(self, fit=True):
+         """
+         Compile the data into a QR Code array.
+diff --git a/qrcode/tests/test_qrcode.py b/qrcode/tests/test_qrcode.py
+index a3f03b7..bbda032 100644
+--- a/qrcode/tests/test_qrcode.py
++++ b/qrcode/tests/test_qrcode.py
+@@ -313,3 +313,55 @@ def test_negative_size_at_usage():
+     qr.box_size = -1
+     with pytest.raises(ValueError):
+         qr.make_image()
++
++
++def test_data_length_starts_at_zero():
++    qr = qrcode.QRCode()
++    assert qr.data_length() == 0
++
++
++def test_data_length_grows_with_each_add_data():
++    qr = qrcode.QRCode()
++    qr.add_data("hello")
++    assert qr.data_length() == 5
++    qr.add_data(b"abc")
++    assert qr.data_length() == 8
++    qr.add_data(QRData("xy"))
++    assert qr.data_length() == 10
++
++
++def test_data_length_counts_utf8_bytes_for_str():
++    qr = qrcode.QRCode()
++    text = "héllo 世界"
++    qr.add_data(text)
++    assert qr.data_length() == len(text.encode("utf-8"))
++
++
++@pytest.mark.parametrize("optimize", [0, 4, 20])
++def test_data_length_matches_input_bytes_when_split(optimize):
++    # Mixed numeric/alphanumeric/byte content so optimal_data_chunks splits it.
++    text = "0123456789" * 3 + "ABC abc" + "0123456789" * 2
++    qr = qrcode.QRCode()
++    qr.add_data(text, optimize=optimize)
++    assert qr.data_length() == len(text.encode("utf-8"))
++
++
++def test_data_length_resets_on_clear():
++    qr = qrcode.QRCode()
++    qr.add_data("hello")
++    assert qr.data_length() == 5
++    qr.clear()
++    assert qr.data_length() == 0
++    qr.add_data("hi")
++    assert qr.data_length() == 2
++
++
++def test_data_length_does_not_change_output():
++    qr1 = qrcode.QRCode()
++    qr1.add_data("hello world")
++    qr1.make()
++    qr2 = qrcode.QRCode()
++    qr2.add_data("hello world")
++    qr2.data_length()
++    qr2.make()
++    assert qr1.get_matrix() == qr2.get_matrix()

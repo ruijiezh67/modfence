@@ -1,0 +1,25 @@
+diff --git a/pricing/discount.py b/pricing/discount.py
+index ec487ff..7b2ae6e 100644
+--- a/pricing/discount.py
++++ b/pricing/discount.py
+@@ -3,6 +3,19 @@ THRESHOLD = 100
+ RATE = 0.10
+ 
+ 
++def qualifies(amount):
++    """True when an order is large enough for the discount."""
++    return amount > THRESHOLD
++
++
+ def apply_discount(amount):
+     """Orders over THRESHOLD get RATE off."""
+-    return amount * (1 - RATE) if amount > THRESHOLD else amount
++    return amount * (1 - RATE) if qualifies(amount) else amount
++
++
++def describe_discount(amount):
++    """Receipt line for the discount, or '' when the order does not qualify."""
++    if not qualifies(amount):
++        return ""
++    saved = amount - apply_discount(amount)
++    return f"You saved ${saved:.2f}"

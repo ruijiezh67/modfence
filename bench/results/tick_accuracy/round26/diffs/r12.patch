@@ -1,0 +1,23 @@
+diff --git a/lib/option.js b/lib/option.js
+index ff8886a..a5cc132 100644
+--- a/lib/option.js
++++ b/lib/option.js
+@@ -256,6 +256,18 @@ export class Option {
+   isBoolean() {
+     return !this.required && !this.optional && !this.negate;
+   }
++
++  /**
++   * Return a readable summary for logging, such as
++   * '-p, --port <number>  port to listen on'.
++   *
++   * @return {string}
++   */
++
++  toString() {
++    if (!this.description) return this.flags;
++    return `${this.flags}  ${this.description}`;
++  }
+ }
+ 
+ /**

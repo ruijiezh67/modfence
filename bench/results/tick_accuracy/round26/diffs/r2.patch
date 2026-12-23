@@ -1,0 +1,47 @@
+diff --git a/src/mistune/util.py b/src/mistune/util.py
+index c4f37a4..3e34a2c 100644
+--- a/src/mistune/util.py
++++ b/src/mistune/util.py
+@@ -95,3 +95,16 @@ def strip_end(src: str) -> str:
+     if newline >= 0:
+         return src[:newline] + "\n"
+     return src
++
++
++_collapse_whitespace_re = re.compile(r"\s+")
++
++
++def collapse_whitespace(text: str) -> str:
++    """Replace every run of whitespace (spaces, tabs, newlines) with a
++    single space, and trim both ends.
++
++    >>> collapse_whitespace('  a \\n\\t b ')
++    'a b'
++    """
++    return _collapse_whitespace_re.sub(" ", text).strip()
+diff --git a/tests/test_util.py b/tests/test_util.py
+new file mode 100644
+index 0000000..0b73d19
+--- /dev/null
++++ b/tests/test_util.py
+@@ -0,0 +1,20 @@
++import pytest
++
++from mistune.util import collapse_whitespace
++
++
++@pytest.mark.parametrize(
++    "text, expected",
++    [
++        ("  a \n\t b ", "a b"),
++        ("a\n\n\nb", "a b"),
++        ("a\t\tb", "a b"),
++        ("a    b", "a b"),
++        ("  padded  ", "padded"),
++        ("no_change", "no_change"),
++        ("", ""),
++        (" \n\t ", ""),
++    ],
++)
++def test_collapse_whitespace(text, expected):
++    assert collapse_whitespace(text) == expected

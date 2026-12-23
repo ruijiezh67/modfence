@@ -1,0 +1,16 @@
+diff --git a/qrcode/base.py b/qrcode/base.py
+index 1624f3e..c5b7800 100644
+--- a/qrcode/base.py
++++ b/qrcode/base.py
+@@ -302,6 +302,11 @@ class RSBlock(NamedTuple):
+     total_count: int
+     data_count: int
+ 
++    @property
++    def ec_count(self):
++        # error-correction codewords = total codewords - data codewords
++        return self.total_count - self.data_count
++
+ 
+ def rs_blocks(version, error_correction):
+     if error_correction not in RS_BLOCK_OFFSET:  # pragma: no cover

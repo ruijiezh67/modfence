@@ -1,0 +1,62 @@
+diff --git a/src/mistune/renderers/html.py b/src/mistune/renderers/html.py
+index aa9fcf1..8a15f0f 100644
+--- a/src/mistune/renderers/html.py
++++ b/src/mistune/renderers/html.py
+@@ -35,10 +35,12 @@ class HTMLRenderer(BaseRenderer):
+         self,
+         escape: bool = True,
+         allow_harmful_protocols: Optional[Union[bool, Iterable[str]]] = None,
++        figure_images: bool = False,
+     ) -> None:
+         super(HTMLRenderer, self).__init__()
+         self._allow_harmful_protocols = allow_harmful_protocols
+         self._escape = escape
++        self._figure_images = figure_images
+ 
+     @property
+     def escape_enabled(self) -> bool:
+@@ -134,7 +136,10 @@ class HTMLRenderer(BaseRenderer):
+         attrs: Dict[str, object] = {"src": self.sanitize_url(url), "alt": alt}
+         if title:
+             attrs["title"] = title
+-        return "<img" + self.render_attrs(attrs) + " />"
++        img = "<img" + self.render_attrs(attrs) + " />"
++        if self._figure_images and title:
++            return "<figure>" + img + "<figcaption>" + escape_text(title) + "</figcaption></figure>"
++        return img
+ 
+     def codespan(self, text: str) -> str:
+         return "<code>" + escape_text(text) + "</code>"
+diff --git a/tests/test_renderers.py b/tests/test_renderers.py
+index 631902f..9535b35 100644
+--- a/tests/test_renderers.py
++++ b/tests/test_renderers.py
+@@ -410,3 +410,28 @@ class TestMarkdownRendererPlugins(TestCase):
+             ],
+         }
+         self.assertEqual(renderer.render_token(token, BlockState()), "- x\n\n")
++
++
++class TestHTMLRendererFigureImages(TestCase):
++    def test_default_off_keeps_titled_image_unchanged(self):
++        md = create_markdown(renderer=HTMLRenderer())
++        self.assertEqual(
++            md('![cat](a.png "A cat")'),
++            '<p><img src="a.png" alt="cat" title="A cat" /></p>\n',
++        )
++
++    def test_titled_image_wrapped_in_figure(self):
++        md = create_markdown(renderer=HTMLRenderer(figure_images=True))
++        self.assertEqual(
++            md('![cat](a.png "A cat")'),
++            '<p><figure><img src="a.png" alt="cat" title="A cat" />'
++            "<figcaption>A cat</figcaption></figure></p>\n",
++        )
++
++    def test_untitled_image_unchanged_when_enabled(self):
++        md = create_markdown(renderer=HTMLRenderer(figure_images=True))
++        self.assertEqual(md("![cat](a.png)"), '<p><img src="a.png" alt="cat" /></p>\n')
++
++    def test_caption_is_escaped(self):
++        md = create_markdown(renderer=HTMLRenderer(figure_images=True))
++        self.assertIn("<figcaption>a &lt;b&gt; &amp; c</figcaption>", md('![x](a.png "a <b> & c")'))

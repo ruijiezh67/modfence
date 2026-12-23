@@ -1,0 +1,93 @@
+diff --git a/src/mistune/toc.py b/src/mistune/toc.py
+index 76252ee..b2865a3 100644
+--- a/src/mistune/toc.py
++++ b/src/mistune/toc.py
+@@ -8,6 +8,22 @@ if TYPE_CHECKING:
+     from .markdown import Markdown
+ 
+ _HTML_ID_RE = re.compile(r"""\bid\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.I)
++_SLUG_SEP_RE = re.compile(r"[\W_]+")
++
++
++def slug_heading_id(token: Dict[str, Any], index: int) -> str:
++    """Build a URL-friendly heading id from the heading text, for use as
++    ``heading_id`` in :func:`add_toc_hook`::
++
++        add_toc_hook(md, heading_id=slug_heading_id)
++        # "Getting Started" -> "getting-started"
++        # a second "Getting Started" -> "getting-started-2"
++
++    Runs of non-word characters become a single ``-``. If the text has no
++    word characters at all, the id falls back to ``toc_<n>``.
++    """
++    slug = _SLUG_SEP_RE.sub("-", token.get("text", "").lower()).strip("-")
++    return slug or "toc_" + str(index + 1)
+ 
+ 
+ def add_toc_hook(
+@@ -32,16 +48,22 @@ def add_toc_hook(
+     :param md: Markdown instance
+     :param min_level: min heading level
+     :param max_level: max heading level
+-    :param heading_id: a function to generate heading_id
++    :param heading_id: a function to generate heading_id. Defaults to
++        ``toc_1``, ``toc_2``, ... Pass :func:`slug_heading_id` to get
++        slug ids such as ``getting-started``.
+     """
++    # How duplicate ids are made unique: (ensure_unique, separator, first suffix)
+     if heading_id is None:
+-        auto_heading_id = True
++        id_mode = (True, "_", 1)
+ 
+         def heading_id(token: Dict[str, Any], index: int) -> str:
+             return "toc_" + str(index + 1)
+ 
++    elif heading_id is slug_heading_id:
++        id_mode = (True, "-", 2)
++
+     else:
+-        auto_heading_id = False
++        id_mode = (False, "_", 1)
+ 
+     def toc_hook(md: "Markdown", state: "BlockState") -> None:
+         headings = []
+@@ -57,7 +79,8 @@ def add_toc_hook(
+         for i, tok in enumerate(headings):
+             if not tok["attrs"].get("id"):
+                 value = heading_id(tok, i)
+-                id_allocator.assign(tok, value, ensure_unique=auto_heading_id)
++                ensure_unique, sep, start = id_mode
++                id_allocator.assign(tok, value, ensure_unique=ensure_unique, sep=sep, start=start)
+             toc_items.append(normalize_toc_item(md, tok, parent=state))
+ 
+         # save items into state
+@@ -74,21 +97,23 @@ class _HeadingIdAllocator:
+             if value:
+                 self.used_ids.add(value)
+ 
+-    def assign(self, token: Dict[str, Any], value: str, ensure_unique: bool = True) -> str:
++    def assign(
++        self, token: Dict[str, Any], value: str, ensure_unique: bool = True, sep: str = "_", start: int = 1
++    ) -> str:
+         if ensure_unique:
+-            value = self._unique(value)
++            value = self._unique(value, sep, start)
+         self.used_ids.add(value)
+         token["attrs"]["id"] = value
+         return value
+ 
+-    def _unique(self, value: str) -> str:
++    def _unique(self, value: str, sep: str = "_", start: int = 1) -> str:
+         if value not in self.used_ids:
+             return value
+ 
+-        index = 1
+-        while value + "_" + str(index) in self.used_ids:
++        index = start
++        while value + sep + str(index) in self.used_ids:
+             index += 1
+-        return value + "_" + str(index)
++        return value + sep + str(index)
+ 
+ 
+ def normalize_toc_item(md: "Markdown", token: Dict[str, Any], parent: Optional[Any] = None) -> Tuple[int, str, str]:

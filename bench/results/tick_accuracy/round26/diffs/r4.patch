@@ -1,0 +1,66 @@
+diff --git a/lib/error.js b/lib/error.js
+index d00f874..39ad52c 100644
+--- a/lib/error.js
++++ b/lib/error.js
+@@ -7,9 +7,10 @@ export class CommanderError extends Error {
+    * @param {number} exitCode suggested exit code which could be used with process.exit
+    * @param {string} code an id string representing the error
+    * @param {string} message human-readable description of the error
++   * @param {{ cause?: unknown }} [options] optional error options; `cause` is stored on error.cause
+    */
+-  constructor(exitCode, code, message) {
+-    super(message);
++  constructor(exitCode, code, message, options) {
++    super(message, options);
+     // properly capture stack trace in Node.js
+     Error.captureStackTrace(this, this.constructor);
+     this.name = this.constructor.name;
+diff --git a/tests/error.cause.test.js b/tests/error.cause.test.js
+new file mode 100644
+index 0000000..4097073
+--- /dev/null
++++ b/tests/error.cause.test.js
+@@ -0,0 +1,28 @@
++import * as commander from '../index.js';
++import { test, describe } from 'node:test';
++import assert from 'node:assert/strict';
++
++describe('CommanderError cause', () => {
++  test('when three arguments then no own cause property', () => {
++    const err = new commander.CommanderError(1, 'code', 'failed');
++    assert.equal(Object.hasOwn(err, 'cause'), false);
++    assert.equal(err.exitCode, 1);
++    assert.equal(err.code, 'code');
++    assert.equal(err.message, 'failed');
++    assert.equal(err.name, 'CommanderError');
++  });
++
++  test('when options.cause given then stored on error.cause', () => {
++    const original = new Error('root');
++    const err = new commander.CommanderError(1, 'code', 'failed', { cause: original });
++    assert.equal(err.cause, original);
++    assert.equal(err.message, 'failed');
++    assert.equal(err.exitCode, 1);
++  });
++
++  test('when InvalidArgumentError has no cause then unchanged', () => {
++    const err = new commander.InvalidArgumentError('bad');
++    assert.equal(Object.hasOwn(err, 'cause'), false);
++    assert.equal(err.code, 'commander.invalidArgument');
++  });
++});
+diff --git a/typings/index.d.ts b/typings/index.d.ts
+index 1b33aaa..8d2fad5 100644
+--- a/typings/index.d.ts
++++ b/typings/index.d.ts
+@@ -23,8 +23,9 @@ export class CommanderError extends Error {
+    * @param exitCode - suggested exit code which could be used with process.exit
+    * @param code - an id string representing the error
+    * @param message - human-readable description of the error
++   * @param options - optional error options; `cause` is stored on error.cause
+    */
+-  constructor(exitCode: number, code: string, message: string);
++  constructor(exitCode: number, code: string, message: string, options?: { cause?: unknown });
+ }
+ 
+ export class InvalidArgumentError extends CommanderError {
