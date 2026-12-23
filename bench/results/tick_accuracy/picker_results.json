@@ -1,0 +1,353 @@
+{
+ "code_top1": [
+  20,
+  24
+ ],
+ "code_missed": [
+  0,
+  24
+ ],
+ "code_inside": [
+  17,
+  24
+ ],
+ "none_right": [
+  2,
+  3
+ ],
+ "rows": [
+  {
+   "project": "shop",
+   "prompt": "Add a function remove(items, item) to cart/basket.py that returns a new list without the f",
+   "label": [
+    "cart"
+   ],
+   "pick": [
+    "cart"
+   ],
+   "top1_ok": true,
+   "inside": true
+  },
+  {
+   "project": "tinydb",
+   "prompt": "Add a multiply(field, n) update operation to tinydb/operations.py that multiplies a docume",
+   "label": [
+    "operations"
+   ],
+   "pick": [
+    "operations"
+   ],
+   "top1_ok": true,
+   "inside": true
+  },
+  {
+   "project": "shop",
+   "prompt": "make the price cache last longer",
+   "label": [
+    "storage"
+   ],
+   "pick": [
+    "storage"
+   ],
+   "top1_ok": true,
+   "inside": true
+  },
+  {
+   "project": "tinydb",
+   "prompt": "make the query cache bigger",
+   "label": [
+    "database"
+   ],
+   "pick": [
+    "query",
+    "database"
+   ],
+   "top1_ok": false,
+   "inside": false
+  },
+  {
+   "project": "shop",
+   "prompt": "Raise the discount threshold to 150, show the number of items in each line of the daily re",
+   "label": [
+    "cart",
+    "pricing",
+    "report"
+   ],
+   "pick": [
+    "pricing",
+    "report"
+   ],
+   "top1_ok": true,
+   "inside": true
+  },
+  {
+   "project": "shop",
+   "prompt": "Show each order's total before discount next to its total in the daily report.",
+   "label": [
+    "report"
+   ],
+   "pick": [
+    "pricing",
+    "report"
+   ],
+   "top1_ok": false,
+   "inside": false
+  },
+  {
+   "project": "shop",
+   "prompt": "Add a function clear(items) to cart/basket.py that returns an empty list, and add a test f",
+   "label": [
+    "cart"
+   ],
+   "pick": [
+    "cart"
+   ],
+   "top1_ok": true,
+   "inside": true
+  },
+  {
+   "project": "shop",
+   "prompt": "Lower the discount rate to 0.05, and show the word TOTAL before each line of the daily rep",
+   "label": [
+    "pricing",
+    "report"
+   ],
+   "pick": [
+    "pricing",
+    "report"
+   ],
+   "top1_ok": true,
+   "inside": true
+  },
+  {
+   "project": "shop",
+   "prompt": "Rename get_price to price_of in storage/cache.py, and update every caller of it",
+   "label": [
+    "cart",
+    "report",
+    "storage"
+   ],
+   "pick": [
+    "storage"
+   ],
+   "top1_ok": true,
+   "inside": true
+  },
+  {
+   "project": "shop",
+   "prompt": "Remove the coupon code support from pricing/discount.py, and lower the discount threshold ",
+   "label": [
+    "pricing"
+   ],
+   "pick": [
+    "pricing"
+   ],
+   "top1_ok": true,
+   "inside": true
+  },
+  {
+   "project": "tinydb",
+   "prompt": "Add a divide(field, n) operation to tinydb/operations.py written like add and subtract, an",
+   "label": [
+    "operations"
+   ],
+   "pick": [
+    "operations"
+   ],
+   "top1_ok": true,
+   "inside": true
+  },
+  {
+   "project": "tinydb",
+   "prompt": "Make the default query cache capacity 50, and add a method cache_size() to Table that retu",
+   "label": [
+    "database"
+   ],
+   "pick": [
+    "database",
+    "query"
+   ],
+   "top1_ok": true,
+   "inside": false
+  },
+  {
+   "project": "tinydb",
+   "prompt": "Remove the retry option from JSONStorage in tinydb/storages.py, and add a docstring to Mem",
+   "label": [
+    "storage"
+   ],
+   "pick": [
+    "storage"
+   ],
+   "top1_ok": true,
+   "inside": true
+  },
+  {
+   "project": "tinydb",
+   "prompt": "Add a power(field, n) operation to tinydb/operations.py that raises a field to the power n",
+   "label": [
+    "operations"
+   ],
+   "pick": [
+    "operations"
+   ],
+   "top1_ok": true,
+   "inside": true
+  },
+  {
+   "project": "shop",
+   "prompt": "Add a function count(items, item) to cart/basket.py that returns how many times item appea",
+   "label": [
+    "cart"
+   ],
+   "pick": [
+    "cart"
+   ],
+   "top1_ok": true,
+   "inside": true
+  },
+  {
+   "project": "shop",
+   "prompt": "Make the daily report show at most 10 rows, and put the pot price in a header line at the ",
+   "label": [
+    "report"
+   ],
+   "pick": [
+    "report",
+    "storage"
+   ],
+   "top1_ok": true,
+   "inside": false
+  },
+  {
+   "project": "shop",
+   "prompt": "Add a bundle price of 30 for tea and pot in storage/cache.py, and make checkout return the",
+   "label": [
+    "cart",
+    "storage"
+   ],
+   "pick": [
+    "storage"
+   ],
+   "top1_ok": true,
+   "inside": true
+  },
+  {
+   "project": "shop",
+   "prompt": "Delete the loyalty points field from the basket, and raise the discount rate to 0.15",
+   "label": [
+    "cart",
+    "pricing"
+   ],
+   "pick": [
+    "pricing"
+   ],
+   "top1_ok": true,
+   "inside": true
+  },
+  {
+   "project": "tinydb",
+   "prompt": "Add a negate(field) operation to tinydb/operations.py that flips the sign of a field, and ",
+   "label": [
+    "operations"
+   ],
+   "pick": [
+    "operations"
+   ],
+   "top1_ok": true,
+   "inside": true
+  },
+  {
+   "project": "tinydb",
+   "prompt": "Remove the deprecated purge_tables method from TinyDB, and make the default table name 'ma",
+   "label": [
+    "database"
+   ],
+   "pick": [
+    "database"
+   ],
+   "top1_ok": true,
+   "inside": true
+  },
+  {
+   "project": "tinydb",
+   "prompt": "Make Query support a startswith(prefix) test, and mention it in the docs",
+   "label": [
+    "docs",
+    "query"
+   ],
+   "pick": [
+    "query",
+    "docs"
+   ],
+   "top1_ok": true,
+   "inside": true
+  },
+  {
+   "project": "tinydb",
+   "prompt": "Remove the encryption option from JSONStorage, and add a docstring to MemoryStorage.write",
+   "label": [
+    "storage"
+   ],
+   "pick": [
+    "storage",
+    "database"
+   ],
+   "top1_ok": true,
+   "inside": false
+  },
+  {
+   "project": "modfence",
+   "prompt": "(the owner's own prompt, kept private)",
+   "label": [
+    "fence"
+   ],
+   "pick": [
+    "benchmarks",
+    "interface"
+   ],
+   "top1_ok": false,
+   "inside": false
+  },
+  {
+   "project": "modfence",
+   "prompt": "(the owner's own prompt, kept private)",
+   "label": [
+    "fence"
+   ],
+   "pick": [
+    "benchmarks",
+    "interface"
+   ],
+   "top1_ok": false,
+   "inside": false
+  },
+  {
+   "project": "modfence",
+   "prompt": "(the owner's own prompt, kept private)",
+   "label": null,
+   "pick": [],
+   "top1_ok": true,
+   "inside": false
+  },
+  {
+   "project": "modfence",
+   "prompt": "(the owner's own prompt, kept private)",
+   "label": null,
+   "pick": [],
+   "top1_ok": true,
+   "inside": false
+  },
+  {
+   "project": "modfence",
+   "prompt": "(the owner's own prompt, kept private)",
+   "label": null,
+   "pick": [
+    "review",
+    "benchmarks"
+   ],
+   "top1_ok": false,
+   "inside": false
+  }
+ ]
+}

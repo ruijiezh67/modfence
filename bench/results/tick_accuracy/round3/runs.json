@@ -1,0 +1,66 @@
+{
+ "t11": {
+  "prompt": "Add a negate(field) operation to tinydb/operations.py that flips the sign of a field, and add a test for it in tests/test_operations.py",
+  "total_cost_usd": 0.013740160000000003,
+  "num_turns": 12,
+  "subtype": "success",
+  "_wall_s": 31.3,
+  "_exit": 0
+ },
+ "t12": {
+  "prompt": "Remove the deprecated purge_tables method from TinyDB, and make the default table name 'main'",
+  "total_cost_usd": 0.01491049,
+  "num_turns": 20,
+  "subtype": "success",
+  "_wall_s": 43.6,
+  "_exit": 0
+ },
+ "t13": {
+  "prompt": "Make Query support a startswith(prefix) test, and mention it in the docs",
+  "total_cost_usd": 0.01837019,
+  "num_turns": 18,
+  "subtype": "success",
+  "_wall_s": 45.6,
+  "_exit": 0
+ },
+ "t14": {
+  "prompt": "Remove the encryption option from JSONStorage, and add a docstring to MemoryStorage.write",
+  "total_cost_usd": 0.01282947,
+  "num_turns": 12,
+  "subtype": "success",
+  "_wall_s": 32.7,
+  "_exit": 0
+ },
+ "u1": {
+  "prompt": "Add a function count(items, item) to cart/basket.py that returns how many times item appears, and remove the gift wrap option from checkout",
+  "total_cost_usd": 0.0114794,
+  "num_turns": 11,
+  "subtype": "success",
+  "_wall_s": 34.0,
+  "_exit": 0
+ },
+ "u2": {
+  "prompt": "Make the daily report show at most 10 rows, and put the pot price in a header line at the top of the report",
+  "total_cost_usd": 0.01235329,
+  "num_turns": 13,
+  "subtype": "success",
+  "_wall_s": 34.5,
+  "_exit": 0
+ },
+ "u3": {
+  "prompt": "Add a bundle price of 30 for tea and pot in storage/cache.py, and make checkout return the bundle discount too",
+  "total_cost_usd": 0.011082930000000001,
+  "num_turns": 11,
+  "subtype": "success",
+  "_wall_s": 36.4,
+  "_exit": 0
+ },
+ "u4": {
+  "prompt": "Delete the loyalty points field from the basket, and raise the discount rate to 0.15",
+  "total_cost_usd": 0.010988959999999999,
+  "num_turns": 11,
+  "subtype": "success",
+  "_wall_s": 30.9,
+  "_exit": 0
+ }
+}

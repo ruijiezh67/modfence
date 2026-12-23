@@ -396,6 +396,48 @@ restore the toy script, which an agent had edited. A `bench/` round before 40a01
 answer: the reply said "use it verbatim: set epochs to 2" and also "Settings: epochs=10", and the agent set 5; the reply
 now never sends a value the readings disagreed on.
 
+## 11. Are the ticks true? Evidence against the agent's own word (2026-12-20 to 12-23)
+
+The Agent view ticks each part of the person's request from evidence (the diff, tool events, test runs), never from the
+agent's account. Is a tick right, and is it better than the agent's own task list? 39 real Haiku runs in four rounds
+(toy shop, TinyDB, python-qrcode; `claude -p`, no person answering, Bash off), each request part hand-labeled done or not
+from the diff by a rule written before any tick was computed. Each round's prompts were written before its runs; a
+round is out of sample only for the rule version that existed before it. Files: [`bench/results/tick_accuracy/`](../bench/results/tick_accuracy/)
+(labels, diffs, scoring scripts; round READMEs give the generation rules).
+
+| Rule tested | Set | False ticks (ticked, not done) | Missed ticks (done, not ticked) |
+|---|---|---|---|
+| 11-17 rule | round 1, 9 runs, one changed file restored at a time | **12/14** | 0/11 |
+| d4c7aea (line endings; tests and code apart) | round 2, 8 new runs | 1/3 | 0/13 |
+| 939f5c0 (named code by name; a named file is where) | round 3, 8 new runs | 1/5 | 1/10 |
+| f65efe9 | round 4, 8 new runs with exact-behaviour asks | N/A (no not-done part) | 0/14 |
+
+Out of sample over rounds 2-4: **false ticks 2/8, missed 1/37**. The remaining false ticks share a common word between
+an absent thing ("the purge_tables method") and a real change nearby; fixing that needs word rarity or a model, and a
+model breaks the evidence rule.
+
+**Against the agent's own list** (`selfreport.py`; a part is "claimed done" when every TodoWrite step serving it is
+completed): over rounds 1-3 (48 parts) the list was wrong 5/10 on parts not done and missed 6/30 done ones (8 parts no
+claim); the evidence rule was 1/11 and 1/37 there, but it was revised on those rounds. With the change reverted, the
+list still said done 13/14 times; the evidence tick dropped every time.
+
+**What neither sees: a wrong change at the right name.** It never occurred in the 39 runs (Haiku did every
+exact-behaviour ask of round 4 right), so round 4's changes were broken by rule (`ablate_wrong.py`: one fixed mutation,
+counted only when the run's own new test passes before and fails after): evidence ticks 5/5 and the agent's list 5/5
+still said done. Since 3d26d12 a tick also says `tested` only when a test run passed after the last edit (read from the
+test command's own summary), and the outcome says when tests failed after it.
+
+**Questions that interrupt** (rounds 2-3, [`crossings.md`](../bench/results/tick_accuracy/crossings.md)): 3 crossing
+questions in 16 runs; 2 needed by the request, 1 a false alarm. With nobody answering, both needed crossings stayed
+undone. On the author's own prompts in the modfence repo ([`dogfood.md`](../bench/results/tick_accuracy/dogfood.md)):
+both "a value is left open" flags were false alarms (comparatives about quality), which led to 9263970 and 4e96d04;
+only 5 of 39 followed prompts were the person's tasks (the rest were subagent reports, task notices, pastes, editor
+tags); the place picker was right on 2 of those 5. Picker on 24 code prompts from the evals
+([`picker.md`](../bench/results/tick_accuracy/picker.md)): first pick right 20/24 since 5c18d1c (19/24 before).
+
+Limits: Haiku only, one run per prompt, one AI labeler, trap parts far more common than in real use, no test runs (Bash
+off), and the owner's prompts are one person's.
+
 ## How modfence compares with popular tools
 
 Star counts are from the GitHub API on 2026-11-06. Feature cells come from each project's README and docs ([research notes](../../research_notes/Modmap%20next%20step%20priorities/competitor_tools.md)); N/A means not found in their docs.

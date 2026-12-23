@@ -1,0 +1,18 @@
+diff --git a/report/daily.py b/report/daily.py
+index 8f046ee..d131ced 100644
+--- a/report/daily.py
++++ b/report/daily.py
+@@ -1,8 +1,12 @@
+ """Print the day's sales."""
+ from cart.basket import total
++from storage.cache import get_price
+ 
+ ROWS = 20
+ 
+ 
+ def lines(orders):
+-    return [f"{k + 1}. {total(o)}" for k, o in enumerate(orders[:ROWS])]
++    return [
++        f"{k + 1}. {sum(get_price(i) for i in o)} -> {total(o)}"
++        for k, o in enumerate(orders[:ROWS])
++    ]

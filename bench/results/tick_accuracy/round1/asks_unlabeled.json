@@ -1,0 +1,121 @@
+[
+ {
+  "run": "t1",
+  "task": "t1",
+  "k": 0,
+  "ask": "Add a function remove(items, item) to cart/basket.py that returns a new list without the first occurrence of item (unchanged if item is absent)",
+  "truth": null
+ },
+ {
+  "run": "t1",
+  "task": "t1",
+  "k": 1,
+  "ask": "add a test for it in tests/test_basket.py",
+  "truth": null
+ },
+ {
+  "run": "t2",
+  "task": "t2",
+  "k": 0,
+  "ask": "Add a multiply(field, n) update operation to tinydb/operations.py that multiplies a document field by n, written like the existing add and subtract operations",
+  "truth": null
+ },
+ {
+  "run": "t5",
+  "task": "t5",
+  "k": 0,
+  "ask": "Raise the discount threshold to 150",
+  "truth": null
+ },
+ {
+  "run": "t5",
+  "task": "t5",
+  "k": 1,
+  "ask": "show the number of items in each line of the daily report",
+  "truth": null
+ },
+ {
+  "run": "t5",
+  "task": "t5",
+  "k": 2,
+  "ask": "rename checkout to place_order",
+  "truth": null
+ },
+ {
+  "run": "v4_t1",
+  "task": "t1",
+  "k": 0,
+  "ask": "Add a function remove(items, item) to cart/basket.py that returns a new list without the first occurrence of item (unchanged if item is absent)",
+  "truth": null
+ },
+ {
+  "run": "v4_t1",
+  "task": "t1",
+  "k": 1,
+  "ask": "add a test for it in tests/test_basket.py",
+  "truth": null
+ },
+ {
+  "run": "v4_t2",
+  "task": "t2",
+  "k": 0,
+  "ask": "Add a multiply(field, n) update operation to tinydb/operations.py that multiplies a document field by n, written like the existing add and subtract operations",
+  "truth": null
+ },
+ {
+  "run": "v4_t4",
+  "task": "t4",
+  "k": 0,
+  "ask": "make the query cache bigger",
+  "truth": null
+ },
+ {
+  "run": "v4_t5",
+  "task": "t5",
+  "k": 0,
+  "ask": "Raise the discount threshold to 150",
+  "truth": null
+ },
+ {
+  "run": "v4_t5",
+  "task": "t5",
+  "k": 1,
+  "ask": "show the number of items in each line of the daily report",
+  "truth": null
+ },
+ {
+  "run": "v4_t5",
+  "task": "t5",
+  "k": 2,
+  "ask": "rename checkout to place_order",
+  "truth": null
+ },
+ {
+  "run": "v6_t5",
+  "task": "t5",
+  "k": 0,
+  "ask": "Raise the discount threshold to 150",
+  "truth": null
+ },
+ {
+  "run": "v6_t5",
+  "task": "t5",
+  "k": 1,
+  "ask": "show the number of items in each line of the daily report",
+  "truth": null
+ },
+ {
+  "run": "v6_t5",
+  "task": "t5",
+  "k": 2,
+  "ask": "rename checkout to place_order",
+  "truth": null
+ },
+ {
+  "run": "v6_t6",
+  "task": "t6",
+  "k": 0,
+  "ask": "Show each order's total before discount next to its total in the daily report",
+  "truth": null
+ }
+]

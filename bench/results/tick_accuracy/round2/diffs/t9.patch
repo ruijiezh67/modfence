@@ -1,0 +1,18 @@
+diff --git a/tinydb/storages.py b/tinydb/storages.py
+index 981dad9..33b954a 100644
+--- a/tinydb/storages.py
++++ b/tinydb/storages.py
+@@ -175,6 +175,13 @@ class MemoryStorage(Storage):
+         self.memory = None
+ 
+     def read(self) -> Optional[dict[str, dict[str, Any]]]:
++        """
++        Return the data last written to this storage.
++
++        :return: The stored database state, or ``None`` if nothing has been
++                 written yet.
++        """
++
+         return self.memory
+ 
+     def write(self, data: dict[str, dict[str, Any]]):

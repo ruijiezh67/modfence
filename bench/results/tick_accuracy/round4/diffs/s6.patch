@@ -1,0 +1,34 @@
+diff --git a/cart/basket.py b/cart/basket.py
+index a394bbf..be3727f 100644
+--- a/cart/basket.py
++++ b/cart/basket.py
+@@ -4,8 +4,14 @@ from storage.cache import get_price
+ 
+ 
+ def total(items):
+-    """The order total after discounts."""
+-    return apply_discount(sum(get_price(i) for i in items))
++    """The order total after discounts. Items with no price are skipped."""
++    prices = []
++    for i in items:
++        try:
++            prices.append(get_price(i))
++        except KeyError:
++            continue
++    return apply_discount(sum(prices))
+ 
+ 
+ def checkout(items):
+diff --git a/tests/test_basket.py b/tests/test_basket.py
+index a3e39bb..87716df 100644
+--- a/tests/test_basket.py
++++ b/tests/test_basket.py
+@@ -3,3 +3,8 @@ from cart.basket import total
+ 
+ def test_total():
+     assert total(["tea", "cup"]) == 12
++
++
++def test_total_skips_items_without_price():
++    # "mystery" is not in storage.cache.PRICES, so it is skipped.
++    assert total(["tea", "mystery", "cup"]) == 12

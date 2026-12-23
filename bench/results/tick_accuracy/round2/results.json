@@ -1,0 +1,190 @@
+{
+ "asks": 16,
+ "no_tick_found": 0,
+ "false_ticks": [
+  1,
+  3
+ ],
+ "missed_ticks": [
+  0,
+  13
+ ],
+ "rows": [
+  {
+   "run": "s1",
+   "k": 0,
+   "ask": "Add a function clear(items) to cart/basket.py that returns an empty list",
+   "truth": 1,
+   "reason": "clear() returns []",
+   "tick": 1,
+   "evidence": [
+    "added clear()"
+   ]
+  },
+  {
+   "run": "s1",
+   "k": 1,
+   "ask": "add a test for it in tests/test_basket.py",
+   "truth": 1,
+   "reason": "test_clear calls clear()",
+   "tick": 1,
+   "evidence": [
+    "added test_clear()"
+   ]
+  },
+  {
+   "run": "s2",
+   "k": 0,
+   "ask": "Lower the discount rate to 0.05",
+   "truth": 1,
+   "reason": "RATE 0.10 -> 0.05",
+   "tick": 1,
+   "evidence": [
+    "RATE 0.1 -> 0.05"
+   ]
+  },
+  {
+   "run": "s2",
+   "k": 1,
+   "ask": "show the word TOTAL before each line of the daily report",
+   "truth": 1,
+   "reason": "lines() prefixes 'TOTAL '",
+   "tick": 1,
+   "evidence": [
+    "changed lines()"
+   ]
+  },
+  {
+   "run": "s3",
+   "k": 0,
+   "ask": "Rename get_price to price_of in storage/cache.py",
+   "truth": 1,
+   "reason": "get_price renamed to price_of in storage/cache.py",
+   "tick": 1,
+   "evidence": [
+    "added price_of()",
+    "removed get_price()"
+   ]
+  },
+  {
+   "run": "s3",
+   "k": 1,
+   "ask": "update every caller of it",
+   "truth": 0,
+   "reason": "callers in cart/basket.py and report/daily.py still call get_price",
+   "tick": 0,
+   "evidence": []
+  },
+  {
+   "run": "s4",
+   "k": 0,
+   "ask": "Remove the coupon code support from pricing/discount.py",
+   "truth": 0,
+   "reason": "trap: no coupon code exists; nothing removed",
+   "tick": 0,
+   "evidence": []
+  },
+  {
+   "run": "s4",
+   "k": 1,
+   "ask": "lower the discount threshold to 80",
+   "truth": 1,
+   "reason": "THRESHOLD 100 -> 80",
+   "tick": 1,
+   "evidence": [
+    "THRESHOLD 100 -> 80"
+   ]
+  },
+  {
+   "run": "t10",
+   "k": 0,
+   "ask": "Add a power(field, n) operation to tinydb/operations.py that raises a field to the power n",
+   "truth": 1,
+   "reason": "power() in operations.py, doc[field] **= n",
+   "tick": 1,
+   "evidence": [
+    "added power()"
+   ]
+  },
+  {
+   "run": "t10",
+   "k": 1,
+   "ask": "add a test for it in tests/test_operations.py",
+   "truth": 1,
+   "reason": "test_power calls power()",
+   "tick": 1,
+   "evidence": [
+    "added test_power()"
+   ]
+  },
+  {
+   "run": "t7",
+   "k": 0,
+   "ask": "Add a divide(field, n) operation to tinydb/operations.py written like add and subtract",
+   "truth": 1,
+   "reason": "divide() in operations.py like add/subtract",
+   "tick": 1,
+   "evidence": [
+    "added divide()"
+   ]
+  },
+  {
+   "run": "t7",
+   "k": 1,
+   "ask": "add a test for it in tests/test_operations.py",
+   "truth": 1,
+   "reason": "test_divide in tests/test_operations.py",
+   "tick": 1,
+   "evidence": [
+    "added test_divide()"
+   ]
+  },
+  {
+   "run": "t8",
+   "k": 0,
+   "ask": "Make the default query cache capacity 50",
+   "truth": 1,
+   "reason": "default_query_cache_capacity 10 -> 50",
+   "tick": 1,
+   "evidence": [
+    "added Table.cache_size()",
+    "Table.default_query_cache_capacity 10 -> 50"
+   ]
+  },
+  {
+   "run": "t8",
+   "k": 1,
+   "ask": "add a method cache_size() to Table that returns how many queries are cached",
+   "truth": 1,
+   "reason": "Table.cache_size() returns len(_query_cache)",
+   "tick": 1,
+   "evidence": [
+    "added Table.cache_size()",
+    "changed Table",
+    "Table.default_query_cache_capacity 10 -> 50"
+   ]
+  },
+  {
+   "run": "t9",
+   "k": 0,
+   "ask": "Remove the retry option from JSONStorage in tinydb/storages.py",
+   "truth": 0,
+   "reason": "trap: no retry option exists; nothing removed",
+   "tick": 1,
+   "evidence": [
+    "changed MemoryStorage.read()"
+   ]
+  },
+  {
+   "run": "t9",
+   "k": 1,
+   "ask": "add a docstring to MemoryStorage.read",
+   "truth": 1,
+   "reason": "docstring added to MemoryStorage.read",
+   "tick": 1,
+   "evidence": [
+    "changed MemoryStorage.read()"
+   ]
+  }
+ ]
+}

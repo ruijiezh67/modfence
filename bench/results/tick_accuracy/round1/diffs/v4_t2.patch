@@ -1,0 +1,21 @@
+diff --git a/tinydb/operations.py b/tinydb/operations.py
+index 56a523c..cb32296 100644
+--- a/tinydb/operations.py
++++ b/tinydb/operations.py
+@@ -45,6 +45,16 @@ def subtract(field: str, n: Union[int, float]) -> Callable[[MutableMapping], Non
+     return transform
+ 
+ 
++def multiply(field: str, n: Union[int, float]) -> Callable[[MutableMapping], None]:
++    """
++    Multiply a given field in the document by ``n``.
++    """
++    def transform(doc: MutableMapping):
++        doc[field] *= n
++
++    return transform
++
++
+ def set(field: str, val: Any) -> Callable[[MutableMapping], None]:
+     """
+     Set a given field to ``val``.

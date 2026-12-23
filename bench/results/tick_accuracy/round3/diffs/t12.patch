@@ -1,0 +1,65 @@
+diff --git a/tests/test_storages.py b/tests/test_storages.py
+index af4d345..903f746 100644
+--- a/tests/test_storages.py
++++ b/tests/test_storages.py
+@@ -37,7 +37,7 @@ def test_json_kwargs(tmpdir):
+     db.insert({'a': 1})
+ 
+     assert db_file.read() == '''{
+-    "_default": {
++    "main": {
+         "1": {
+             "b": 1
+         },
+diff --git a/tests/test_tables.py b/tests/test_tables.py
+index eabc21b..b17ad67 100644
+--- a/tests/test_tables.py
++++ b/tests/test_tables.py
+@@ -17,7 +17,7 @@ def test_tables_list(db):
+     db.table('table1').insert({'a': 1})
+     db.table('table2').insert({'a': 1})
+ 
+-    assert db.tables() == {'_default', 'table1', 'table2'}
++    assert db.tables() == {'main', 'table1', 'table2'}
+ 
+ 
+ def test_one_table(db):
+diff --git a/tests/test_tinydb.py b/tests/test_tinydb.py
+index c05c7b7..ac7c676 100644
+--- a/tests/test_tinydb.py
++++ b/tests/test_tinydb.py
+@@ -765,10 +765,10 @@ def test_repr(tmpdir):
+ 
+     assert re.match(
+         r"<TinyDB "
+-        r"tables=\[u?\'_default\'\], "
++        r"tables=\[u?\'main\'\], "
+         r"tables_count=1, "
+         r"default_table_documents_count=1, "
+-        r"all_tables_documents_count=\[\'_default=1\'\]>",
++        r"all_tables_documents_count=\[\'main=1\'\]>",
+         repr(db))
+ 
+ 
+diff --git a/tinydb/database.py b/tinydb/database.py
+index 0b537c3..6a44c4b 100644
+--- a/tinydb/database.py
++++ b/tinydb/database.py
+@@ -77,7 +77,7 @@ class TinyDB(TableBase):
+     #: The name of the default table
+     #:
+     #: .. versionadded:: 4.0
+-    default_table_name = '_default'
++    default_table_name = 'main'
+ 
+     #: The class that will be used by default to create storage instances
+     #:
+@@ -142,7 +142,7 @@ class TinyDB(TableBase):
+         # TinyDB stores data as a dict of tables like this:
+         #
+         #   {
+-        #       '_default': {
++        #       'main': {
+         #           0: {document...},
+         #           1: {document...},
+         #       },

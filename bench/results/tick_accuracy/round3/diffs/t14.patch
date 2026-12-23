@@ -1,0 +1,18 @@
+diff --git a/tinydb/storages.py b/tinydb/storages.py
+index 981dad9..b8781b6 100644
+--- a/tinydb/storages.py
++++ b/tinydb/storages.py
+@@ -178,4 +178,13 @@ class MemoryStorage(Storage):
+         return self.memory
+ 
+     def write(self, data: dict[str, dict[str, Any]]):
++        """
++        Store the current state of the database in memory.
++
++        The dict is stored by reference, not copied or serialized, so later
++        changes to ``data`` are visible to subsequent calls to :meth:`read`.
++
++        :param data: The current state of the database.
++        """
++
+         self.memory = data

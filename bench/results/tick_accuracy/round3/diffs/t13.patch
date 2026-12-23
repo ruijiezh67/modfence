@@ -1,0 +1,74 @@
+diff --git a/docs/usage.rst b/docs/usage.rst
+index 4adcba9..9f7e226 100644
+--- a/docs/usage.rst
++++ b/docs/usage.rst
+@@ -92,6 +92,9 @@ queries:
+ >>> # Any part of the item has to match the regex:
+ >>> db.search(User.name.search('b+'))
+ 
++>>> # Prefix match (string values only; other types never match):
++>>> db.search(User.name.startswith('Jo'))
++
+ >>> # Custom test:
+ >>> test_func = lambda s: s == 'John'
+ >>> db.search(User.name.test(test_func))
+diff --git a/tests/test_queries.py b/tests/test_queries.py
+index 710c7ce..1b1d74c 100644
+--- a/tests/test_queries.py
++++ b/tests/test_queries.py
+@@ -184,6 +184,25 @@ def test_regex():
+     assert not query({'': None})
+     assert hash(query)
+ 
++    query = Query().val.startswith('ab')
++
++    assert query({'val': 'abc'})
++    assert query({'val': 'ab'})
++    assert not query({'val': 'xab'})
++    assert not query({'val': 'a'})
++    assert not query({'val': ''})
++    assert not query({'val': None})
++    assert not query({'val': ['ab']})
++    assert not query({'val': 12})
++    assert not query({'': None})
++    assert hash(query)
++
++    # Prefix is part of the query hash, so different prefixes do not collide
++    assert Query().val.startswith('ab')._hash != \
++        Query().val.startswith('ac')._hash
++    assert Query().val.startswith('ab')._hash != \
++        Query().val.search('ab')._hash
++
+ 
+ def test_regex_flags_affect_hash_and_query_cache():
+     """Flags must be part of the query hash so the table cache cannot mix results.
+diff --git a/tinydb/queries.py b/tinydb/queries.py
+index cf6655c..855fe2a 100644
+--- a/tinydb/queries.py
++++ b/tinydb/queries.py
+@@ -380,6 +380,25 @@ class Query(QueryInstance):
+         # share a Table query-cache entry (see issue #637).
+         return self._generate_test(test, ('search', self._path, regex, flags))
+ 
++    def startswith(self, prefix: str) -> QueryInstance:
++        """
++        Match string values that start with the given prefix.
++
++        Non-string values never match.
++
++        >>> Query().f1.startswith('abc')
++
++        :param prefix: The prefix the string value has to start with
++        """
++
++        def test(value):
++            if not isinstance(value, str):
++                return False
++
++            return value.startswith(prefix)
++
++        return self._generate_test(test, ('startswith', self._path, prefix))
++
+     def test(self, func: Callable[..., bool], *args) -> QueryInstance:
+         """
+         Run a user-defined test function against a field value.

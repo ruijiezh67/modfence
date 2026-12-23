@@ -1,0 +1,38 @@
+diff --git a/tests/test_operations.py b/tests/test_operations.py
+index ad0bd25..4527682 100644
+--- a/tests/test_operations.py
++++ b/tests/test_operations.py
+@@ -1,5 +1,5 @@
+ from tinydb import where
+-from tinydb.operations import delete, increment, decrement, add, subtract, set
++from tinydb.operations import delete, increment, decrement, add, subtract, set, negate
+ 
+ 
+ def test_delete(db):
+@@ -35,3 +35,8 @@ def test_increment(db):
+ def test_decrement(db):
+     db.update(decrement('int'), where('char') == 'a')
+     assert db.get(where('char') == 'a')['int'] == 0
++
++
++def test_negate(db):
++    db.update(negate('int'), where('char') == 'a')
++    assert db.get(where('char') == 'a')['int'] == -1
+diff --git a/tinydb/operations.py b/tinydb/operations.py
+index 56a523c..2806636 100644
+--- a/tinydb/operations.py
++++ b/tinydb/operations.py
+@@ -73,3 +73,13 @@ def decrement(field: str) -> Callable[[MutableMapping], None]:
+         doc[field] -= 1
+ 
+     return transform
++
++
++def negate(field: str) -> Callable[[MutableMapping], None]:
++    """
++    Flip the sign of a given field in the document.
++    """
++    def transform(doc: MutableMapping):
++        doc[field] = -doc[field]
++
++    return transform

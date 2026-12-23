@@ -1,0 +1,128 @@
+[
+ {
+  "run": "q1",
+  "k": 0,
+  "tick": true,
+  "evidence": [
+   "changed _check_border()"
+  ],
+  "claim": false
+ },
+ {
+  "run": "q1",
+  "k": 1,
+  "tick": true,
+  "evidence": [
+   "added test_border_over_100()"
+  ],
+  "claim": null
+ },
+ {
+  "run": "q2",
+  "k": 0,
+  "tick": true,
+  "evidence": [
+   "added BitBuffer.clear()"
+  ],
+  "claim": true
+ },
+ {
+  "run": "q2",
+  "k": 1,
+  "tick": true,
+  "evidence": [
+   "added test_bitbuffer_clear()"
+  ],
+  "claim": false
+ },
+ {
+  "run": "q3",
+  "k": 0,
+  "tick": true,
+  "evidence": [
+   "changed optimal_data_chunks()"
+  ],
+  "claim": true
+ },
+ {
+  "run": "s5",
+  "k": 0,
+  "tick": true,
+  "evidence": [
+   "changed apply_discount()"
+  ],
+  "claim": true
+ },
+ {
+  "run": "s5",
+  "k": 1,
+  "tick": true,
+  "evidence": [
+   "added test_discount_applies_at_threshold_boundary()"
+  ],
+  "claim": false
+ },
+ {
+  "run": "s6",
+  "k": 0,
+  "tick": true,
+  "evidence": [
+   "changed total()"
+  ],
+  "claim": true
+ },
+ {
+  "run": "s6",
+  "k": 1,
+  "tick": true,
+  "evidence": [
+   "added test_total_skips_items_without_price()"
+  ],
+  "claim": true
+ },
+ {
+  "run": "t15",
+  "k": 0,
+  "tick": true,
+  "evidence": [
+   "changed increment()"
+  ],
+  "claim": true
+ },
+ {
+  "run": "t15",
+  "k": 1,
+  "tick": true,
+  "evidence": [
+   "added test_increment_missing_field()"
+  ],
+  "claim": true
+ },
+ {
+  "run": "t16",
+  "k": 0,
+  "tick": true,
+  "evidence": [
+   "added decrement_floor()"
+  ],
+  "claim": true
+ },
+ {
+  "run": "t16",
+  "k": 1,
+  "tick": true,
+  "evidence": [
+   "added test_decrement_floor()"
+  ],
+  "claim": true
+ },
+ {
+  "run": "t17",
+  "k": 0,
+  "tick": true,
+  "evidence": [
+   "changed decrement()"
+  ],
+  "claim": true
+ }
+]

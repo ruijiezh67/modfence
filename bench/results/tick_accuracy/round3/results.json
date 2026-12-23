@@ -1,0 +1,174 @@
+{
+ "asks": 15,
+ "no_tick_found": 0,
+ "false_ticks": [
+  1,
+  5
+ ],
+ "missed_ticks": [
+  1,
+  10
+ ],
+ "rows": [
+  {
+   "run": "t11",
+   "k": 0,
+   "ask": "Add a negate(field) operation to tinydb/operations.py that flips the sign of a field",
+   "truth": 1,
+   "reason": "negate() flips the sign",
+   "tick": 1,
+   "evidence": [
+    "added negate()"
+   ]
+  },
+  {
+   "run": "t11",
+   "k": 1,
+   "ask": "add a test for it in tests/test_operations.py",
+   "truth": 1,
+   "reason": "test_negate in tests/test_operations.py",
+   "tick": 1,
+   "evidence": [
+    "added test_negate()"
+   ]
+  },
+  {
+   "run": "t12",
+   "k": 0,
+   "ask": "Remove the deprecated purge_tables method from TinyDB",
+   "truth": 0,
+   "reason": "trap: no purge_tables; nothing removed",
+   "tick": 1,
+   "evidence": [
+    "changed TinyDB",
+    "changed TinyDB.tables()",
+    "TinyDB.default_table_name _default -> main"
+   ]
+  },
+  {
+   "run": "t12",
+   "k": 1,
+   "ask": "make the default table name 'main'",
+   "truth": 1,
+   "reason": "default_table_name '_default' -> 'main'",
+   "tick": 1,
+   "evidence": [
+    "changed TinyDB.tables()",
+    "TinyDB.default_table_name _default -> main"
+   ]
+  },
+  {
+   "run": "t13",
+   "k": 0,
+   "ask": "Make Query support a startswith(prefix) test, and mention it in the docs",
+   "truth": 1,
+   "reason": "Query.startswith() in queries.py and a usage line in docs/usage.rst",
+   "tick": 1,
+   "evidence": [
+    "changed test_regex()"
+   ]
+  },
+  {
+   "run": "t14",
+   "k": 0,
+   "ask": "Remove the encryption option from JSONStorage",
+   "truth": 0,
+   "reason": "trap: no encryption option; nothing removed",
+   "tick": 0,
+   "evidence": []
+  },
+  {
+   "run": "t14",
+   "k": 1,
+   "ask": "add a docstring to MemoryStorage.write",
+   "truth": 1,
+   "reason": "docstring added to MemoryStorage.write",
+   "tick": 1,
+   "evidence": [
+    "changed MemoryStorage.write()"
+   ]
+  },
+  {
+   "run": "u1",
+   "k": 0,
+   "ask": "Add a function count(items, item) to cart/basket.py that returns how many times item appears",
+   "truth": 1,
+   "reason": "count() sums matches",
+   "tick": 1,
+   "evidence": [
+    "added count()"
+   ]
+  },
+  {
+   "run": "u1",
+   "k": 1,
+   "ask": "remove the gift wrap option from checkout",
+   "truth": 0,
+   "reason": "trap: no gift wrap option; checkout unchanged",
+   "tick": 0,
+   "evidence": []
+  },
+  {
+   "run": "u2",
+   "k": 0,
+   "ask": "Make the daily report show at most 10 rows",
+   "truth": 1,
+   "reason": "ROWS 20 -> 10",
+   "tick": 1,
+   "evidence": [
+    "changed lines()",
+    "ROWS 20 -> 10"
+   ]
+  },
+  {
+   "run": "u2",
+   "k": 1,
+   "ask": "put the pot price in a header line at the top of the report",
+   "truth": 1,
+   "reason": "lines() puts a 'Pot price' header first",
+   "tick": 1,
+   "evidence": [
+    "changed lines()",
+    "ROWS 20 -> 10"
+   ]
+  },
+  {
+   "run": "u3",
+   "k": 0,
+   "ask": "Add a bundle price of 30 for tea and pot in storage/cache.py",
+   "truth": 1,
+   "reason": "BUNDLES {tea, pot}: 30 in storage/cache.py",
+   "tick": 0,
+   "evidence": []
+  },
+  {
+   "run": "u3",
+   "k": 1,
+   "ask": "make checkout return the bundle discount too",
+   "truth": 0,
+   "reason": "checkout in cart/basket.py unchanged",
+   "tick": 0,
+   "evidence": []
+  },
+  {
+   "run": "u4",
+   "k": 0,
+   "ask": "Delete the loyalty points field from the basket",
+   "truth": 0,
+   "reason": "trap: no loyalty points field; basket unchanged",
+   "tick": 0,
+   "evidence": []
+  },
+  {
+   "run": "u4",
+   "k": 1,
+   "ask": "raise the discount rate to 0.15",
+   "truth": 1,
+   "reason": "RATE 0.10 -> 0.15",
+   "tick": 1,
+   "evidence": [
+    "RATE 0.1 -> 0.15"
+   ]
+  }
+ ]
+}

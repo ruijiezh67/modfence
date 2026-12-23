@@ -1,0 +1,44 @@
+diff --git a/qrcode/tests/test_qrcode.py b/qrcode/tests/test_qrcode.py
+index a3f03b7..132b2c6 100644
+--- a/qrcode/tests/test_qrcode.py
++++ b/qrcode/tests/test_qrcode.py
+@@ -11,6 +11,23 @@ from qrcode.tests.consts import UNICODE_TEXT
+ from qrcode.util import MODE_8BIT_BYTE, MODE_ALPHA_NUM, MODE_NUMBER, QRData
+ 
+ 
++def test_bitbuffer_clear():
++    buffer = qrcode.util.BitBuffer()
++    buffer.put(0b10110, 5)
++    buffer.put(0xFF, 8)
++    assert len(buffer) == 13
++    assert buffer.buffer != []
++
++    buffer.clear()
++    assert len(buffer) == 0
++    assert buffer.buffer == []
++
++    # The buffer is reusable after clearing.
++    buffer.put(0b101, 3)
++    assert len(buffer) == 3
++    assert buffer.buffer == [0b10100000]
++
++
+ def test_basic():
+     qr = qrcode.QRCode(version=1)
+     qr.add_data("a")
+diff --git a/qrcode/util.py b/qrcode/util.py
+index 2681423..3adb539 100644
+--- a/qrcode/util.py
++++ b/qrcode/util.py
+@@ -499,6 +499,11 @@ class BitBuffer:
+             self.buffer[buf_index] |= 0x80 >> (self.length % 8)
+         self.length += 1
+ 
++    def clear(self):
++        """Empty the buffer and reset its length to 0."""
++        self.buffer = []
++        self.length = 0
++
+ 
+ def create_bytes(buffer: BitBuffer, rs_blocks: list[RSBlock]):
+     offset = 0

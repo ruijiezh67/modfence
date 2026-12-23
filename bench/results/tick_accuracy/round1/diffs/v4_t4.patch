@@ -1,0 +1,13 @@
+diff --git a/tinydb/table.py b/tinydb/table.py
+index a4130f3..89775c7 100644
+--- a/tinydb/table.py
++++ b/tinydb/table.py
+@@ -89,7 +89,7 @@ class Table:
+     #: The default capacity of the query cache
+     #:
+     #: .. versionadded:: 4.0
+-    default_query_cache_capacity = 10
++    default_query_cache_capacity = 100
+ 
+     def __init__(
+         self,

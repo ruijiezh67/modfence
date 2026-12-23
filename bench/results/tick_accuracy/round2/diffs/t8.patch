@@ -1,0 +1,66 @@
+diff --git a/tests/test_tables.py b/tests/test_tables.py
+index eabc21b..0ec9462 100644
+--- a/tests/test_tables.py
++++ b/tests/test_tables.py
+@@ -3,6 +3,7 @@ import re
+ import pytest
+ 
+ from tinydb import where
++from tinydb.table import Table
+ 
+ 
+ def test_next_id(db):
+@@ -139,6 +140,24 @@ def test_lru_cache(db):
+     assert len(table._query_cache) == 0
+ 
+ 
++def test_cache_size_method(db):
++    table = db.table('table_cache_size', cache_size=10)
++    assert table.cache_size() == 0
++
++    table.search(where('int') == 1)
++    table.search(where('int') == 2)
++    assert table.cache_size() == 2
++
++    table.clear_cache()
++    assert table.cache_size() == 0
++
++
++def test_default_query_cache_capacity(db):
++    assert Table.default_query_cache_capacity == 50
++    table = db.table('table_default_capacity')
++    assert table._query_cache.capacity == 50
++
++
+ def test_table_is_iterable(db):
+     table = db.table('table1')
+ 
+diff --git a/tinydb/table.py b/tinydb/table.py
+index a4130f3..a2b2f1c 100644
+--- a/tinydb/table.py
++++ b/tinydb/table.py
+@@ -89,7 +89,7 @@ class Table:
+     #: The default capacity of the query cache
+     #:
+     #: .. versionadded:: 4.0
+-    default_query_cache_capacity = 10
++    default_query_cache_capacity = 50
+ 
+     def __init__(
+         self,
+@@ -722,6 +722,15 @@ class Table:
+ 
+         self._query_cache.clear()
+ 
++    def cache_size(self) -> int:
++        """
++        Get the number of queries currently stored in the query cache.
++
++        :returns: the number of cached queries.
++        """
++
++        return len(self._query_cache)
++
+     def __len__(self):
+         """
+         Count the total number of documents in this table.

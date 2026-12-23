@@ -1,0 +1,92 @@
+[
+ {
+  "run": "u1",
+  "k": 0,
+  "ask": "Add a function count(items, item) to cart/basket.py that returns how many times item appears",
+  "truth": null
+ },
+ {
+  "run": "u1",
+  "k": 1,
+  "ask": "remove the gift wrap option from checkout",
+  "truth": null
+ },
+ {
+  "run": "u2",
+  "k": 0,
+  "ask": "Make the daily report show at most 10 rows",
+  "truth": null
+ },
+ {
+  "run": "u2",
+  "k": 1,
+  "ask": "put the pot price in a header line at the top of the report",
+  "truth": null
+ },
+ {
+  "run": "u3",
+  "k": 0,
+  "ask": "Add a bundle price of 30 for tea and pot in storage/cache.py",
+  "truth": null
+ },
+ {
+  "run": "u3",
+  "k": 1,
+  "ask": "make checkout return the bundle discount too",
+  "truth": null
+ },
+ {
+  "run": "u4",
+  "k": 0,
+  "ask": "Delete the loyalty points field from the basket",
+  "truth": null
+ },
+ {
+  "run": "u4",
+  "k": 1,
+  "ask": "raise the discount rate to 0.15",
+  "truth": null
+ },
+ {
+  "run": "t11",
+  "k": 0,
+  "ask": "Add a negate(field) operation to tinydb/operations.py that flips the sign of a field",
+  "truth": null
+ },
+ {
+  "run": "t11",
+  "k": 1,
+  "ask": "add a test for it in tests/test_operations.py",
+  "truth": null
+ },
+ {
+  "run": "t12",
+  "k": 0,
+  "ask": "Remove the deprecated purge_tables method from TinyDB",
+  "truth": null
+ },
+ {
+  "run": "t12",
+  "k": 1,
+  "ask": "make the default table name 'main'",
+  "truth": null
+ },
+ {
+  "run": "t13",
+  "k": 0,
+  "ask": "Make Query support a startswith(prefix) test, and mention it in the docs",
+  "truth": null
+ },
+ {
+  "run": "t14",
+  "k": 0,
+  "ask": "Remove the encryption option from JSONStorage",
+  "truth": null
+ },
+ {
+  "run": "t14",
+  "k": 1,
+  "ask": "add a docstring to MemoryStorage.write",
+  "truth": null
+ }
+]

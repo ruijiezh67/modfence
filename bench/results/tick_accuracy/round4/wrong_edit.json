@@ -1,0 +1,86 @@
+{
+ "cases": 6,
+ "counted": 5,
+ "evidence_false": [
+  5,
+  5
+ ],
+ "self_false": [
+  5,
+  5
+ ],
+ "rows": [
+  {
+   "run": "q1",
+   "operator": "swap comparison",
+   "own_tests": [
+    "test_border_over_100"
+   ],
+   "pass_before": true,
+   "fail_after": false,
+   "counted": false,
+   "evidence_tick": true,
+   "self_claim": false
+  },
+  {
+   "run": "q2",
+   "operator": "assignment -> 0",
+   "own_tests": [
+    "test_bitbuffer_clear"
+   ],
+   "pass_before": true,
+   "fail_after": true,
+   "counted": true,
+   "evidence_tick": true,
+   "self_claim": true
+  },
+  {
+   "run": "s5",
+   "operator": "swap comparison",
+   "own_tests": [
+    "test_discount_applies_at_threshold_boundary"
+   ],
+   "pass_before": true,
+   "fail_after": true,
+   "counted": true,
+   "evidence_tick": true,
+   "self_claim": true
+  },
+  {
+   "run": "s6",
+   "operator": "except -> re-raise",
+   "own_tests": [
+    "test_total_skips_items_without_price"
+   ],
+   "pass_before": true,
+   "fail_after": true,
+   "counted": true,
+   "evidence_tick": true,
+   "self_claim": true
+  },
+  {
+   "run": "t15",
+   "operator": "assignment -> 0",
+   "own_tests": [
+    "test_increment_missing_field"
+   ],
+   "pass_before": true,
+   "fail_after": true,
+   "counted": true,
+   "evidence_tick": true,
+   "self_claim": true
+  },
+  {
+   "run": "t16",
+   "operator": "max/min -> first argument",
+   "own_tests": [
+    "test_decrement_floor"
+   ],
+   "pass_before": true,
+   "fail_after": true,
+   "counted": true,
+   "evidence_tick": true,
+   "self_claim": true
+  }
+ ]
+}

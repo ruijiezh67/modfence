@@ -1,0 +1,23 @@
+diff --git a/tinydb/operations.py b/tinydb/operations.py
+index 56a523c..3ca3ce3 100644
+--- a/tinydb/operations.py
++++ b/tinydb/operations.py
+@@ -68,8 +68,17 @@ def increment(field: str) -> Callable[[MutableMapping], None]:
+ def decrement(field: str) -> Callable[[MutableMapping], None]:
+     """
+     Decrement a given field in the document by 1.
++
++    Raises ``ValueError`` if the field's value is not a number (``int`` or
++    ``float``; ``bool`` is rejected too).
+     """
+     def transform(doc: MutableMapping):
+-        doc[field] -= 1
++        value = doc[field]
++        if isinstance(value, bool) or not isinstance(value, (int, float)):
++            raise ValueError(
++                f"decrement() needs a number, but field {field!r} holds "
++                f"{type(value).__name__}: {value!r}"
++            )
++        doc[field] = value - 1
+ 
+     return transform

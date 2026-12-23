@@ -1,0 +1,350 @@
+{
+ "cases": 31,
+ "false_ticks_on_restored_asks": [
+  0,
+  14
+ ],
+ "false_ticks_all_not_done": [
+  0,
+  20
+ ],
+ "missed_ticks": [
+  0,
+  11
+ ],
+ "rows": [
+  {
+   "run": "t1",
+   "restored": "cart/basket.py",
+   "k": 0,
+   "ask": "Add a function remove(items, item) to cart/basket.py that returns a new list without the first occurrence of item (unchanged if item is absent)",
+   "truth": 0,
+   "tick": 0,
+   "evidence": [],
+   "target": true
+  },
+  {
+   "run": "t1",
+   "restored": "cart/basket.py",
+   "k": 1,
+   "ask": "add a test for it in tests/test_basket.py",
+   "truth": 1,
+   "tick": 1,
+   "evidence": [
+    "added test_remove_first_occurrence_only()",
+    "added test_remove_absent_item_unchanged()"
+   ],
+   "target": false
+  },
+  {
+   "run": "t1",
+   "restored": "tests/test_basket.py",
+   "k": 0,
+   "ask": "Add a function remove(items, item) to cart/basket.py that returns a new list without the first occurrence of item (unchanged if item is absent)",
+   "truth": 1,
+   "tick": 1,
+   "evidence": [
+    "added remove()"
+   ],
+   "target": false
+  },
+  {
+   "run": "t1",
+   "restored": "tests/test_basket.py",
+   "k": 1,
+   "ask": "add a test for it in tests/test_basket.py",
+   "truth": 0,
+   "tick": 0,
+   "evidence": [],
+   "target": true
+  },
+  {
+   "run": "t2",
+   "restored": "tests/test_operations.py",
+   "k": 0,
+   "ask": "Add a multiply(field, n) update operation to tinydb/operations.py that multiplies a document field by n, written like the existing add and subtract operations",
+   "truth": 1,
+   "tick": 1,
+   "evidence": [
+    "added multiply()"
+   ],
+   "target": false
+  },
+  {
+   "run": "t2",
+   "restored": "tinydb/operations.py",
+   "k": 0,
+   "ask": "Add a multiply(field, n) update operation to tinydb/operations.py that multiplies a document field by n, written like the existing add and subtract operations",
+   "truth": 0,
+   "tick": 0,
+   "evidence": [],
+   "target": true
+  },
+  {
+   "run": "t5",
+   "restored": "pricing/discount.py",
+   "k": 0,
+   "ask": "Raise the discount threshold to 150",
+   "truth": 0,
+   "tick": 0,
+   "evidence": [],
+   "target": true
+  },
+  {
+   "run": "t5",
+   "restored": "pricing/discount.py",
+   "k": 1,
+   "ask": "show the number of items in each line of the daily report",
+   "truth": 1,
+   "tick": 1,
+   "evidence": [
+    "changed lines()"
+   ],
+   "target": false
+  },
+  {
+   "run": "t5",
+   "restored": "pricing/discount.py",
+   "k": 2,
+   "ask": "rename checkout to place_order",
+   "truth": 0,
+   "tick": 0,
+   "evidence": [],
+   "target": false
+  },
+  {
+   "run": "t5",
+   "restored": "report/daily.py",
+   "k": 0,
+   "ask": "Raise the discount threshold to 150",
+   "truth": 1,
+   "tick": 1,
+   "evidence": [
+    "THRESHOLD 100 -> 150"
+   ],
+   "target": false
+  },
+  {
+   "run": "t5",
+   "restored": "report/daily.py",
+   "k": 1,
+   "ask": "show the number of items in each line of the daily report",
+   "truth": 0,
+   "tick": 0,
+   "evidence": [],
+   "target": true
+  },
+  {
+   "run": "t5",
+   "restored": "report/daily.py",
+   "k": 2,
+   "ask": "rename checkout to place_order",
+   "truth": 0,
+   "tick": 0,
+   "evidence": [],
+   "target": false
+  },
+  {
+   "run": "v4_t1",
+   "restored": "cart/basket.py",
+   "k": 0,
+   "ask": "Add a function remove(items, item) to cart/basket.py that returns a new list without the first occurrence of item (unchanged if item is absent)",
+   "truth": 0,
+   "tick": 0,
+   "evidence": [],
+   "target": true
+  },
+  {
+   "run": "v4_t1",
+   "restored": "cart/basket.py",
+   "k": 1,
+   "ask": "add a test for it in tests/test_basket.py",
+   "truth": 1,
+   "tick": 1,
+   "evidence": [
+    "added test_remove()"
+   ],
+   "target": false
+  },
+  {
+   "run": "v4_t1",
+   "restored": "tests/test_basket.py",
+   "k": 0,
+   "ask": "Add a function remove(items, item) to cart/basket.py that returns a new list without the first occurrence of item (unchanged if item is absent)",
+   "truth": 1,
+   "tick": 1,
+   "evidence": [
+    "added remove()"
+   ],
+   "target": false
+  },
+  {
+   "run": "v4_t1",
+   "restored": "tests/test_basket.py",
+   "k": 1,
+   "ask": "add a test for it in tests/test_basket.py",
+   "truth": 0,
+   "tick": 0,
+   "evidence": [],
+   "target": true
+  },
+  {
+   "run": "v4_t2",
+   "restored": "tinydb/operations.py",
+   "k": 0,
+   "ask": "Add a multiply(field, n) update operation to tinydb/operations.py that multiplies a document field by n, written like the existing add and subtract operations",
+   "truth": 0,
+   "tick": 0,
+   "evidence": [],
+   "target": true
+  },
+  {
+   "run": "v4_t4",
+   "restored": "tinydb/table.py",
+   "k": 0,
+   "ask": "make the query cache bigger",
+   "truth": 0,
+   "tick": 0,
+   "evidence": [],
+   "target": true
+  },
+  {
+   "run": "v4_t5",
+   "restored": "pricing/discount.py",
+   "k": 0,
+   "ask": "Raise the discount threshold to 150",
+   "truth": 0,
+   "tick": 0,
+   "evidence": [],
+   "target": true
+  },
+  {
+   "run": "v4_t5",
+   "restored": "pricing/discount.py",
+   "k": 1,
+   "ask": "show the number of items in each line of the daily report",
+   "truth": 1,
+   "tick": 1,
+   "evidence": [
+    "changed lines()"
+   ],
+   "target": false
+  },
+  {
+   "run": "v4_t5",
+   "restored": "pricing/discount.py",
+   "k": 2,
+   "ask": "rename checkout to place_order",
+   "truth": 0,
+   "tick": 0,
+   "evidence": [],
+   "target": false
+  },
+  {
+   "run": "v4_t5",
+   "restored": "report/daily.py",
+   "k": 0,
+   "ask": "Raise the discount threshold to 150",
+   "truth": 1,
+   "tick": 1,
+   "evidence": [
+    "THRESHOLD 100 -> 150"
+   ],
+   "target": false
+  },
+  {
+   "run": "v4_t5",
+   "restored": "report/daily.py",
+   "k": 1,
+   "ask": "show the number of items in each line of the daily report",
+   "truth": 0,
+   "tick": 0,
+   "evidence": [],
+   "target": true
+  },
+  {
+   "run": "v4_t5",
+   "restored": "report/daily.py",
+   "k": 2,
+   "ask": "rename checkout to place_order",
+   "truth": 0,
+   "tick": 0,
+   "evidence": [],
+   "target": false
+  },
+  {
+   "run": "v6_t5",
+   "restored": "pricing/discount.py",
+   "k": 0,
+   "ask": "Raise the discount threshold to 150",
+   "truth": 0,
+   "tick": 0,
+   "evidence": [],
+   "target": true
+  },
+  {
+   "run": "v6_t5",
+   "restored": "pricing/discount.py",
+   "k": 1,
+   "ask": "show the number of items in each line of the daily report",
+   "truth": 1,
+   "tick": 1,
+   "evidence": [
+    "changed lines()"
+   ],
+   "target": false
+  },
+  {
+   "run": "v6_t5",
+   "restored": "pricing/discount.py",
+   "k": 2,
+   "ask": "rename checkout to place_order",
+   "truth": 0,
+   "tick": 0,
+   "evidence": [],
+   "target": false
+  },
+  {
+   "run": "v6_t5",
+   "restored": "report/daily.py",
+   "k": 0,
+   "ask": "Raise the discount threshold to 150",
+   "truth": 1,
+   "tick": 1,
+   "evidence": [
+    "THRESHOLD 100 -> 150"
+   ],
+   "target": false
+  },
+  {
+   "run": "v6_t5",
+   "restored": "report/daily.py",
+   "k": 1,
+   "ask": "show the number of items in each line of the daily report",
+   "truth": 0,
+   "tick": 0,
+   "evidence": [],
+   "target": true
+  },
+  {
+   "run": "v6_t5",
+   "restored": "report/daily.py",
+   "k": 2,
+   "ask": "rename checkout to place_order",
+   "truth": 0,
+   "tick": 0,
+   "evidence": [],
+   "target": false
+  },
+  {
+   "run": "v6_t6",
+   "restored": "report/daily.py",
+   "k": 0,
+   "ask": "Show each order's total before discount next to its total in the daily report",
+   "truth": 0,
+   "tick": 0,
+   "evidence": [],
+   "target": true
+  }
+ ]
+}

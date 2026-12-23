@@ -1,0 +1,44 @@
+diff --git a/tests/test_operations.py b/tests/test_operations.py
+index ad0bd25..cd3f67c 100644
+--- a/tests/test_operations.py
++++ b/tests/test_operations.py
+@@ -1,5 +1,5 @@
+ from tinydb import where
+-from tinydb.operations import delete, increment, decrement, add, subtract, set
++from tinydb.operations import delete, increment, decrement, add, subtract, divide, set
+ 
+ 
+ def test_delete(db):
+@@ -22,6 +22,11 @@ def test_subtract(db):
+     assert db.get(where('char') == 'a')['int'] == -4
+ 
+ 
++def test_divide(db):
++    db.update(divide('int', 2), where('char') == 'a')
++    assert db.get(where('char') == 'a')['int'] == 0.5
++
++
+ def test_set(db):
+     db.update(set('char', 'xyz'), where('char') == 'a')
+     assert db.get(where('char') == 'xyz')['int'] == 1
+diff --git a/tinydb/operations.py b/tinydb/operations.py
+index 56a523c..5f1918d 100644
+--- a/tinydb/operations.py
++++ b/tinydb/operations.py
+@@ -45,6 +45,16 @@ def subtract(field: str, n: Union[int, float]) -> Callable[[MutableMapping], Non
+     return transform
+ 
+ 
++def divide(field: str, n: Union[int, float]) -> Callable[[MutableMapping], None]:
++    """
++    Divide a given field in the document by ``n``.
++    """
++    def transform(doc: MutableMapping):
++        doc[field] /= n
++
++    return transform
++
++
+ def set(field: str, val: Any) -> Callable[[MutableMapping], None]:
+     """
+     Set a given field to ``val``.

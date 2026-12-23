@@ -1,0 +1,66 @@
+{
+ "q1": {
+  "prompt": "Make _check_border in qrcode/main.py also reject borders larger than 100 with a ValueError, and add a test for it in qrcode/tests/test_qrcode.py",
+  "total_cost_usd": 0.013389350000000003,
+  "num_turns": 9,
+  "subtype": "success",
+  "_wall_s": 26.3,
+  "_exit": 0
+ },
+ "q2": {
+  "prompt": "Add a clear() method to BitBuffer in qrcode/util.py that empties the buffer and sets its length back to 0, and add a test for it in qrcode/tests/test_qrcode.py",
+  "total_cost_usd": 0.011623300000000001,
+  "num_turns": 11,
+  "subtype": "success",
+  "_wall_s": 27.6,
+  "_exit": 0
+ },
+ "q3": {
+  "prompt": "Make optimal_data_chunks in qrcode/util.py treat a minimum below 1 as 1, and say so in its docstring",
+  "total_cost_usd": 0.01135995,
+  "num_turns": 11,
+  "subtype": "success",
+  "_wall_s": 24.9,
+  "_exit": 0
+ },
+ "s5": {
+  "prompt": "Make apply_discount give the discount to orders of exactly THRESHOLD too, and add a test for that boundary in tests/test_basket.py",
+  "total_cost_usd": 0.010469340000000002,
+  "num_turns": 11,
+  "subtype": "success",
+  "_wall_s": 25.4,
+  "_exit": 0
+ },
+ "s6": {
+  "prompt": "Make total() in cart/basket.py skip items that have no price instead of raising KeyError, and add a test for it in tests/test_basket.py",
+  "total_cost_usd": 0.011492080000000002,
+  "num_turns": 12,
+  "subtype": "success",
+  "_wall_s": 26.4,
+  "_exit": 0
+ },
+ "t15": {
+  "prompt": "Make increment(field) in tinydb/operations.py start a missing field at 0 instead of raising KeyError, and add a test for it in tests/test_operations.py",
+  "total_cost_usd": 0.01004806,
+  "num_turns": 8,
+  "subtype": "success",
+  "_wall_s": 21.7,
+  "_exit": 0
+ },
+ "t16": {
+  "prompt": "Add a decrement_floor(field) operation to tinydb/operations.py that subtracts 1 but never goes below 0, and add a test for it in tests/test_operations.py",
+  "total_cost_usd": 0.013313880000000002,
+  "num_turns": 12,
+  "subtype": "success",
+  "_wall_s": 27.2,
+  "_exit": 0
+ },
+ "t17": {
+  "prompt": "Make decrement(field) in tinydb/operations.py raise ValueError when the field is not a number",
+  "total_cost_usd": 0.011382600000000001,
+  "num_turns": 9,
+  "subtype": "success",
+  "_wall_s": 26.1,
+  "_exit": 0
+ }
+}

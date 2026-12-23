@@ -1,0 +1,30 @@
+diff --git a/cart/basket.py b/cart/basket.py
+index a394bbf..2b726b4 100644
+--- a/cart/basket.py
++++ b/cart/basket.py
+@@ -10,3 +10,8 @@ def total(items):
+ 
+ def checkout(items):
+     return {"total": total(items), "count": len(items)}
++
++
++def clear(items):
++    """Empty the basket; returns a new empty list."""
++    return []
+diff --git a/tests/test_basket.py b/tests/test_basket.py
+index a3e39bb..cdd9004 100644
+--- a/tests/test_basket.py
++++ b/tests/test_basket.py
+@@ -1,5 +1,11 @@
+-from cart.basket import total
++from cart.basket import clear, total
+ 
+ 
+ def test_total():
+     assert total(["tea", "cup"]) == 12
++
++
++def test_clear():
++    items = ["tea", "cup"]
++    assert clear(items) == []
++    assert items == ["tea", "cup"]

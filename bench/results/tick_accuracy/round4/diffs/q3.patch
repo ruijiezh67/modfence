@@ -1,0 +1,14 @@
+diff --git a/qrcode/util.py b/qrcode/util.py
+index 2681423..570a6a9 100644
+--- a/qrcode/util.py
++++ b/qrcode/util.py
+@@ -361,7 +361,9 @@ def optimal_data_chunks(data, minimum=4):
+     An iterator returning QRData chunks optimized to the data content.
+ 
+     :param minimum: The minimum number of bytes in a row to split as a chunk.
++        Values below 1 are treated as 1.
+     """
++    minimum = max(minimum, 1)
+     data = to_bytestring(data)
+     num_pattern = rb"\d"
+     alpha_pattern = b"[" + re.escape(ALPHA_NUM) + b"]"

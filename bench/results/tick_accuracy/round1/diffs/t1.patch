@@ -1,0 +1,44 @@
+diff --git a/cart/basket.py b/cart/basket.py
+index a394bbf..1360bc0 100644
+--- a/cart/basket.py
++++ b/cart/basket.py
+@@ -10,3 +10,14 @@ def total(items):
+ 
+ def checkout(items):
+     return {"total": total(items), "count": len(items)}
++
++
++def remove(items, item):
++    """Return a new list without the first occurrence of item.
++
++    If item is absent, the returned list is an unchanged copy.
++    """
++    result = list(items)
++    if item in result:
++        result.remove(item)
++    return result
+diff --git a/tests/test_basket.py b/tests/test_basket.py
+index a3e39bb..86b1fcd 100644
+--- a/tests/test_basket.py
++++ b/tests/test_basket.py
+@@ -1,5 +1,19 @@
+-from cart.basket import total
++from cart.basket import remove, total
+ 
+ 
+ def test_total():
+     assert total(["tea", "cup"]) == 12
++
++
++def test_remove_first_occurrence_only():
++    items = ["tea", "cup", "tea"]
++    result = remove(items, "tea")
++    assert result == ["cup", "tea"]
++    assert items == ["tea", "cup", "tea"]
++
++
++def test_remove_absent_item_unchanged():
++    items = ["tea", "cup"]
++    result = remove(items, "pen")
++    assert result == ["tea", "cup"]
++    assert result is not items

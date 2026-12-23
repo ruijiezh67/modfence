@@ -1,0 +1,11 @@
+diff --git a/storage/cache.py b/storage/cache.py
+index 2e5ec34..7ae6c6f 100644
+--- a/storage/cache.py
++++ b/storage/cache.py
+@@ -3,5 +3,5 @@ PRICES = {"tea": 4, "pot": 30, "cup": 8}
+ TTL = 600
+ 
+ 
+-def get_price(item):
++def price_of(item):
+     return PRICES[item]

@@ -1,0 +1,102 @@
+{
+ "round1": {
+  "asks": 17,
+  "evidence_false": [
+   0,
+   3
+  ],
+  "evidence_missed": [
+   0,
+   14
+  ],
+  "self_false": [
+   0,
+   3
+  ],
+  "self_missed": [
+   1,
+   14
+  ],
+  "self_no_claim": 0
+ },
+ "round2": {
+  "asks": 16,
+  "evidence_false": [
+   0,
+   3
+  ],
+  "evidence_missed": [
+   0,
+   13
+  ],
+  "self_false": [
+   2,
+   3
+  ],
+  "self_missed": [
+   2,
+   9
+  ],
+  "self_no_claim": 4
+ },
+ "round3": {
+  "asks": 15,
+  "evidence_false": [
+   1,
+   5
+  ],
+  "evidence_missed": [
+   1,
+   10
+  ],
+  "self_false": [
+   3,
+   4
+  ],
+  "self_missed": [
+   3,
+   7
+  ],
+  "self_no_claim": 4
+ },
+ "ablation_restored": {
+  "asks": 14,
+  "evidence_false": [
+   0,
+   14
+  ],
+  "evidence_missed": [
+   0,
+   0
+  ],
+  "self_false": [
+   13,
+   14
+  ],
+  "self_missed": [
+   0,
+   0
+  ],
+  "self_no_claim": 0
+ },
+ "all_rounds": {
+  "asks": 48,
+  "evidence_false": [
+   1,
+   11
+  ],
+  "evidence_missed": [
+   1,
+   37
+  ],
+  "self_false": [
+   5,
+   10
+  ],
+  "self_missed": [
+   6,
+   30
+  ],
+  "self_no_claim": 8
+ }
+}

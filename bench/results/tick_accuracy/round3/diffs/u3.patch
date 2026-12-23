@@ -1,0 +1,12 @@
+diff --git a/storage/cache.py b/storage/cache.py
+index 2e5ec34..702656b 100644
+--- a/storage/cache.py
++++ b/storage/cache.py
+@@ -1,5 +1,7 @@
+ """A price cache in memory."""
+ PRICES = {"tea": 4, "pot": 30, "cup": 8}
++# Bundle price for one tea + one pot together.
++BUNDLES = {frozenset({"tea", "pot"}): 30}
+ TTL = 600
+ 
+ 

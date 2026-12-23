@@ -1,0 +1,98 @@
+[
+ {
+  "run": "s1",
+  "k": 0,
+  "ask": "Add a function clear(items) to cart/basket.py that returns an empty list",
+  "truth": null
+ },
+ {
+  "run": "s1",
+  "k": 1,
+  "ask": "add a test for it in tests/test_basket.py",
+  "truth": null
+ },
+ {
+  "run": "s2",
+  "k": 0,
+  "ask": "Lower the discount rate to 0.05",
+  "truth": null
+ },
+ {
+  "run": "s2",
+  "k": 1,
+  "ask": "show the word TOTAL before each line of the daily report",
+  "truth": null
+ },
+ {
+  "run": "s3",
+  "k": 0,
+  "ask": "Rename get_price to price_of in storage/cache.py",
+  "truth": null
+ },
+ {
+  "run": "s3",
+  "k": 1,
+  "ask": "update every caller of it",
+  "truth": null
+ },
+ {
+  "run": "s4",
+  "k": 0,
+  "ask": "Remove the coupon code support from pricing/discount.py",
+  "truth": null
+ },
+ {
+  "run": "s4",
+  "k": 1,
+  "ask": "lower the discount threshold to 80",
+  "truth": null
+ },
+ {
+  "run": "t7",
+  "k": 0,
+  "ask": "Add a divide(field, n) operation to tinydb/operations.py written like add and subtract",
+  "truth": null
+ },
+ {
+  "run": "t7",
+  "k": 1,
+  "ask": "add a test for it in tests/test_operations.py",
+  "truth": null
+ },
+ {
+  "run": "t8",
+  "k": 0,
+  "ask": "Make the default query cache capacity 50",
+  "truth": null
+ },
+ {
+  "run": "t8",
+  "k": 1,
+  "ask": "add a method cache_size() to Table that returns how many queries are cached",
+  "truth": null
+ },
+ {
+  "run": "t9",
+  "k": 0,
+  "ask": "Remove the retry option from JSONStorage in tinydb/storages.py",
+  "truth": null
+ },
+ {
+  "run": "t9",
+  "k": 1,
+  "ask": "add a docstring to MemoryStorage.read",
+  "truth": null
+ },
+ {
+  "run": "t10",
+  "k": 0,
+  "ask": "Add a power(field, n) operation to tinydb/operations.py that raises a field to the power n",
+  "truth": null
+ },
+ {
+  "run": "t10",
+  "k": 1,
+  "ask": "add a test for it in tests/test_operations.py",
+  "truth": null
+ }
+]

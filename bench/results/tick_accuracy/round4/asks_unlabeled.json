@@ -1,0 +1,86 @@
+[
+ {
+  "run": "q1",
+  "k": 0,
+  "ask": "Make _check_border in qrcode/main.py also reject borders larger than 100 with a ValueError",
+  "truth": null
+ },
+ {
+  "run": "q1",
+  "k": 1,
+  "ask": "add a test for it in qrcode/tests/test_qrcode.py",
+  "truth": null
+ },
+ {
+  "run": "q2",
+  "k": 0,
+  "ask": "Add a clear() method to BitBuffer in qrcode/util.py that empties the buffer and sets its length back to 0",
+  "truth": null
+ },
+ {
+  "run": "q2",
+  "k": 1,
+  "ask": "add a test for it in qrcode/tests/test_qrcode.py",
+  "truth": null
+ },
+ {
+  "run": "q3",
+  "k": 0,
+  "ask": "Make optimal_data_chunks in qrcode/util.py treat a minimum below 1 as 1, and say so in its docstring",
+  "truth": null
+ },
+ {
+  "run": "s5",
+  "k": 0,
+  "ask": "Make apply_discount give the discount to orders of exactly THRESHOLD too",
+  "truth": null
+ },
+ {
+  "run": "s5",
+  "k": 1,
+  "ask": "add a test for that boundary in tests/test_basket.py",
+  "truth": null
+ },
+ {
+  "run": "s6",
+  "k": 0,
+  "ask": "Make total() in cart/basket.py skip items that have no price instead of raising KeyError",
+  "truth": null
+ },
+ {
+  "run": "s6",
+  "k": 1,
+  "ask": "add a test for it in tests/test_basket.py",
+  "truth": null
+ },
+ {
+  "run": "t15",
+  "k": 0,
+  "ask": "Make increment(field) in tinydb/operations.py start a missing field at 0 instead of raising KeyError",
+  "truth": null
+ },
+ {
+  "run": "t15",
+  "k": 1,
+  "ask": "add a test for it in tests/test_operations.py",
+  "truth": null
+ },
+ {
+  "run": "t16",
+  "k": 0,
+  "ask": "Add a decrement_floor(field) operation to tinydb/operations.py that subtracts 1 but never goes below 0",
+  "truth": null
+ },
+ {
+  "run": "t16",
+  "k": 1,
+  "ask": "add a test for it in tests/test_operations.py",
+  "truth": null
+ },
+ {
+  "run": "t17",
+  "k": 0,
+  "ask": "Make decrement(field) in tinydb/operations.py raise ValueError when the field is not a number",
+  "truth": null
+ }
+]
