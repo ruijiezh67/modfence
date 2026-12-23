@@ -1,0 +1,33 @@
+diff --git a/tinydb/table.py b/tinydb/table.py
+index a4130f3..1e4fa27 100644
+--- a/tinydb/table.py
++++ b/tinydb/table.py
+@@ -250,6 +250,8 @@ class Table:
+         """
+         Search for all documents matching a 'where' cond.
+ 
++        The results are sorted by document ID.
++
+         Note: a repeated search with the same ``cond`` is served from an
+         internal cache. The returned list is a fresh copy, but its
+         documents are the same objects held by the cache -- treat them as
+@@ -266,12 +268,15 @@ class Table:
+         if cached_results is not None:
+             return cached_results[:]
+ 
+-        # Perform the search by applying the query to all documents.
+-        # Then, only if the document matches the query, convert it
+-        # to the document class and document ID class.
++        # Perform the search by applying the query to all documents, in
++        # document ID order. Then, only if the document matches the query,
++        # convert it to the document class and document ID class.
+         docs = [
+             self.document_class(doc, self.document_id_class(doc_id))
+-            for doc_id, doc in self._read_table().items()
++            for doc_id, doc in sorted(
++                self._read_table().items(),
++                key=lambda item: self.document_id_class(item[0])
++            )
+             if cond(doc)
+         ]
+ 

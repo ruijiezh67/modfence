@@ -1,0 +1,39 @@
+diff --git a/qrcode/main.py b/qrcode/main.py
+index 9ff86a0..eaea17d 100644
+--- a/qrcode/main.py
++++ b/qrcode/main.py
+@@ -278,7 +278,7 @@ class QRCode(Generic[GenericImage]):
+         out.write("\x1b[1;47m" + (" " * (modcount * 2 + 4)) + "\x1b[0m\n")
+         out.flush()
+ 
+-    def print_ascii(self, out=None, tty=False, invert=False):
++    def print_ascii(self, out=None, tty=False, invert=True):
+         """
+         Output the QR Code using ASCII characters.
+ 
+diff --git a/qrcode/tests/test_qrcode.py b/qrcode/tests/test_qrcode.py
+index a3f03b7..4ca3823 100644
+--- a/qrcode/tests/test_qrcode.py
++++ b/qrcode/tests/test_qrcode.py
+@@ -252,12 +252,20 @@ def test_print_ascii_stdout():
+ def test_print_ascii():
+     qr = qrcode.QRCode(border=0)
+     f = io.StringIO()
+-    qr.print_ascii(out=f)
++    qr.print_ascii(out=f, invert=False)
+     printed = f.getvalue()
+     f.close()
+     expected = "\u2588\u2580\u2580\u2580\u2580\u2580\u2588"
+     assert printed[: len(expected)] == expected
+ 
++    # invert=True is now the default: dark modules print as blank space
++    f = io.StringIO()
++    qr.print_ascii(out=f)
++    printed = f.getvalue()
++    f.close()
++    expected = "\xa0\u2584\u2584\u2584\u2584\u2584\xa0"
++    assert printed[: len(expected)] == expected
++
+     f = io.StringIO()
+     f.isatty = lambda: True
+     qr.print_ascii(out=f, tty=True)

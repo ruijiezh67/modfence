@@ -1,0 +1,24 @@
+diff --git a/tinydb/table.py b/tinydb/table.py
+index a4130f3..8accd68 100644
+--- a/tinydb/table.py
++++ b/tinydb/table.py
+@@ -257,7 +257,7 @@ class Table:
+         what a later identical search returns.
+ 
+         :param cond: the condition to check against
+-        :returns: list of matching documents
++        :returns: list of matching documents, sorted by document ID
+         """
+ 
+         # First, we check the query cache to see if it has results for this
+@@ -275,6 +275,10 @@ class Table:
+             if cond(doc)
+         ]
+ 
++        # Return the results sorted by document ID. Sorting happens before
++        # the results are cached, so cache hits are sorted too.
++        docs.sort(key=lambda doc: doc.doc_id)
++
+         # Only cache cacheable queries.
+         #
+         # This weird `getattr` dance is needed to make MyPy happy as

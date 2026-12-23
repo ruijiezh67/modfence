@@ -1,0 +1,32 @@
+diff --git a/qrcode/main.py b/qrcode/main.py
+index 9ff86a0..f5ade5a 100644
+--- a/qrcode/main.py
++++ b/qrcode/main.py
+@@ -278,12 +278,12 @@ class QRCode(Generic[GenericImage]):
+         out.write("\x1b[1;47m" + (" " * (modcount * 2 + 4)) + "\x1b[0m\n")
+         out.flush()
+ 
+-    def print_ascii(self, out=None, tty=False, invert=False):
++    def print_ascii(self, out=None, tty=False, invert=True):
+         """
+         Output the QR Code using ASCII characters.
+ 
+         :param tty: use fixed TTY color codes (forces invert=True)
+-        :param invert: invert the ASCII characters (solid <-> transparent)
++        :param invert: invert the ASCII characters (solid <-> transparent); defaults to True
+         """
+         if out is None:
+             out = sys.stdout
+diff --git a/qrcode/tests/test_qrcode.py b/qrcode/tests/test_qrcode.py
+index a3f03b7..4bcfe10 100644
+--- a/qrcode/tests/test_qrcode.py
++++ b/qrcode/tests/test_qrcode.py
+@@ -255,7 +255,7 @@ def test_print_ascii():
+     qr.print_ascii(out=f)
+     printed = f.getvalue()
+     f.close()
+-    expected = "\u2588\u2580\u2580\u2580\u2580\u2580\u2588"
++    expected = "\xa0\u2584\u2584\u2584\u2584\u2584\xa0"
+     assert printed[: len(expected)] == expected
+ 
+     f = io.StringIO()
