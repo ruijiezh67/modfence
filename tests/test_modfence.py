@@ -1816,6 +1816,33 @@ class ObjectiveTest(unittest.TestCase):
         o = objective.check(d, "remove the purge_tables method from DB.tables", ["db.py"], [], False)
         self.assertEqual(o["asks"][0]["evidence"], [], "a comment is no change to the code")
 
+    def test_a_whole_file_test_steps_and_no_tests_ran(self):
+        # mutation run r9 (2026-12-23): these branches of check() were never pinned
+        from modfence import objective
+        d = tempfile.mkdtemp(prefix="modfence-obj-")
+        _dirs.append(d)
+        write(os.path.join(d, "cache.py"), "TTL = 600\n")
+        write(os.path.join(d, "README.md"), "# Shop\n")
+        for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
+            subprocess.run(["git", *args], cwd=d, capture_output=True)
+        write(os.path.join(d, "README.md"), "# Shop\n\nA small shop.\n")
+        o = objective.check(d, "update the readme intro", ["README.md"], [], False)
+        self.assertEqual((o["asks"][0]["done"], o["asks"][0]["evidence"]), (True, ["changed README.md"]), "a file with no functions")
+        self.assertEqual(o["outcome"], "Changed README.md.")
+        run = [{"text": "Run the tests", "status": "completed"}]
+        self.assertTrue(objective.check(d, "update the readme intro", ["README.md"], run, False)["outcome"].endswith("No tests ran."))
+        self.assertNotIn("No tests ran", objective.check(d, "update the readme intro", ["README.md"], [], False)["outcome"],
+                         "no step said tests ran: nothing to contradict")
+        o = objective.check(d, "update the readme intro", ["README.md"], run, "passed")
+        self.assertNotIn("No tests ran", o["outcome"])
+        self.assertIs(o["steps"][0]["proof"], True, "a test run that passed after the last edit proves the step")
+        self.assertIs(objective.check(d, "update the readme intro", ["README.md"], run, False)["steps"][0]["proof"], False)
+        extra = [{"text": "Write tests for the readme", "status": "completed"}]
+        self.assertIsNone(objective.check(d, "update the readme intro", ["README.md"], extra, False)["steps"][0]["serves"],
+                          "tests nobody asked for are the agent's additions")
+        self.assertEqual(objective.check(d, "update the readme intro and add tests for it", ["README.md"], extra, False)
+                         ["steps"][0]["serves"], 1, "asked for: they serve the ask that wants tests")
+
     def test_a_new_or_removed_constant_is_worded_plainly(self):
         from modfence import objective
         d = tempfile.mkdtemp(prefix="modfence-obj-")

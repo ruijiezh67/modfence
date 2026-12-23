@@ -253,7 +253,8 @@ def check(root, prompt, edited, steps, ran_tests, read=()):
             continue
         w = _words(s["text"])
         is_test = bool(TESTING.search(s["text"]))
-        serves = None if is_test and not asked_tests else next((i for i, t in enumerate(items) if w & _words(t)), None)
+        pool = [i for i, t in enumerate(items) if TESTING.search(t)] if is_test else range(len(items))  # a test step serves the ask that wants tests
+        serves = None if is_test and not asked_tests else next((i for i in pool if w & _words(items[i])), None)
         if s["status"] != "completed":
             proof = None
         elif is_test and re.search(r"(?i)\b(run|pass|verify)\w*", s["text"]):
