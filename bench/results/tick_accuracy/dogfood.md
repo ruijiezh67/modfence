@@ -37,3 +37,11 @@ asking) when no value is open, and (b) pick a place (module) that is wrong?
 
 Caveats: one person, one project whose work in this window was mostly research and evaluation, so few code tasks;
 labels by one AI labeler; today's rules applied to old prompts.
+
+## Recomputed with the current rules (2026-12-23, after cecf57a, 9263970, 4e96d04, 90b8eda)
+
+The log now holds 54 followed prompts. With editor tags stripped, 11 are the person's tasks (was 5: the editor's
+context had hidden some). "A value is left open" flags: 0 of 11 (all were comparatives about quality or no value at all);
+the first 7 prompts were seen while the rules were revised (in-sample), the last 4 came after (out of sample, 0 flags).
+One more case found: an answer to the agent's question card, delivered after a restart as "Answering your earlier
+question ...", counted as a new task and re-picked the place; fixed in 90b8eda.
