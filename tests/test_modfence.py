@@ -2052,6 +2052,27 @@ class SteerTest(unittest.TestCase):
 
 
 class TwoConversationsTest(unittest.TestCase):
+    def test_an_overlap_lasts_while_uncommitted_even_between_turns(self):
+        # overlap_e2e (2026-12-23): two real sessions changed cart/basket.py and modfence listed nothing, because a
+        # conversation between turns ("stopped") was not drawn; conversations take turns, so that was nearly always
+        from modfence import activity, jit, mind, story
+        d = project()
+        write(os.path.join(d, "MODULES.md"), "# Modules\n\n## core\nValues.\n- app/core/\n\n## api\n- app/api/\n")
+        git = lambda *a: subprocess.run(["git", "-C", d, "-c", "user.name=t", "-c", "user.email=t@t", *a], capture_output=True)
+        git("init", "-q"), git("add", "-A"), git("commit", "-qm", "base")
+        for sid, task in (("one", "handle should log the value"), ("two", "handle should cap the value")):
+            with contextlib.redirect_stdout(io.StringIO()):
+                jit.hook(json.dumps({"cwd": d, "session_id": sid, "prompt": task}))
+            activity.append(*activity.record({"session_id": sid, "cwd": d, "tool_name": "Edit",
+                                              "tool_input": {"file_path": os.path.join(d, "app/api/handlers.py")}}))
+        write(os.path.join(d, "app/api/handlers.py"), "def handle(x):\n    return x\n")
+        story.add(d, "stop", "one", words="done")  # conversation one is between turns
+        t = time.time() + 6
+        self.assertEqual(mind.build(d, now=t)["overlap"], [{"path": "app/api/handlers.py", "sessions": ["one", "two"]}],
+                         "between turns still counts: the work is uncommitted")
+        git("add", "-A"), git("commit", "-qm", "merged")
+        self.assertEqual(mind.build(d, now=t + 6)["overlap"], [], "committed: the overlap is over")
+
     def test_two_conversations_are_two_trees_of_modules(self):
         from modfence import activity, jit, mind
         d = project()

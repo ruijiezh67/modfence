@@ -55,8 +55,7 @@ def main(argv=None):
         import json
         from . import mind
         root = os.path.abspath(argv[3] if len(argv) > 3 else ".")
-        mine = next((t for t in mind.build(root).get("trees") or [] if t.get("session") == argv[2]), {})
-        print(json.dumps(mine.get("overlap") or []))
+        print(json.dumps([o["path"] for o in mind.build(root).get("overlap") or [] if argv[2] in o["sessions"]]))
         return 0
     if argv[:2] == ["modules", "--propose"]:  # a first map with no page: about 7 modules from one small model call, else by folders
         return propose(os.path.abspath(argv[2] if len(argv) > 2 else "."))

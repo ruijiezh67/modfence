@@ -18,6 +18,15 @@ TOGETHER_S = 900  # s: another conversation active this recently is drawn beside
 _numstat = {}     # root -> (time slot, {path: (plus, minus)})
 
 
+def _in_git(root):
+    d = os.path.abspath(root)
+    while not os.path.exists(os.path.join(d, ".git")):  # a folder, or a file in a worktree
+        if os.path.dirname(d) == d:
+            return False
+        d = os.path.dirname(d)
+    return True
+
+
 def _changed_lines(root, now):
     """{path: (added, removed)} against HEAD, untracked files counted whole; asked of git once per 3 s."""
     slot = int(now // 3)
@@ -193,12 +202,16 @@ def build(root, now=None, active=True):
     for t in trees:
         for b in t["branches"]:
             seen[b["id"]] = seen.get(b["id"], 0) + 1
-    edits = {}  # files changed by each conversation drawn now, since its task: two of them on one file is an overlap
-    for t in trees:
-        start = (t["task"] or {}).get("at", 0) - 1
+    # files still changed against HEAD that two conversations changed since their own latest task, whether or not a
+    # conversation is mid-turn: they take turns, so "both working now" almost never held (overlap_e2e, 2026-12-23).
+    # A commit takes the file out of `lines`, and the overlap ends there.
+    edits, git = {}, _in_git(root)  # outside git there is no HEAD to compare with: every edit counts
+    for sid in sessions:
+        start = max((e["at"] for e in evs if e["kind"] == "task" and e.get("session") == sid and goals.is_goal(e.get("text"))),
+                    default=0) - 1
         for a in acts:
-            if a.get("session") == t["session"] and t["session"] and a.get("op") == "edit" and a.get("path") and a["t"] >= start:
-                edits.setdefault(a["path"], set()).add(t["session"])
+            if a.get("session") == sid and a.get("op") == "edit" and a.get("path") and (a["path"] in lines or not git) and a["t"] >= start:
+                edits.setdefault(a["path"], set()).add(sid)
     overlap = [{"path": p, "sessions": sorted(ss)} for p, ss in sorted(edits.items()) if len(ss) > 1]
     for t in trees:  # on each tree: the files another conversation drawn now also changed (no tool warns before a merge)
         t["overlap"] = [o["path"] for o in overlap if t["session"] in o["sessions"]]
