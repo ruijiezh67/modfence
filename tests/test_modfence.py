@@ -1515,7 +1515,8 @@ class MindTest(unittest.TestCase):
         edit = lambda: subprocess.run([sys.executable, "-S", cli, "guard"], capture_output=True, text=True, cwd=self.d, env=env, input=json.dumps(
             {"session_id": sid, "cwd": self.d, "tool_name": "Edit", "tool_use_id": "e%f" % time.time(),
              "tool_input": {"file_path": os.path.join(self.d, "app/api/handlers.py")}}))
-        elsewhere = os.path.join(tempfile.mkdtemp(), "notes.py")
+        _dirs.append(tempfile.mkdtemp(prefix="modfence-else-"))
+        elsewhere = os.path.join(_dirs[-1], "notes.py")
         p = subprocess.run([sys.executable, "-S", cli, "guard"], capture_output=True, text=True, cwd=self.d, env=env, input=json.dumps(
             {"session_id": sid, "cwd": self.d, "tool_name": "Write", "tool_input": {"file_path": elsewhere}}))
         self.assertEqual((p.returncode, p.stdout), (0, ""), "a file outside the project is no part of it: a picked place lets it through")
