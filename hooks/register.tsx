@@ -8,9 +8,11 @@ import type { Place, Question } from '../types'
 const EDITS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
 const place = atom({ plugin: 'modfence', key: 'place' } as const, null, { shape: 'place-2' })  // place-2: + overlap
 
-// the Python core, as the classic hooks run it (python on PATH; -S skips site packages for a faster start)
-function py($: any, args: string[], stdin?: string) {
-  return $.process.run(['python', '-S', `${$.plugin.root}/plugin/cli.py`, ...args], { stdin, timeoutMs: 20000 })
+// the Python core, as the classic hooks run it (python on PATH; -S skips site packages for a faster start), with the
+// variables a hook gets: CLAUDE_CODE_SESSION_ATTENDED among them, so the core knows when nobody can be asked
+async function py($: any, args: string[], stdin?: string) {
+  return $.process.run(['python', '-S', `${$.plugin.root}/plugin/cli.py`, ...args],
+    { stdin, timeoutMs: 20000, env: await $.process.hookEnv() })
 }
 
 // the folder holding .modfence/, at or above the session's directory
@@ -103,9 +105,9 @@ export const register: Register = on => {
     if (!module || !root) return { text: 'Usage: /modfence-undo <module>, in a project modfence follows.', isTextDisplayOnly: true }
     const r = await py($, ['undo', '--module', module, root])
     const out = JSON.parse(r.stdout || '{"paths": []}')
-    if (!out.paths?.length) return { text: `modfence: nothing to undo in ${module}.`, isTextDisplayOnly: true }
+    if (!out.paths?.length) return { text: `Nothing to undo in ${module}.`, isTextDisplayOnly: true }
     return {
-      text: `modfence: put back ${out.paths.join(', ')}.`,
+      text: `Put back ${out.paths.join(', ')}.`,  // Claude Code names the plugin before it
       context: [`modfence: the user undid your edits in ${module} (${out.paths.join(', ')}); those files are closed to you until they name them.`],
     }
   })

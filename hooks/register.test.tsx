@@ -23,6 +23,7 @@ test('an edit that raises no question goes on untouched', async ($, on) => {
   const ran: string[][] = []
   on('session.id', () => ({ value: 's1' }))
   on('session.cwd', () => ({ value: '/p' }))
+  on('process.hookEnv', () => ({ value: { CLAUDE_CODE_SESSION_ATTENDED: '1' } }))
   on('process.run', (_, e: any) => {
     ran.push(e.argv)
     return { value: { exitCode: 0, stdout: '{}', stderr: '' } as any }
@@ -37,6 +38,7 @@ test('a crossing is asked in the card and the answer is written back', async ($,
   const ran: string[][] = []
   on('session.id', () => ({ value: 's1' }))
   on('session.cwd', () => ({ value: '/p' }))
+  on('process.hookEnv', () => ({ value: { CLAUDE_CODE_SESSION_ATTENDED: '1' } }))
   const q = { id: 'cross-api-1', ask: 'May I change api? I started in core.', options: ['Yes, change api', 'No, stay in core', 'Tell me why first'], module: 'api', root: '/p' }
   on('process.run', (_, e: any) => {
     ran.push(e.argv)
