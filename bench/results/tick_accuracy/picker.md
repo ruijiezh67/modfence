@@ -38,3 +38,9 @@ the research-prompt picks.
 modules of the non-test files the run's final diff changed, plus modules of files the prompt names (rule written before
 scoring). First pick right **16/16**, whole pick inside the label 16/16. Caveat: 15 of the 16 name a file (the easy
 case the named-file rule serves); s5 names only a function (apply_discount) and was right too.
+
+## Round 11 (2026-12-23, out of sample, plugin 207c56a)
+
+12 everyday tasks in four projects (11 name a file, z5 names none): the picked module(s) held every non-test file the
+agent changed in 12/12 (z5 picked plugins and renderers, edited plugins; z6 picked core and inline-parser, edited
+core). Truth here = the module whose paths hold the changed file, read from the diff.
