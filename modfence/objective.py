@@ -33,8 +33,9 @@ def _words(text):
 
 
 SUBORDINATE = re.compile(r"(?i)^\W*(when|whenever|if|because|since|unless|where|while|so that|otherwise)\b")
-KEEP_AS_IS = re.compile(r"(?i)^\W*(make sure|ensure|be sure)?\s*(you\s+|it\s+)?(don'?t|do not|never)\b|^\W*(also\s+)?keep\b.*\b(unchanged|"
-                        r"the same|intact|as (it|they) (is|are))\b|\b(must|should|has to|have to)\s+(stay|remain)\b|\bexactly as (it|they) (do|does|did)\b"
+KEEP_AS_IS = re.compile(r"(?i)^\W*(make sure|ensure|be sure)?\s*(you\s+|it\s+)?(don'?t|do not|never)\b|^\W*(also\s+)?keep\b[^,.;]{0,60}\b(unchanged|"
+                        r"the same|intact|as (it|they) (is|are))(\s+\w+){0,2}\s*([,.;!]|$)|\b(left|leave)\b.{0,40}\balone\b|\bstays?\b.{0,20}\b(the same|unchanged)\b"
+                        r"|\bkeeps? working\b|\bnothing (else )?changes\b|\b(like|as) (today|now|before)\s*([,.;!]|$)|\b(must|should|does|do|will)\s*(not|n't)\s+change\b|\b(must|should|has to|have to)\s+(stay|remain)\b|\bexactly as (it|they) (do|does|did)\b"
                         r"|\b(don'?t|do not|never)\s+touch\b|\bleave\b.{0,40}\balone\b|^\W*only (change|edit|touch)\b"  # round 22 w10
                         r"|\b(must|should|has to|have to)\s+(still|keep)\b|\bkeep(s)? passing\b|\bexactly as (it|they) (is|are)\b"
                         r"|^\W*nothing else\b")  # round 23: "must still raise", "the existing test has to keep passing"
@@ -42,7 +43,7 @@ ERROR_LINE = re.compile(r"^\W*(File \"[^\"]+\", line \d+|Traceback \(most recent
 COURTESY = re.compile(r"(?i)^\W*(thanks?|thank you|thx|cheers|ty)\b[\w\s,!.]{0,20}$")
 
 
-REFERENCE = re.compile(r"(?i)\b(next to|like|similar to|same as|as in|after|before|beside|from|with|using|via|calls?|calling|"
+REFERENCE = re.compile(r"(?i)\s\(\s*[\w.]+(\(\))?\s*\)|\b(next to|like|similar to|same as|the same|as in|after|before|beside|from|with|using|via|calls?|calling|"
                        r"called|marked with)\s+(the\s+|an?\s+)?[\w.]+\(?[^\s,.;]*|\bas\s+(?=[\w.]+\()[\w.]+\(\)?"
                        r"|\b(e\.g\.|for example|so (that )?I can (write|call|do))\s.*$"
                        r"|\((?:[^()]|\([^()]*\))*\b(can|should|must|stays?|as is|unchanged)\b(?:[^()]|\([^()]*\))*\)")
@@ -56,6 +57,9 @@ def named_in(text):
 
 
 SHIELD, SHIELD_AND = "\x00", "\x01"
+LEAD_IN = re.compile(r"(?i)^\W*(oh,?\s+)?(and\s+)?(one more thing|also|btw|by the way|p\.?s\.?)\s*[:,\-\u2013\u2014]\s*")
+CONTEXT = re.compile(r"(?i)^\W*(i'?m|i am|we'?re|we are|we have|we got|we keep|our|my|currently|right now|at the moment)\b")
+REQUEST = re.compile(r"(?i)\b(could you|can you|would you|please|pls|i'?d like|i want|i need|we need|make|add|need|should|let'?s)\b")
 
 
 def _shield(sentence):
@@ -92,8 +96,9 @@ def asks(text):
     t = re.sub(r"```.*?(```|$)", " ", t, flags=re.S)  # a code block shows the call wanted; its lines are no asks (round 23)
     out = []
     for sentence in re.split(r"(?<!e\.g\.)(?<!i\.e\.)(?<=[.;!?])\s+|\n+", t):  # "e.g." ends no sentence
-        if re.match(r"(?i)\W*(keep|leave|don'?t|do not|never|nothing else)\b", sentence) and KEEP_AS_IS.search(sentence):
-            continue  # "Keep total and count exactly as they are now": what stays, whole
+        sentence = LEAD_IN.sub("", sentence)  # "Oh and one more thing: don't change total()" (round 24)
+        if CONTEXT.match(sentence) and not REQUEST.search(sentence):
+            continue  # "I'm trying to debug why lost_point ...": the situation, not an ask
         sentence = _shield(sentence)  # no split inside (...), [...], {...} or quotes: an example's commas
         head, colon, tail = sentence.partition(": ")
         if colon and tail and "(" not in head[-12:] and not re.search(r"['\"][^'\"]*$", head):  # "helper: strip, count, return"
@@ -101,13 +106,19 @@ def asks(text):
         else:
             tail = ""
         parts, cur = [], []
-        for chunk in re.split(r"(,\s+(?:and\s+|then\s+)?|\s+(?:and|then)\s+)", sentence):  # "..., then run ..." (round 20)
+        for chunk in re.split(r"([,;]\s+also\b:?\s*|\s+[-\u2013\u2014]\s+|,\s+(?:and\s+|then\s+)?|\s+(?:and|then)\s+)", sentence):  # "..., then
+            if re.fullmatch(r"[,;]\s+also\b:?\s*|\s+[-\u2013\u2014]\s+", chunk or ""):  # run" (round 20); ", also ..." and " - ..." always
+                parts.append("".join(cur))  # start a new part: a run-on's constraints apart from its ask (round 24)
+                cur = []
+                continue
             if re.fullmatch(r",\s+(?:and\s+|then\s+)?|\s+(?:and|then)\s+", chunk or ""):
                 cur.append(chunk)
                 continue
             words = [w.lower() for w in re.findall(r"[A-Za-z]+", chunk)]
             first = next((w for w in words if w not in ("also", "please", "then")), "")  # "please also add a test"
-            if cur and (first in VERBS or first in ("run", "rerun")):  # "..., and run the tests": its own ask (round 19)
+            glued = cur and cur[-1].strip() == "and" and not (named_in(chunk) or re.search(FILES, chunk) or TESTING.search(chunk)) \
+                and named_in("".join(cur))  # "have subcommandDescription cut it and add '...'": one ask (round 24 t11)
+            if cur and (first in VERBS or first in ("run", "rerun")) and not glued:  # "..., and run the tests": its own ask
                 parts.append("".join(cur))
                 cur = []
             cur.append(chunk)
@@ -129,7 +140,10 @@ def asks(text):
         for p in joined:
             p = p.strip(" .;")
             if (p and not HOW.match(p) and _words(p) and not p.endswith(":") and not COURTESY.match(p)
-                    and not KEEP_AS_IS.search(p) and not ERROR_LINE.match(p) and not EXAMPLE.search(p)):
+                    and not KEEP_AS_IS.search(re.sub(r"\((?:[^()]|\([^()]*\))*\)", " ", p))  # what must stay; a bracket's aside
+                    and not ERROR_LINE.match(p) and not EXAMPLE.search(p)
+                    and not (re.search(r"(?i)\balready\b", p) and not REQUEST.search(p)  # "headings already get ids ...": context,
+                             and (re.findall(r"[A-Za-z]+", p) or [""])[0].lower() not in VERBS)):  # not "Give X ... as it already does"  # ("(self.border must stay unchanged)") is no constraint on it
                 out.append(p)
     return out
 
@@ -410,6 +424,10 @@ def check(root, prompt, edited, steps, ran_tests, read=(), base=None):
         elif re.match(r"(?i)\W*((then|also|please|and|now)\s+)*(re)?run\b", text) and (TESTING.search(text) or TESTING.search(str(prompt or ""))):  # "run the
             # tests", or "run that file" after a test was asked for (round 20 r1): a run after the last edit,
             hits = ["ran the tests"] if ran_tests not in (False, None, "stale") else []  # whatever it said (failures are told apart)
+        elif re.search(r"(?i)\bconstants?\b", text) and any(v["before"] is None for e in ev if not is_test_file(e["path"]) for v in e["values"]):
+            files = named_files(text)  # "add the new numbers as constants ... in pricing/discount.py" (round 24 t8)
+            hits = [_moved(v, "->") for e in ev if not is_test_file(e["path"]) and (not files or any(e["path"].endswith(f) for f in files))
+                    for v in e["values"] if v["before"] is None]
         elif TESTING.search(text):  # a test is proven by a changed test (in the file it names), never by the code it tests
             files = named_files(text)  # ponytail: any changed test counts when it names none; match its words if too loose
             hits = [label for _, label, t, path, _w in found
@@ -489,7 +507,8 @@ def check(root, prompt, edited, steps, ran_tests, read=(), base=None):
     if adds_option or any(w.startswith(("construct", "initiali")) for w in asked_words):  # "the version given at construction" asks
         asked_words.add("init")  # for __init__ (round 12 q5)
     place_words = set().union(*[_words(t) for t in items if not IDENT.search(t)]) if items else set()  # asks naming no code
-    unasked = [f'{u["status"]} {_label(u)}' for e in ev if not is_test_file(e["path"]) for u in e["units"]
+    unasked = [] if not items else [f'{u["status"]} {_label(u)}' for e in ev if not is_test_file(e["path"]) for u in e["units"]
+               if u["status"] != "added"  # a new helper changes nothing anyone calls (round 24 t1); no asks read, nothing to judge
                if u.get("kind") != "const" and not (_words(u["name"].split(".")[-1]) & asked_words)
                and not (_words(e["path"]) & place_words)]  # "...in the daily report" asks for report/daily.py's functions
     if unasked:

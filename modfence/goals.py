@@ -59,7 +59,8 @@ def goal(root, task, end, evs, acts, latest=False):
                     | {p for a in mine if a["op"] == "run" for p in a.get("writes") or []})  # written by a shell command
     runs = [n for n, a in enumerate(mine) if a["op"] == "run" and (a["test"] if "test" in a else  # by the command since 2026-12-23
                                                                   bool(re.search(r"(?i)\btest|pytest|unittest", a.get("label") or "")))]
-    edits = [n for n, a in enumerate(mine) if a["op"] == "edit" and a.get("path")]
+    edits = [n for n, a in enumerate(mine) if a["op"] == "edit" and a.get("path")  # docs written after the tests ran leave
+             and os.path.splitext(a["path"])[1].lower() not in (".md", ".rst", ".txt", ".adoc")]  # them current (round 24 t12)
     after = [mine[n].get("passed") for n in runs if not edits or n > edits[-1]]  # runs on the code as it is
     known = [p for p in after if p is not None]  # a run whose output was filtered says nothing: the last that said counts
     last = known[-1] if known else (mine[runs[-1]].get("passed") if runs else None)  # (round 19 p7: failed, then a grep)

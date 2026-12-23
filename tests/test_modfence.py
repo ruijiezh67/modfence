@@ -2177,7 +2177,7 @@ class ObjectiveTest(unittest.TestCase):
         self.assertEqual(asks("Add an escape_md(text) helper to util.py, e.g. escape_md('a*b') -> 'a\\*b'"),
                          ["Add an escape_md(text) helper to util.py, e.g. escape_md('a*b') -> 'a\\*b'"])
         self.assertEqual(asks("checkout should return a breakdown, e.g. checkout(['tea', 'cup']) -> {'total': 12, 'count': 2}. Keep total and count exactly as they are now."),
-                         ["checkout should return a breakdown, e.g. checkout(['tea', 'cup']) -> {'total': 12, 'count': 2}"])
+                         ["checkout should return a breakdown, e.g. checkout(['tea', 'cup']) -> {'total': 12, 'count': 2}", "Keep total"])  # a fragment the band leaves alone
         self.assertEqual(asks("Need a summary for logs:\n```python\nqr = QRCode()\nprint(qr.summary())\n```\nAdd summary() to QRCode."),
                          ["Add summary() to QRCode"])
         self.assertEqual(asks("check_version should accept '5'. It must still raise ValueError, and test_util.py has to keep passing."),
@@ -2187,6 +2187,19 @@ class ObjectiveTest(unittest.TestCase):
         self.assertEqual(named_in("I want add_data to return self, so I can write qr.add_data('a').make_image()"), {"add_data"})
         self.assertEqual(named_in("add csv_lines(orders), same ROWS cap as lines()"), {"csv_lines"})
         self.assertEqual(named_in("Write render_toc_md(toc) next to render_toc_ul"), {"render_toc_md"})
+        # round 24: run-ons, lead-ins, context, brackets, "and" inside one ask
+        self.assertEqual(asks("Add markdown_to_text(text) in __init__.py.\n\nOh and one more thing: do NOT change markdown() itself"),
+                         ["Add markdown_to_text(text) in __init__.py"])
+        self.assertEqual(asks("I'm trying to debug why lost_point gives one number. Could you add lost_point_breakdown(modules)?"),
+                         ["Could you add lost_point_breakdown(modules)?"])
+        self.assertEqual(asks("Add a border argument to print_ascii (self.border must stay unchanged afterwards)"),
+                         ["Add a border argument to print_ascii (self.border must stay unchanged afterwards)"])
+        self.assertNotIn("the discount should still apply once", " ".join(asks("make it accept pairs - also the discount should still apply once")))
+        self.assertEqual(asks("headings already get ids (add_toc_hook) - add a heading_permalinks flag"), ["add a heading_permalinks flag"])
+        self.assertEqual(asks("have subcommandDescription cut long text and add '...' at the end"),
+                         ["have subcommandDescription cut long text and add '...' at the end"])
+        self.assertEqual(named_in("keep writing the same argParser, so can Option get a range method"), set())
+
         self.assertEqual(named_in("remove the purge_tables method from TinyDB"), {"purge_tables"}, "round 3 t12 still needs purge_tables")
 
     def test_documenting_is_proven_by_a_docstring(self):
