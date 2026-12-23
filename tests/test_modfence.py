@@ -2865,6 +2865,22 @@ class HookStartTest(unittest.TestCase):
         write(os.path.join(self.d, ".git"), "gitdir: elsewhere\n")
         self.assertFalse(untouched(ev(cwd=sub, tool_input={"file_path": os.path.join(sub, "a.py")})), "a worktree: its main checkout may have one")
 
+    def test_a_prompt_where_modfence_has_nothing_to_do_is_left_at_once(self):
+        quiet = self.cli["quiet"]
+        old = os.environ.get("TMPDIR")
+        os.environ["TMPDIR"] = self.d  # no page and no attached session here, whatever runs on this machine
+        try:
+            ev = lambda text, **k: json.dumps({"session_id": "q", "cwd": self.d, "prompt": text, **k})
+            self.assertTrue(quiet(ev("fix the login bug")))
+            self.assertTrue(quiet(json.dumps({"session_id": "q", "cwd": self.d, "last_assistant_message": "done"})), "a stop")
+            self.assertFalse(quiet(ev("/modfence fix the login bug")))
+            self.assertFalse(quiet(ev("fix C:/work/app/login.py")), "a path may name a project")
+            self.assertFalse(quiet(ev("fix /home/me/app/login.py")))
+            write(os.path.join(self.d, "modfence-page.port"), "8765")
+            self.assertFalse(quiet(ev("fix the login bug")), "a page is up: the task may name one of its projects")
+        finally:
+            os.environ.pop("TMPDIR") if old is None else os.environ.__setitem__("TMPDIR", old)
+
 
 if __name__ == "__main__":
     unittest.main()

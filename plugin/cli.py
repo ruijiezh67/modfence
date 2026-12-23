@@ -97,11 +97,28 @@ def untouched(raw):
     return True
 
 
+def quiet(raw):
+    """A prompt or a stop where modfence has nothing to do: no /modfence and no path in the person's words, no modfence
+    state above the session's folder, the session attached to no project and no page up (a page lists projects a
+    task may name). Then the prompt and stop hooks leave before importing the core (about 0.25 s)."""
+    words = " ".join(strings(raw, "prompt")).lower()
+    if "modfence" in words or ":\\" in words or ":/" in words or " /" in " " + words:
+        return False
+    sid = next(strings(raw, "session_id"), "")
+    if sid and os.path.exists(os.path.join(tmp(), "modfence-sessions", sha1(sid.encode()).hexdigest())):
+        return False
+    if os.path.exists(os.path.join(tmp(), "modfence-page.port")):
+        return False
+    return untouched(raw.replace('"file_path"', '"_file_path"').replace('"notebook_path"', '"_notebook_path"'))
+
+
 if any(a in HOOKS for a in sys.argv[1:]) and not sys.stdin.isatty():
     raw = sys.stdin.buffer.read().decode("utf-8", "replace")  # Claude Code sends UTF-8; Windows would read it as GBK
     if sys.argv[1:2] == ["nudge"] and not followed(raw):  # before every tool call: leave at once where nobody follows
         sys.exit(0)
     if sys.argv[1:2] == ["guard"] and untouched(raw):  # before every edit: leave at once where modfence never was
+        sys.exit(0)
+    if sys.argv[1:3] in (["jit", "--hook"], ["receipt", "--stop"]) and quiet(raw):  # every prompt and stop: likewise
         sys.exit(0)
     if raw.strip():
         try:
