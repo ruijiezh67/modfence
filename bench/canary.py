@@ -93,8 +93,8 @@ def main():
     for k, ok in checks.items():
         print(("PASS " if ok else "FAIL ") + k)
     print(f"claude {version or 'N/A'}; cost ${cost if cost is not None else 'N/A'}; copy {d}")
-    if not a.keep:
-        shutil.rmtree(d, ignore_errors=True)
+    if not a.keep:  # git's object files are read-only on Windows: clear the flag, then delete
+        shutil.rmtree(d, onerror=lambda f, p, e: (os.chmod(p, 0o700), f(p)))
     return 0 if all(checks.values()) else 1
 
 
