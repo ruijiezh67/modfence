@@ -1764,6 +1764,34 @@ class GoalsTest(unittest.TestCase):
         self.assertFalse(os.path.exists(old), "a conversation idle for a week loses its baselines")
         self.assertEqual(os.listdir(activity._base_dir(d, "b")), [], "and a new goal starts over")
 
+    def test_a_baseline_is_kept_once_and_only_for_the_projects_files(self):
+        from modfence import activity
+        d = project()
+        write(os.path.join(d, "MODULES.md"), "# Modules\n\n## core\nValues.\n- app/core/\n")
+        values, new = os.path.join(d, "app/core/values.py"), os.path.join(d, "app/core/new.py")
+        ev = lambda path, **k: {"session_id": "k", "cwd": d, "tool_name": "Edit", "tool_input": {"file_path": path}, **k}
+        before = __import__("pathlib").Path(values).read_bytes()
+        activity.snapshot(ev(values))
+        write(values, "LIMIT = 9\n")
+        activity.snapshot(ev(values))  # the second edit of the goal keeps the first baseline
+        activity.snapshot(ev(new))  # a file the goal creates
+        activity.snapshot(ev("app/core/values.py"))  # a relative path is the same file
+        activity.snapshot(ev(os.path.join(d, ".mod", "project.mod")))  # modfence's own file: never
+        activity.snapshot({"session_id": "k", "cwd": d, "tool_name": "Edit", "tool_input": {}})  # no file: nothing
+        self.assertEqual(activity.base(d, "k", ["app/core/values.py", "app/core/new.py", ".mod/project.mod"]),
+                         {"app/core/values.py": before, "app/core/new.py": None})
+        old, activity.BASE_MAX = activity.BASE_MAX, 4
+        try:
+            activity.snapshot(ev(os.path.join(d, "app/api/handlers.py")))
+        finally:
+            activity.BASE_MAX = old
+        self.assertEqual(activity.base(d, "k", ["app/api/handlers.py"]), {}, "a big file keeps HEAD as its baseline")
+        elsewhere = tempfile.mkdtemp(prefix="modfence-else-")
+        _dirs.append(elsewhere)
+        write(os.path.join(elsewhere, "x.py"), "x = 1\n")
+        activity.snapshot(ev(os.path.join(elsewhere, "x.py"), session_id="z"))
+        self.assertFalse(os.path.exists(activity._base_dir(d, "z")), "outside any project: nothing kept")
+
     def test_a_question_stays_on_its_own_conversations_goal(self):
         from modfence import jit, mind, mod
         d = project()
