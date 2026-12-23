@@ -1694,6 +1694,36 @@ class GoalsTest(unittest.TestCase):
         story.add(d, "steer", None, act="direction", text="said after it ended")
         self.assertEqual(mind.build(d, active=False)["goals"][0]["steers"], [], "what the person says after a goal ended is not its")
 
+    def test_the_band_warns_only_about_what_the_change_shows(self):
+        # what the mod's band adds after a turn (a90f5ad): each kind, and nothing before an edit or when all is well
+        from modfence import activity, goals, jit
+        d = project()
+        write(os.path.join(d, "MODULES.md"), "# Modules\n\n## core\nValues.\n- app/core/\n## api\nHandlers.\n- app/api/\n")
+        write(os.path.join(d, "tests", "test_api.py"), "def test_handle():\n    assert 1\n\n\ndef test_keep():\n    assert 2\n")
+        for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
+            subprocess.run(["git", *args], cwd=d, capture_output=True)
+        with contextlib.redirect_stdout(io.StringIO()):
+            jit.hook(json.dumps({"cwd": d, "session_id": "w", "prompt": "/modfence make double triple its input, and add a clear() helper"}))
+        self.assertEqual(goals.warnings(d, "w"), "", "before an edit: nothing")
+        values, handlers = os.path.join(d, "app/core/values.py"), os.path.join(d, "app/api/handlers.py")
+
+        def edit(path, old, new):
+            time.sleep(1.05)
+            with open(path, encoding="utf-8") as f:
+                src = f.read()
+            write(path, src.replace(old, new))
+            activity.append(*activity.record({"session_id": "w", "cwd": d, "tool_name": "Edit", "tool_input": {"file_path": path}}))
+        edit(values, "return 2 * x", "return 3 * x")
+        self.assertEqual(goals.warnings(d, "w"), "1 of 2 asks show no change (add a clear() helper)")
+        edit(handlers, "return double(x)", "return double(x) + 0")
+        edit(os.path.join(d, "tests", "test_api.py"), "def test_keep():\n    assert 2\n", "")
+        self.assertEqual(goals.warnings(d, "w"), "1 of 2 asks show no change (add a clear() helper) · changed, not asked: "
+                         "changed handle() · removed tests: test_keep()")
+        edit(values, "    return 3 * x\n", "    return 3 * x\n\ndef clear():\n    return []\n")
+        edit(handlers, "return double(x) + 0", "return double(x)")
+        write(os.path.join(d, "tests", "test_api.py"), "def test_handle():\n    assert 1\n\n\ndef test_keep():\n    assert 2\n")
+        self.assertEqual(goals.warnings(d, "w"), "", "every ask shows a change, nothing else: nothing to say")
+
     def test_a_question_stays_on_its_own_conversations_goal(self):
         from modfence import jit, mind, mod
         d = project()
