@@ -1,0 +1,15 @@
+diff --git a/tests/test_misc.py b/tests/test_misc.py
+index 155548b..2143e5c 100644
+--- a/tests/test_misc.py
++++ b/tests/test_misc.py
+@@ -173,6 +173,10 @@ class TestMiscCases(TestCase):
+         ]:
+             self.assertNotIn("javascript:alert", mistune.html(text), text)
+ 
++    def test_escape_url_keeps_tilde(self):
++        url = "https://example.com/~user/a~b"
++        self.assertEqual(mistune.escape_url(url), url)
++
+     def test_ref_link(self):
+         result = mistune.html("[link][h]\n\n[h]: /foo")
+         expected = '<p><a href="/foo">link</a></p>'

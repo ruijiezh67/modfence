@@ -1,0 +1,60 @@
+diff --git a/tests/test_tables.py b/tests/test_tables.py
+index eabc21b..18d7d4e 100644
+--- a/tests/test_tables.py
++++ b/tests/test_tables.py
+@@ -3,6 +3,7 @@ import re
+ import pytest
+ 
+ from tinydb import where
++from tinydb.table import Document
+ 
+ 
+ def test_next_id(db):
+@@ -147,6 +148,19 @@ def test_table_is_iterable(db):
+     assert [r for r in table] == table.all()
+ 
+ 
++def test_table_first(db):
++    table = db.table('table1')
++    assert table.first() is None
++
++    # Inserted out of order; '10' would sort before '2' as a string
++    table.insert(Document({'int': 10}, doc_id=10))
++    table.insert(Document({'int': 2}, doc_id=2))
++
++    first = table.first()
++    assert first == {'int': 2}
++    assert first.doc_id == 2
++
++
+ def test_table_name(db):
+     name = 'table3'
+     table = db.table(name)
+diff --git a/tinydb/table.py b/tinydb/table.py
+index a4130f3..cd4a2e1 100644
+--- a/tinydb/table.py
++++ b/tinydb/table.py
+@@ -246,6 +246,23 @@ class Table:
+ 
+         return list(iter(self))
+ 
++    def first(self) -> Optional[Document]:
++        """
++        Get the document with the lowest doc_id.
++
++        :returns: the document, or ``None`` if the table is empty
++        """
++
++        table = self._read_table()
++
++        if not table:
++            return None
++
++        # Compare as IDs, not as the stored string keys ('10' < '2')
++        doc_id = min(table, key=self.document_id_class)
++
++        return self.document_class(table[doc_id], self.document_id_class(doc_id))
++
+     def search(self, cond: QueryLike) -> list[Document]:
+         """
+         Search for all documents matching a 'where' cond.

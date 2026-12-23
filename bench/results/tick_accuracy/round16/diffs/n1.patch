@@ -1,0 +1,38 @@
+diff --git a/tinydb/table.py b/tinydb/table.py
+index a4130f3..d5aeec3 100644
+--- a/tinydb/table.py
++++ b/tinydb/table.py
+@@ -3,6 +3,7 @@ This module implements tables, the central place for accessing and manipulating
+ data in TinyDB.
+ """
+ 
++from collections import Counter
+ from collections.abc import Callable, Iterable, Iterator, Mapping, MutableMapping
+ from typing import (
+     NoReturn,
+@@ -715,6 +716,25 @@ class Table:
+ 
+         return len(self.search(cond))
+ 
++    def count_by(self, field: str) -> dict:
++        """
++        Count how many documents have each value of a field.
++
++        Documents that don't have the field are not counted. Only top-level
++        fields are supported. Values that compare equal (such as ``1``,
++        ``1.0`` and ``True``) are counted together.
++
++        :param field: the name of the field to group by
++        :returns: a dict mapping each value to its number of documents
++        :raises TypeError: if a value is unhashable (e.g. a list or dict)
++        """
++
++        return dict(Counter(
++            doc[field]
++            for doc in self._read_table().values()
++            if field in doc
++        ))
++
+     def clear_cache(self) -> None:
+         """
+         Clear the query cache.

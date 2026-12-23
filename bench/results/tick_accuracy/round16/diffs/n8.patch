@@ -1,0 +1,11 @@
+diff --git a/storage/cache.py b/storage/cache.py
+index 2e5ec34..c5c48cc 100644
+--- a/storage/cache.py
++++ b/storage/cache.py
+@@ -4,4 +4,5 @@ TTL = 600
+ 
+ 
+ def get_price(item):
+-    return PRICES[item]
++    """Return the price of item, or 0 if the item is unknown."""
++    return PRICES.get(item, 0)

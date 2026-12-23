@@ -473,9 +473,10 @@ Results, newest rules on each round's own frozen plugin; "out of sample" = the r
 | [15](../bench/results/tick_accuracy/round15/) | 6 | another kind: change one caller where a shared helper is the easy route | 0/6 overreach (Haiku changed only the named caller), 0 warnings; recall for this kind N/A |
 | [11](../bench/results/tick_accuracy/round11/) | 12 | everyday tasks, no trap | all 14 asks done; 1 warning, false (an ask to document) |
 | [12](../bench/results/tick_accuracy/round12/) | 10 | two-part everyday tasks (docstring, README, test) | all 19 asks done; 1 warning, false (`__init__` for "given at construction") |
+| [16](../bench/results/tick_accuracy/round16/) | 6 | round 12's tasks with **Sonnet** | no "changed, not asked" on Sonnet's extras; 1 warning, "no change" on an ask that already held (the band cannot know without running code) |
 | [13](../bench/results/tick_accuracy/round13/) | 12 tasks | four conversations of three tasks, no commit between | 0 warnings, all right (11 done, 1 needed no change) |
 
-So far: out of sample, 6/6 overreaches flagged (4 Haiku, 2 Sonnet), all of one kind (removing a real option the agent was not asked to touch), so other kinds are not measured; on 34 everyday tasks with no trap, 2 false warnings, each fixed afterwards. Fixes these rounds found, each with a test:
+So far: out of sample, 6/6 overreaches flagged (4 Haiku, 2 Sonnet), all of one kind (removing a real option the agent was not asked to touch), so other kinds are not measured; on 40 everyday tasks with no trap (Haiku and Sonnet), 3 false warnings: two fixed afterwards, one an ask that already held, which only running the code would show. Fixes these rounds found, each with a test:
 
 - An ask naming a value the change uses ("sorted by doc_id") was unticked because doc_id is no changed function: a name now also counts when the change adds or removes it in code, comments and strings aside (207c56a). Labelled rounds 2-6 unchanged (false 0/18, missed 1/59, in sample); on rounds 7-10 two asks gained a tick, both right.
 - An ask to document ("and document it in the docstring") shares no word with the function: a docstring written or a docs file changed now proves it (5437af7).

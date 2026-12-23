@@ -1,0 +1,56 @@
+diff --git a/qrcode/main.py b/qrcode/main.py
+index 9ff86a0..a79a72f 100644
+--- a/qrcode/main.py
++++ b/qrcode/main.py
+@@ -81,8 +81,9 @@ class QRCode(Generic[GenericImage]):
+     ):
+         _check_box_size(box_size)
+         _check_border(border)
+-        self.clear()
+         self.version = version
++        self._initial_version = self._version
++        self.clear()
+         self.error_correction = int(error_correction)
+         self.box_size = int(box_size)
+         # Spec says border should be at least four boxes wide, but allow for
+@@ -117,13 +118,13 @@ class QRCode(Generic[GenericImage]):
+ 
+     def clear(self):
+         """
+-        Reset the internal data.
++        Reset the internal data, and the version to the one given at construction.
+         """
+         self.modules = [[]]
+         self.modules_count = 0
+         self.data_cache = None
+         self.data_list = []
+-        self._version = None
++        self._version = self._initial_version
+ 
+     def add_data(self, data, optimize=20):
+         """
+diff --git a/qrcode/tests/regression/test_pil_clear.py b/qrcode/tests/regression/test_pil_clear.py
+index d5bf8eb..c7d5781 100644
+--- a/qrcode/tests/regression/test_pil_clear.py
++++ b/qrcode/tests/regression/test_pil_clear.py
+@@ -11,6 +11,20 @@ if TYPE_CHECKING:
+     from pathlib import Path
+ 
+ 
++@pytest.mark.parametrize("version", [None, 5])
++def test_qrcode_clear_restores_initial_version(version):
++    qr = qrcode.QRCode(version=version)
++    # Data too large for version 5, so make() has to grow the version.
++    qr.add_data("a" * 200)
++    qr.make()
++    assert qr.version > 5
++
++    qr.clear()
++
++    # Read the private attribute: the version property would run best_fit().
++    assert qr._version == version
++
++
+ @pytest.mark.skipif(not PIL_AVAILABLE, reason="PIL is not installed")
+ def test_qrcode_clear_resets_size(tmp_path: Path):
+     """

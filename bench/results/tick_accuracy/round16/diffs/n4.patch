@@ -1,0 +1,52 @@
+diff --git a/CHANGES.rst b/CHANGES.rst
+index 4fb3dab..fb06e70 100644
+--- a/CHANGES.rst
++++ b/CHANGES.rst
+@@ -41,6 +41,7 @@ WIP 8.x
+ -------
+ 
+ - **Added** ``GappedCircleModuleDrawer`` (PIL) to render QR code modules as non-contiguous circles. (BenwestGate in `#373`_)
++- **Added** ``QRCode.is_empty()`` to check whether any data has been added.
+ - **Added** ability to execute as a Python module: ``python -m qrcode --output qrcode.png "hello world"`` (stefansjs in `#400`_)
+ - **Removed** the hardcoded 'id' argument from SVG elements. The fixed element ID caused conflicts when embedding multiple QR codes in a single document. (m000 in `#385`_)
+ - **Fixed** typos in code that used ``embeded`` instead of ``embedded``. For backwards compatibility, the misspelled parameter names are still accepted but now emit deprecation warnings. These deprecated parameter names will be removed in v9.0. (benjnicholls in `#349`_)
+diff --git a/README.rst b/README.rst
+index 1baef84..aa24f8c 100644
+--- a/README.rst
++++ b/README.rst
+@@ -267,6 +267,17 @@ The `add_data` method will append data to the current QR object. To add new data
+     qr.add_data('New data')
+     other_img = qr.make_image()
+ 
++Use the ``is_empty`` method to check whether any data has been added. It returns
++``True`` for a new object and again after ``clear``:
++
++.. code:: python
++
++    import qrcode
++    qr = qrcode.QRCode()
++    qr.is_empty()  # True
++    qr.add_data('Some data')
++    qr.is_empty()  # False
++
+ Pipe ascii output to text file in command line::
+ 
+     qr --ascii "Some data" > "test.txt"
+diff --git a/qrcode/main.py b/qrcode/main.py
+index 9ff86a0..0ec512c 100644
+--- a/qrcode/main.py
++++ b/qrcode/main.py
+@@ -141,6 +141,13 @@ class QRCode(Generic[GenericImage]):
+             self.data_list.append(util.QRData(data))
+         self.data_cache = None
+ 
++    def is_empty(self) -> bool:
++        """
++        Return ``True`` if no data has been added since creation or the last
++        ``clear()``.
++        """
++        return not self.data_list
++
+     def make(self, fit=True):
+         """
+         Compile the data into a QR Code array.
