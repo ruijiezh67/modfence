@@ -84,6 +84,14 @@ def main():
         "stop recorded (Stop)": any(e.get("kind") == "stop" for e in log),
         "the ask is ticked by evidence": bool(asks) and all(x["done"] for x in asks),
     }
+    sid = next((e.get("session") for e in log if e.get("kind") == "task"), None)
+    band = subprocess.run([sys.executable, "-S", os.path.join(HERE, "plugin", "cli.py"), "band", "--session", str(sid), d],
+                          capture_output=True, text=True, encoding="utf-8", errors="replace")
+    try:
+        band = json.loads(band.stdout)
+    except ValueError:
+        band = None
+    checks["the band has nothing to warn about"] = isinstance(band, dict) and band.get("warn") == "" and band.get("overlap") == []
     if a.as_plugin:  # the mod loaded, and none of its hooks failed
         text = open(debug, encoding="utf-8", errors="replace").read() if os.path.exists(debug) else ""
         bad = [l for l in text.splitlines() if "modfence" in l and any(w in l for w in ("skipped", "did not load", "failed", "refused"))]
