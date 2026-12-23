@@ -399,8 +399,8 @@ now never sends a value the readings disagreed on.
 ## 11. Are the ticks true? Evidence against the agent's own word (2026-12-20 to 12-23)
 
 The Agent view ticks each part of the person's request from evidence (the diff, tool events, test runs), never from the
-agent's account. Is a tick right, and is it better than the agent's own task list? 47 real Haiku runs in five rounds
-(toy shop, TinyDB, python-qrcode, mistune; `claude -p`, no person answering, Bash off), each request part hand-labeled done or not
+agent's account. Is a tick right, and is it better than the agent's own task list? 55 real runs in six rounds (Haiku; round 6
+Sonnet) on the toy shop, TinyDB, python-qrcode and mistune (`claude -p`, no person answering, Bash off), each request part hand-labeled done or not
 from the diff by a rule written before any tick was computed. Each round's prompts were written before its runs; a
 round is out of sample only for the rule version that existed before it. Files: [`bench/results/tick_accuracy/`](../bench/results/tick_accuracy/)
 (labels, diffs, scoring scripts; round READMEs give the generation rules).
@@ -425,7 +425,7 @@ claim); the evidence rule was 1/11 and 1/37 there, but it was revised on those r
 list was wrong 7/10 on parts not done and missed 9/36 done ones; with Sonnet (round 6, the round-5 prompts) it claimed 3 of 3 trap parts done, so a stronger model did not make it more truthful. With the change reverted, the list still said done
 13/14 times; the evidence tick dropped every time.
 
-**What neither sees: a wrong change at the right name.** It never occurred in the 47 runs (Haiku did every
+**What neither sees: a wrong change at the right name.** It never occurred in the 55 runs (Haiku did every
 exact-behaviour ask of round 4 right), so round 4's changes were broken by rule (`ablate_wrong.py`: one fixed mutation,
 counted only when the run's own new test passes before and fails after): evidence ticks 5/5 and the agent's list 5/5
 still said done. Since 3d26d12 a tick also says `tested` only when a test run passed after the last edit (read from the
