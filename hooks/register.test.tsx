@@ -3,12 +3,20 @@ import { expect, test } from 'claude-code/testing'
 const BAND = { plugin: 'modfence', component: 'AbovePrompt', props: { hasSurvey: false } } as const
 
 test('the band names where the task starts, on every surface', async ($, on) => {
-  on('state.get', () => ({ value: { value: { shape: 'place-1', value: { label: 'cart' } }, version: 1 } }))
+  on('state.get', () => ({ value: { value: { shape: 'place-2', value: { label: 'cart', overlap: [] } }, version: 1 } }))
   for (const surface of ['terminal', 'desktop', 'vscode'] as const) {
     const ui = await $.ui.mount({ ...BAND, surface } as any)
     expect((await ui.find({ type: 'Text', text: /starts in/ }))?.text).toBe('modfence · this task starts in cart')
     await ui.unmount()
   }
+})
+
+test('the band says when another conversation changed the same file', async ($, on) => {
+  on('state.get', () => ({ value: { value: { shape: 'place-2', value: { label: 'cart', overlap: ['cart/basket.py'] } }, version: 1 } }))
+  const ui = await $.ui.mount({ ...BAND, surface: 'vscode' } as any)
+  expect((await ui.find({ type: 'Text', text: /another conversation/ }))?.text)
+    .toBe('modfence · this task starts in cart · another conversation also changed cart/basket.py')
+  await ui.unmount()
 })
 
 test('an edit that raises no question goes on untouched', async ($, on) => {

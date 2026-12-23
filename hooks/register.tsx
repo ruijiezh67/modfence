@@ -6,7 +6,7 @@ import type { Register } from 'claude-code'
 import type { Place, Question } from '../types'
 
 const EDITS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
-const place = atom({ plugin: 'modfence', key: 'place' } as const, null, { shape: 'place-1' })
+const place = atom({ plugin: 'modfence', key: 'place' } as const, null, { shape: 'place-2' })  // place-2: + overlap
 
 // the Python core, as the classic hooks run it (python on PATH; -S skips site packages for a faster start)
 function py($: any, args: string[], stdin?: string) {
@@ -33,7 +33,8 @@ async function refresh($: any) {
       const f = JSON.parse(await $.fs.read(`${root}/.modfence/fence.json`))
       const mine = (f.sessions ?? {})[await $.session.id()]
       const label: string = (mine ?? (f.by === 'jit' || f.by === 'map' ? null : f))?.label ?? ''
-      if (label) next = { label }
+      const overlap: string[] = JSON.parse((await py($, ['overlap', '--session', await $.session.id(), root])).stdout || '[]')
+      if (label || overlap.length) next = { label, overlap }
     } catch {
       next = null // no fence yet, or one being rewritten: the band waits for the next prompt
     }
@@ -58,13 +59,20 @@ export const register: Register = on => {
     return done
   }).catch(($, e, next) => next(e)) // the band failing never holds a prompt: next(e) replays what already ran
 
+  on('turn.complete', async ($, e, next) => {
+    const done = await next(e) // after a turn's edits: a file another conversation also changed shows now
+    await refresh($)
+    return done
+  }).catch(($, e, next) => next(e))
+
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const p = await read($, place)
     if (!p || e.props.hasSurvey) return next(e)
     const { Box, Text } = $.ui.resolve(e)
+    const shared = p.overlap.length ? ` · another conversation also changed ${p.overlap.slice(0, 3).join(', ')}` : ''
     return (
       <Box>
-        <Text dimColor>modfence · this task starts in {p.label}</Text>
+        <Text dimColor>modfence · this task starts in {p.label || 'no picked part'}{shared}</Text>
       </Box>
     )
   })

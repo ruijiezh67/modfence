@@ -51,6 +51,13 @@ def main(argv=None):
         from . import story
         print(json.dumps(story.undo_module(os.path.abspath(argv[3] if len(argv) > 3 else "."), argv[2])))
         return 0
+    if argv[:2] == ["overlap", "--session"] and len(argv) > 2:  # files this conversation and another live one both changed (the mod's band)
+        import json
+        from . import mind
+        root = os.path.abspath(argv[3] if len(argv) > 3 else ".")
+        mine = next((t for t in mind.build(root).get("trees") or [] if t.get("session") == argv[2]), {})
+        print(json.dumps(mine.get("overlap") or []))
+        return 0
     if argv[:2] == ["modules", "--propose"]:  # a first map with no page: about 7 modules from one small model call, else by folders
         return propose(os.path.abspath(argv[2] if len(argv) > 2 else "."))
     if argv[:1] == ["guard"]:  # the PreToolUse hook itself, as the plugin runs it

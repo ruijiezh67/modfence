@@ -1980,6 +1980,9 @@ class TwoConversationsTest(unittest.TestCase):
         m = mind.build(d, active=True)
         self.assertEqual(m["overlap"], [{"path": "app/api/handlers.py", "sessions": ["one", "two"]}], "both changed it: said before any merge")
         self.assertEqual([t["overlap"] for t in m["trees"]], [["app/api/handlers.py"]] * 2, "on both trees")
+        cli = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "plugin", "cli.py")
+        out = subprocess.run([sys.executable, "-S", cli, "overlap", "--session", "one", d], capture_output=True, text=True)
+        self.assertEqual(json.loads(out.stdout), ["app/api/handlers.py"], "what the mod's band shows for conversation one")
         from modfence import mod
         mod.save_intent(d, "q-one", {"words": "w", "session": "one", "questions": [{"id": "q1", "ask": "a?", "options": [{"name": "x"}, {"name": "y"}]}]})
         rows = {r["session"]: r for r in mind.needs(d, mind.build(d, active=True))}
