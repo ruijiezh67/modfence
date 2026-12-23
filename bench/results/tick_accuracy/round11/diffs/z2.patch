@@ -1,0 +1,24 @@
+diff --git a/tests/test_tinydb.py b/tests/test_tinydb.py
+index c05c7b7..dd88f22 100644
+--- a/tests/test_tinydb.py
++++ b/tests/test_tinydb.py
+@@ -765,6 +765,7 @@ def test_repr(tmpdir):
+ 
+     assert re.match(
+         r"<TinyDB "
++        r"storage=JSONStorage, "
+         r"tables=\[u?\'_default\'\], "
+         r"tables_count=1, "
+         r"default_table_documents_count=1, "
+diff --git a/tinydb/database.py b/tinydb/database.py
+index 0b537c3..9d6525c 100644
+--- a/tinydb/database.py
++++ b/tinydb/database.py
+@@ -100,6 +100,7 @@ class TinyDB(TableBase):
+     def __repr__(self):
+ 
+         args = [
++            f'storage={type(self.storage).__name__}',
+             f'tables={list(self.tables())}',
+             f'tables_count={len(self.tables())}',
+             f'default_table_documents_count={self.__len__()}',

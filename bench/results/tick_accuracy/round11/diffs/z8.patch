@@ -1,0 +1,28 @@
+diff --git a/qrcode/main.py b/qrcode/main.py
+index 9ff86a0..523845c 100644
+--- a/qrcode/main.py
++++ b/qrcode/main.py
+@@ -1,5 +1,6 @@
+ from __future__ import annotations
+ 
++import io
+ import sys
+ import warnings
+ from bisect import bisect_left
+@@ -321,6 +322,16 @@ class QRCode(Generic[GenericImage]):
+             out.write("\n")
+         out.flush()
+ 
++    def to_string(self, invert=False) -> str:
++        """
++        Return the QR Code as an ASCII art string instead of printing it.
++
++        :param invert: invert the ASCII characters (solid <-> transparent)
++        """
++        buffer = io.StringIO()
++        self.print_ascii(out=buffer, invert=invert)
++        return buffer.getvalue()
++
+     @overload
+     def make_image(self, image_factory: None = None, **kwargs) -> GenericImage: ...
+ 

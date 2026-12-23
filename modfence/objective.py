@@ -145,8 +145,10 @@ def evidence(root, paths):
         e = None
         lf = lambda b: None if b is None else b.replace(b"\r\n", b"\n")  # core.autocrlf (Git for Windows' default): CRLF on disk, LF in HEAD
         if lf(before) != lf(after):
-            e = {"path": p, "units": [], "values": [], "strings": [], "names": []}
+            e = {"path": p, "units": [], "values": [], "strings": [], "names": [], "docs": []}
             if p.endswith(".py"):
+                a, b = _docstrings(before) if before else {}, _docstrings(after) if after else {}
+                e["docs"] = sorted(k for k in b if b[k] and b[k] != a.get(k))  # docstrings written or rewritten
                 a, b = _names(before), _names(after)  # names the change added or took away: "sorted by doc_id" uses doc_id
                 e["names"] = sorted(n for n in set(a or {}) | set(b or {}) if (a or {}).get(n) != (b or {}).get(n)) if None not in (a, b) else []
                 e["units"] = [u for u in analyze.function_changes(before, after) or [] if u["name"] != "(module level)"]
@@ -160,6 +162,25 @@ def evidence(root, paths):
         _cache[(root, p)] = (key, e)
         if e:
             out.append(e)
+    return out
+
+
+DOCS = re.compile(r"(?i)\b(docstrings?|docs|documentation|readme)\b|(^|\band\s+|,\s*)document\s+(it|this|them|that|the)\b")
+# "and document it in the docstring", "mention it in the docs"; not TinyDB's "documents"
+
+
+def _docstrings(data):
+    """{function or class name (Class.method): its docstring} of a Python file; {} when it does not parse."""
+    try:
+        tree = ast.parse(data.decode("utf-8"))
+    except (AttributeError, UnicodeDecodeError, SyntaxError, ValueError):
+        return {}
+    out = {}
+    for n in tree.body:
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            out[n.name] = ast.get_docstring(n)
+        if isinstance(n, ast.ClassDef):
+            out.update({f"{n.name}.{m.name}": ast.get_docstring(m) for m in n.body if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef))})
     return out
 
 
@@ -238,7 +259,11 @@ def check(root, prompt, edited, steps, ran_tests, read=()):
     out_items = []
     for text in items:
         w = _words(re.sub(FILES, " ", text))  # a file it names says where to look, not what to change
-        if TESTING.search(text):  # a test is proven by a changed test (in the file it names), never by the code it tests
+        if DOCS.search(text) and not IDENT.search(re.sub(FILES, " ", text)):  # "and document it": a docstring written, or a
+            # docs file changed; round 11 z4 wrote the docstring, but "document" shares no word with the function's name
+            hits = [f"documented {n}" for e in ev if not is_test_file(e["path"]) for n in e.get("docs", [])]
+            hits += [f'changed {e["path"]}' for e in ev if e["path"].endswith((".md", ".rst", ".txt")) and not is_test_file(e["path"])]
+        elif TESTING.search(text):  # a test is proven by a changed test (in the file it names), never by the code it tests
             files = named_files(text)  # ponytail: any changed test counts when it names none; match its words if too loose
             hits = [label for _, label, t, path, _w in found
                     if t and (not files or any(path == f or path.endswith("/" + f) for f in files))]

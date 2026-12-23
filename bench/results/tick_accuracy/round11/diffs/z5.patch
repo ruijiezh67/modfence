@@ -1,0 +1,235 @@
+diff --git a/src/mistune/plugins/table.py b/src/mistune/plugins/table.py
+index 493681c..58663ee 100644
+--- a/src/mistune/plugins/table.py
++++ b/src/mistune/plugins/table.py
+@@ -182,7 +182,7 @@ def _is_escaped_pipe(text: str, pos: int) -> bool:
+ 
+ 
+ def render_table(renderer: "BaseRenderer", text: str) -> str:
+-    return "<table>\n" + text + "</table>\n"
++    return '<div class="table-wrapper">\n<table>\n' + text + "</table>\n</div>\n"
+ 
+ 
+ def render_table_head(renderer: "BaseRenderer", text: str) -> str:
+diff --git a/tests/fixtures/cli.txt b/tests/fixtures/cli.txt
+index 8496fa8..44b1acb 100644
+--- a/tests/fixtures/cli.txt
++++ b/tests/fixtures/cli.txt
+@@ -11,6 +11,7 @@ Hi **Markdown**
+ | - | - |
+ | 1 | 2 |
+ .
++<div class="table-wrapper">
+ <table>
+ <thead>
+ <tr>
+@@ -25,4 +26,5 @@ Hi **Markdown**
+ </tr>
+ </tbody>
+ </table>
++</div>
+ ````````````````````````````````
+diff --git a/tests/fixtures/table.txt b/tests/fixtures/table.txt
+index 1e3da55..b5a2672 100644
+--- a/tests/fixtures/table.txt
++++ b/tests/fixtures/table.txt
+@@ -12,6 +12,7 @@ First Header  | Second Header
+ Content Cell  | Content Cell
+ Content Cell  | Content Cell
+ .
++<div class="table-wrapper">
+ <table>
+ <thead>
+ <tr>
+@@ -30,6 +31,7 @@ Content Cell  | Content Cell
+ </tr>
+ </tbody>
+ </table>
++</div>
+ ````````````````````````````````
+ 
+ ## Invalid Table
+@@ -107,6 +109,7 @@ foo | bar
+ | a | b |
+ paragraph
+ .
++<div class="table-wrapper">
+ <table>
+ <thead>
+ <tr>
+@@ -121,6 +124,7 @@ paragraph
+ </tr>
+ </tbody>
+ </table>
++</div>
+ <p>paragraph</p>
+ ````````````````````````````````
+ 
+@@ -130,6 +134,7 @@ A | B
+ a | b
+ paragraph
+ .
++<div class="table-wrapper">
+ <table>
+ <thead>
+ <tr>
+@@ -144,6 +149,7 @@ paragraph
+ </tr>
+ </tbody>
+ </table>
++</div>
+ <p>paragraph</p>
+ ````````````````````````````````
+ 
+@@ -154,6 +160,7 @@ paragraph
+  | - | - |
+  | a \| b | c |
+ .
++<div class="table-wrapper">
+ <table>
+ <thead>
+ <tr>
+@@ -168,6 +175,7 @@ paragraph
+ </tr>
+ </tbody>
+ </table>
++</div>
+ ````````````````````````````````
+ 
+ 
+@@ -179,6 +187,7 @@ paragraph
+ | Content Cell  |               |
+ | Content Cell  | Content Cell  |
+ .
++<div class="table-wrapper">
+ <table>
+ <thead>
+ <tr>
+@@ -197,6 +206,7 @@ paragraph
+ </tr>
+ </tbody>
+ </table>
++</div>
+ ````````````````````````````````
+ 
+ 
+@@ -206,6 +216,7 @@ paragraph
+ | git status | List all new or modified files |
+ | git diff | Show file differences that haven't been staged |
+ .
++<div class="table-wrapper">
+ <table>
+ <thead>
+ <tr>
+@@ -224,6 +235,7 @@ paragraph
+ </tr>
+ </tbody>
+ </table>
++</div>
+ ````````````````````````````````
+ 
+ ## align table
+@@ -233,6 +245,7 @@ paragraph
+ :---- | :--------: | ------:
+  a    |   b        |  c
+ .
++<div class="table-wrapper">
+ <table>
+ <thead>
+ <tr>
+@@ -249,6 +262,7 @@ paragraph
+ </tr>
+ </tbody>
+ </table>
++</div>
+ ````````````````````````````````
+ 
+ ```````````````````````````````` example
+@@ -256,6 +270,7 @@ paragraph
+ | :--- | :----: | ----: |
+ | a    | b      | c     |
+ .
++<div class="table-wrapper">
+ <table>
+ <thead>
+ <tr>
+@@ -272,6 +287,7 @@ paragraph
+ </tr>
+ </tbody>
+ </table>
++</div>
+ ````````````````````````````````
+ 
+ ## Misc Table
+@@ -281,6 +297,7 @@ paragraph
+ | - | |
+ | a | b |
+ .
++<div class="table-wrapper">
+ <table>
+ <thead>
+ <tr>
+@@ -295,6 +312,7 @@ paragraph
+ </tr>
+ </tbody>
+ </table>
++</div>
+ ````````````````````````````````
+ 
+ ```````````````````````````````` example
+@@ -302,6 +320,7 @@ A |
+ - |
+ a | b
+ .
++<div class="table-wrapper">
+ <table>
+ <thead>
+ <tr>
+@@ -316,6 +335,7 @@ a | b
+ </tr>
+ </tbody>
+ </table>
++</div>
+ ````````````````````````````````
+ 
+ 
+@@ -325,6 +345,7 @@ a | b
+ | boo | baz |
+ | faz |     |
+ .
++<div class="table-wrapper">
+ <table>
+ <thead>
+ <tr>
+@@ -343,6 +364,7 @@ a | b
+ </tr>
+ </tbody>
+ </table>
++</div>
+ ````````````````````````````````
+ 
+ ## Mismatch length
+diff --git a/tests/test_misc.py b/tests/test_misc.py
+index 155548b..9369ae2 100644
+--- a/tests/test_misc.py
++++ b/tests/test_misc.py
+@@ -84,7 +84,7 @@ class TestMiscCases(TestCase):
+             (
+                 mistune.create_markdown(escape=False, plugins=["table"]),
+                 "A | B\n--|--\n1 | 2\n",
+-                "<table>\n<thead>\n<tr>\n  <th>A</th>\n  <th>B</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n  <td>1</td>\n  <td>2</td>\n</tr>\n</tbody>\n</table>",
++                '<div class="table-wrapper">\n<table>\n<thead>\n<tr>\n  <th>A</th>\n  <th>B</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n  <td>1</td>\n  <td>2</td>\n</tr>\n</tbody>\n</table>\n</div>',
+             ),
+             (
+                 mistune.create_markdown(escape=False, plugins=["def_list"]),
+@@ -329,8 +329,8 @@ class TestMiscCases(TestCase):
+ 
+     def test_markdown_func_accepts_plugin_iterables(self):
+         expected = (
+-            "<table>\n<thead>\n<tr>\n  <th>A</th>\n  <th>B</th>\n</tr>\n</thead>\n"
+-            "<tbody>\n<tr>\n  <td>1</td>\n  <td>2</td>\n</tr>\n</tbody>\n</table>\n"
++            '<div class="table-wrapper">\n<table>\n<thead>\n<tr>\n  <th>A</th>\n  <th>B</th>\n</tr>\n</thead>\n'
++            "<tbody>\n<tr>\n  <td>1</td>\n  <td>2</td>\n</tr>\n</tbody>\n</table>\n</div>\n"
+         )
+         text = "A | B\n--|--\n1 | 2\n"
+ 

@@ -1,0 +1,49 @@
+diff --git a/tests/test_tables.py b/tests/test_tables.py
+index eabc21b..c0ba0b7 100644
+--- a/tests/test_tables.py
++++ b/tests/test_tables.py
+@@ -13,6 +13,20 @@ def test_next_id(db):
+     assert db._get_next_id() == 3
+ 
+ 
++def test_pluck(db):
++    table = db.table('pluck')
++    table.truncate()
++
++    assert table.pluck('a') == []
++
++    table.insert({'a': 1, 'b': 'x'})
++    table.insert({'a': 2})
++    table.insert({'b': 'z'})
++
++    assert table.pluck('a') == [1, 2, None]
++    assert table.pluck('b') == ['x', None, 'z']
++
++
+ def test_tables_list(db):
+     db.table('table1').insert({'a': 1})
+     db.table('table2').insert({'a': 1})
+diff --git a/tinydb/table.py b/tinydb/table.py
+index a4130f3..2a7810a 100644
+--- a/tinydb/table.py
++++ b/tinydb/table.py
+@@ -246,6 +246,19 @@ class Table:
+ 
+         return list(iter(self))
+ 
++    def pluck(self, field: str) -> list:
++        """
++        Get the value of ``field`` for every document in the table.
++
++        Documents that do not have ``field`` contribute ``None``, so the
++        result always has one entry per document, in insertion order.
++
++        :param field: the field name to extract from each document
++        :returns: a list with one value per document
++        """
++
++        return [doc.get(field) for doc in self]
++
+     def search(self, cond: QueryLike) -> list[Document]:
+         """
+         Search for all documents matching a 'where' cond.

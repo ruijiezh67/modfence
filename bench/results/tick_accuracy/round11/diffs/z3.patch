@@ -1,0 +1,43 @@
+diff --git a/tests/test_operations.py b/tests/test_operations.py
+index ad0bd25..ad356af 100644
+--- a/tests/test_operations.py
++++ b/tests/test_operations.py
+@@ -1,5 +1,5 @@
+ from tinydb import where
+-from tinydb.operations import delete, increment, decrement, add, subtract, set
++from tinydb.operations import delete, increment, decrement, add, subtract, set, rename
+ 
+ 
+ def test_delete(db):
+@@ -35,3 +35,10 @@ def test_increment(db):
+ def test_decrement(db):
+     db.update(decrement('int'), where('char') == 'a')
+     assert db.get(where('char') == 'a')['int'] == 0
++
++
++def test_rename(db):
++    db.update(rename('int', 'number'), where('char') == 'a')
++    doc = db.get(where('char') == 'a')
++    assert 'int' not in doc
++    assert doc['number'] == 1
+diff --git a/tinydb/operations.py b/tinydb/operations.py
+index 56a523c..bd4fbd4 100644
+--- a/tinydb/operations.py
++++ b/tinydb/operations.py
+@@ -73,3 +73,16 @@ def decrement(field: str) -> Callable[[MutableMapping], None]:
+         doc[field] -= 1
+ 
+     return transform
++
++
++def rename(old: str, new: str) -> Callable[[MutableMapping], None]:
++    """
++    Rename the field ``old`` to ``new`` in the document.
++
++    Raises ``KeyError`` if ``old`` is not in the document. If ``new``
++    already exists, its value is overwritten.
++    """
++    def transform(doc: MutableMapping):
++        doc[new] = doc.pop(old)
++
++    return transform

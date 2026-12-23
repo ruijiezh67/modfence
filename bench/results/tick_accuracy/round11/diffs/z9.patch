@@ -1,0 +1,35 @@
+diff --git a/qrcode/main.py b/qrcode/main.py
+index 9ff86a0..9fd8281 100644
+--- a/qrcode/main.py
++++ b/qrcode/main.py
+@@ -132,7 +132,10 @@ class QRCode(Generic[GenericImage]):
+         :param optimize: Data will be split into multiple chunks to optimize
+             the QR size by finding to more compressed modes of at least this
+             length. Set to ``0`` to avoid optimizing at all.
++        :raises ValueError: If ``data`` is empty (zero length).
+         """
++        if not isinstance(data, util.QRData) and len(data) == 0:
++            raise ValueError("Cannot add empty data to the QR Code.")
+         if isinstance(data, util.QRData):
+             self.data_list.append(data)
+         elif optimize:
+diff --git a/qrcode/tests/test_qrcode.py b/qrcode/tests/test_qrcode.py
+index a3f03b7..5e08a51 100644
+--- a/qrcode/tests/test_qrcode.py
++++ b/qrcode/tests/test_qrcode.py
+@@ -23,6 +23,15 @@ def test_large():
+     qr.make(fit=False)
+ 
+ 
++@pytest.mark.parametrize("empty", ["", b""])
++@pytest.mark.parametrize("optimize", [0, 20])
++def test_add_empty_data_raises(empty, optimize):
++    qr = qrcode.QRCode()
++    with pytest.raises(ValueError):
++        qr.add_data(empty, optimize=optimize)
++    assert qr.data_list == []
++
++
+ def test_glog_zero_data_with_leading_zeros():
+     """Regression test for issue #330: glog(0) ValueError with zero-heavy data."""
+     qr = qrcode.QRCode(

@@ -1,0 +1,20 @@
+diff --git a/src/mistune/util.py b/src/mistune/util.py
+index c4f37a4..a15119c 100644
+--- a/src/mistune/util.py
++++ b/src/mistune/util.py
+@@ -78,6 +78,15 @@ def striptags(s: str) -> str:
+     return _striptags_re.sub("", s)
+ 
+ 
++def count_strikethrough(text: str) -> int:
++    """Return the number of ``~~`` pairs in ``text``.
++
++    Occurrences are counted without overlap, and each pair is two
++    occurrences, so an odd leftover ``~~`` is not counted.
++    """
++    return text.count("~~") // 2
++
++
+ def strip_end(src: str) -> str:
+     r"""Strip trailing whitespace after the final line break.
+ 

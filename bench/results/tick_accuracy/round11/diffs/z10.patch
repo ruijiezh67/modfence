@@ -1,0 +1,84 @@
+diff --git a/qrcode/main.py b/qrcode/main.py
+index 9ff86a0..88a8a8a 100644
+--- a/qrcode/main.py
++++ b/qrcode/main.py
+@@ -278,12 +278,16 @@ class QRCode(Generic[GenericImage]):
+         out.write("\x1b[1;47m" + (" " * (modcount * 2 + 4)) + "\x1b[0m\n")
+         out.flush()
+ 
+-    def print_ascii(self, out=None, tty=False, invert=False):
++    def print_ascii(self, out=None, tty=False, invert=False, dark=None):
+         """
+         Output the QR Code using ASCII characters.
+ 
+         :param tty: use fixed TTY color codes (forces invert=True)
+         :param invert: invert the ASCII characters (solid <-> transparent)
++        :param dark: a single character to draw dark modules with. Each module
++            is written as two copies of this character (two columns, so the
++            modules look square in a terminal); light modules are two spaces.
++            Not allowed together with tty.
+         """
+         if out is None:
+             out = sys.stdout
+@@ -291,6 +295,12 @@ class QRCode(Generic[GenericImage]):
+         if tty and not out.isatty():
+             raise OSError("Not a tty")
+ 
++        if dark is not None:
++            if tty:
++                raise ValueError("dark cannot be used with tty")
++            if len(dark) != 1:
++                raise ValueError("dark must be a single character")
++
+         if self.data_cache is None:
+             self.make()
+ 
+@@ -308,6 +318,15 @@ class QRCode(Generic[GenericImage]):
+                 return 0
+             return cast("int", self.modules[x][y])
+ 
++        if dark is not None:
++            for r in range(-self.border, modcount + self.border):
++                for c in range(-self.border, modcount + self.border):
++                    is_dark = bool(get_module(r, c)) != invert
++                    out.write((dark if is_dark else " ") * 2)
++                out.write("\n")
++            out.flush()
++            return
++
+         for r in range(-self.border, modcount + self.border, 2):
+             if tty:
+                 if not invert or r < modcount + self.border - 1:
+diff --git a/qrcode/tests/test_qrcode.py b/qrcode/tests/test_qrcode.py
+index a3f03b7..7172faa 100644
+--- a/qrcode/tests/test_qrcode.py
++++ b/qrcode/tests/test_qrcode.py
+@@ -267,6 +267,28 @@ def test_print_ascii():
+     assert printed[: len(expected)] == expected
+ 
+ 
++def test_print_ascii_dark_char():
++    qr = qrcode.QRCode(border=1)
++    f = io.StringIO()
++    qr.print_ascii(out=f, dark="#")
++    printed = f.getvalue()
++    f.close()
++    lines = printed.splitlines()
++    size = qr.modules_count + 2
++    assert len(lines) == size
++    assert "\u2588" not in printed
++    for r, line in enumerate(lines):
++        assert len(line) == size * 2
++        for c in range(qr.modules_count):
++            mr, mc = r - 1, c - 1
++            dark_here = 0 <= mr < qr.modules_count and qr.modules[mr][mc]
++            expected = "##" if dark_here else "  "
++            assert line[2 * (c + 1) : 2 * (c + 1) + 2] == expected
++
++    with pytest.raises(ValueError):
++        qr.print_ascii(out=io.StringIO(), dark="##")
++
++
+ def test_print_tty_stdout():
+     qr = qrcode.QRCode()
+     with mock.patch("sys.stdout") as fake_stdout:

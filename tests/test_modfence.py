@@ -1993,6 +1993,25 @@ class ObjectiveTest(unittest.TestCase):
         write(os.path.join(d, "table.py"), src.replace("list(docs)", "sorted(docs, key=lambda x: x.doc_id)"))
         self.assertTrue(objective.check(d, ask, ["table.py"], [], False)["asks"][0]["done"])
 
+    def test_documenting_is_proven_by_a_docstring(self):
+        # round 11 z4 (2026-12-23): "..., and document it in the docstring" was done, but the ask shares no word with
+        # the function; TinyDB's "documents" is no ask to document
+        from modfence import objective
+        d = tempfile.mkdtemp(prefix="modfence-obj-")
+        _dirs.append(d)
+        src = "class Table:\n    def search(self, cond):\n        return []\n"
+        write(os.path.join(d, "table.py"), src)
+        for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
+            subprocess.run(["git", *args], cwd=d, capture_output=True)
+        ask = "Add a limit parameter to Table.search, and document it in the docstring"
+        write(os.path.join(d, "table.py"), src.replace("cond)", "cond, limit=None)"))
+        self.assertEqual([a["done"] for a in objective.check(d, ask, ["table.py"], [], False)["asks"]], [True, False])
+        write(os.path.join(d, "table.py"), src.replace("cond):\n", 'cond, limit=None):\n        """limit: at most this many."""\n'))
+        o = objective.check(d, ask, ["table.py"], [], False)
+        self.assertEqual([a["done"] for a in o["asks"]], [True, True])
+        self.assertEqual(o["asks"][1]["evidence"], ["documented Table.search"])
+        self.assertFalse(objective.DOCS.search("reject documents that are not dicts"))
+
     def test_a_test_removed_unasked_is_said(self):
         # rounds 9-10 (2026-12-23): to remove an option nobody asked about, the agent also deleted the tests that kept it
         from modfence import objective

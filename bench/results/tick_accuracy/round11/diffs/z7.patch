@@ -1,0 +1,21 @@
+diff --git a/src/mistune/util.py b/src/mistune/util.py
+index c4f37a4..079720b 100644
+--- a/src/mistune/util.py
++++ b/src/mistune/util.py
+@@ -21,13 +21,14 @@ def expand_tab(text: str, space: str = "    ") -> str:
+ 
+ 
+ def escape(s: str, quote: bool = True) -> str:
+-    """Escape characters of ``&<>``. If quote=True, ``"`` will be
+-    converted to ``&quote;``."""
++    """Escape characters of ``&<>`` and the backtick. If quote=True, ``"``
++    will be converted to ``&quot;``. The backtick is converted to ``&#96;``."""
+     s = s.replace("&", "&amp;")
+     s = s.replace("<", "&lt;")
+     s = s.replace(">", "&gt;")
+     if quote:
+         s = s.replace('"', "&quot;")
++    s = s.replace("`", "&#96;")
+     return s
+ 
+ 
