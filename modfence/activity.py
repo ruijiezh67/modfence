@@ -191,14 +191,16 @@ def record(ev):
     if op == "edit":
         resp = ev.get("tool_response") if isinstance(ev.get("tool_response"), dict) else {}
         line["ok"] = not (failed or resp.get("error"))
-    elif op == "run" and TEST_RUN.search(line["label"]):  # did the tests pass? read from their own summary, no model
+    elif op == "run":
+        line["test"] = bool(TEST_CMD.search(str(ti.get("command") or "")))  # by what runs, never by its description
+    if line.get("test"):  # did the tests pass? read from their own summary, no model
         passed = test_result(ev.get("error") if failed else ev.get("tool_response"))  # a failing test run exits 1: a failure event
         if passed is not None:
             line["passed"] = passed
     return root, line
 
 
-TEST_RUN = re.compile(r"(?i)\btest|pytest|unittest")
+TEST_CMD = re.compile(r"(?i)\b(pytest|unittest|nose2|tox|py\.test)\b|\b(npm|pnpm|yarn|cargo|go|dotnet|mvn|gradle)\s+test\b|\bpython\S*\s+(?:-\S+\s+)*\S*test_\w*\.py\b")  # "python tests/test_x.py" runs it; "cat tests/test_x.py" does not
 
 
 def test_result(resp):

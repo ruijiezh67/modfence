@@ -54,7 +54,8 @@ def goal(root, task, end, evs, acts):
     words = str((stop or {}).get("words") or "").strip()
     said = re.findall(r"(?im)^\W*outcome[\W_]*?:[\W_]*(.+?)[\s*_.]*$", words)  # the English line the agent is asked to end with
     edited = sorted({a["path"] for a in mine if a["op"] == "edit" and a.get("path")})
-    runs = [n for n, a in enumerate(mine) if a["op"] == "run" and re.search(r"(?i)\btest|pytest|unittest", a.get("label") or "")]
+    runs = [n for n, a in enumerate(mine) if a["op"] == "run" and (a["test"] if "test" in a else  # by the command since 2026-12-23
+                                                                  bool(re.search(r"(?i)\btest|pytest|unittest", a.get("label") or "")))]
     edits = [n for n, a in enumerate(mine) if a["op"] == "edit" and a.get("path")]
     last = mine[runs[-1]].get("passed") if runs else None  # what the last test run's own summary said (None: not said)
     tests = (False if not runs else "stale" if edits and edits[-1] > runs[-1]  # Saidran's "Stale": ran, then the code changed
