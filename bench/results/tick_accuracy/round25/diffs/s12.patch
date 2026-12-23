@@ -1,0 +1,52 @@
+diff --git a/src/mistune/renderers/html.py b/src/mistune/renderers/html.py
+index aa9fcf1..f1136da 100644
+--- a/src/mistune/renderers/html.py
++++ b/src/mistune/renderers/html.py
+@@ -35,10 +35,12 @@ class HTMLRenderer(BaseRenderer):
+         self,
+         escape: bool = True,
+         allow_harmful_protocols: Optional[Union[bool, Iterable[str]]] = None,
++        codespan_class: Optional[str] = None,
+     ) -> None:
+         super(HTMLRenderer, self).__init__()
+         self._allow_harmful_protocols = allow_harmful_protocols
+         self._escape = escape
++        self._codespan_class = codespan_class
+ 
+     @property
+     def escape_enabled(self) -> bool:
+@@ -137,7 +139,10 @@ class HTMLRenderer(BaseRenderer):
+         return "<img" + self.render_attrs(attrs) + " />"
+ 
+     def codespan(self, text: str) -> str:
+-        return "<code>" + escape_text(text) + "</code>"
++        attrs: Dict[str, object] = {}
++        if self._codespan_class is not None:
++            attrs["class"] = self._codespan_class
++        return "<code" + self.render_attrs(attrs) + ">" + escape_text(text) + "</code>"
+ 
+     def linebreak(self) -> str:
+         return "<br />\n"
+diff --git a/tests/test_renderers.py b/tests/test_renderers.py
+index 631902f..f1a8360 100644
+--- a/tests/test_renderers.py
++++ b/tests/test_renderers.py
+@@ -354,6 +354,18 @@ class TestRendererMethodRegistration(TestCase):
+         self.assertIn('href="#harmful-link"', html)
+         self.assertIn('title="a&quot;b"', html)
+ 
++    def test_codespan_class(self):
++        # default None keeps the original output
++        md = create_markdown(renderer=HTMLRenderer())
++        self.assertEqual(md("`x<y`"), "<p><code>x&lt;y</code></p>\n")
++
++        # a class is added to <code>, and its value is attribute-escaped
++        md = create_markdown(renderer=HTMLRenderer(codespan_class="inline-code"))
++        self.assertEqual(md("`x`"), '<p><code class="inline-code">x</code></p>\n')
++
++        md = create_markdown(renderer=HTMLRenderer(codespan_class='a"b'))
++        self.assertEqual(md("`x`"), '<p><code class="a&quot;b">x</code></p>\n')
++
+ 
+ class TestMarkdownRendererPlugins(TestCase):
+     def test_task_list_item_can_be_overridden(self):

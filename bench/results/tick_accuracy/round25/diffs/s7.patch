@@ -1,0 +1,36 @@
+diff --git a/qrcode/main.py b/qrcode/main.py
+index 9ff86a0..2c47567 100644
+--- a/qrcode/main.py
++++ b/qrcode/main.py
+@@ -62,6 +62,13 @@ class ActiveWithNeighbors(NamedTuple):
+         return self.me
+ 
+ 
++_ERROR_CORRECT_NAMES = {
++    constants.ERROR_CORRECT_L: "L",
++    constants.ERROR_CORRECT_M: "M",
++    constants.ERROR_CORRECT_Q: "Q",
++    constants.ERROR_CORRECT_H: "H",
++}
++
+ GenericImage = TypeVar("GenericImage", bound=BaseImage)
+ GenericImageLocal = TypeVar("GenericImageLocal", bound=BaseImage)
+ 
+@@ -93,6 +100,17 @@ class QRCode(Generic[GenericImage]):
+         if image_factory is not None:
+             assert issubclass(image_factory, BaseImage)
+ 
++    def __repr__(self) -> str:
++        # Read _version directly: the version property would run best_fit()
++        # and change the object just by printing it.
++        error_correction = _ERROR_CORRECT_NAMES.get(
++            self.error_correction, self.error_correction
++        )
++        return (
++            f"QRCode(version={self._version}, error_correction={error_correction}, "
++            f"box_size={self.box_size}, border={self.border})"
++        )
++
+     @property
+     def version(self) -> int:
+         if self._version is None:

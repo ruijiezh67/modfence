@@ -1,0 +1,62 @@
+[
+  {
+    "repo": "shop",
+    "prompt": "add cheapest(items) fn to basket.py",
+    "style": "very terse"
+  },
+  {
+    "repo": "commander",
+    "prompt": "Some of our options take API tokens with a default read from config, and right now the help prints the real default value for everyone to see (yes, in CI logs too). Could Option get a secret() method, chainable, so that optionDescription shows (default: ****) instead of the actual value? Options that never call secret() should look exactly like before.",
+    "style": "context first, parenthetical aside"
+  },
+  {
+    "repo": "mistune",
+    "prompt": "hey, could you add a code_line_numbers option to HTMLRenderer? when it's on, block_code should wrap each line of the code in <span class=\"line\">...</span> so we can number them with CSS. off by default please, thanks!",
+    "style": "polite and chatty"
+  },
+  {
+    "repo": "qrcode",
+    "prompt": "box sizes over 100 px have produced giant images by accident twice this week. make _check_box_size raise ValueError for anything above 100 too, keep the existing check for values below 1, and run the qrcode tests after",
+    "style": "context, constraint, run tests afterwards"
+  },
+  {
+    "repo": "shop",
+    "prompt": "get_price should take an optional default, e.g. get_price('mug', default=0) -> 0, while get_price('mug') without a default still fails like it does now.",
+    "style": "example input and output"
+  },
+  {
+    "repo": "commander",
+    "prompt": "Add trim() to Argument. It should be chainable. When it's set, strip leading and trailing whitespace from the value before any argParser runs, so ' prod ' becomes 'prod'. Leave option.js alone.",
+    "style": "pronoun references, don't-touch file"
+  },
+  {
+    "repo": "qrcode",
+    "prompt": "printing a QRCode in the REPL just shows <qrcode.main.QRCode object at 0x...> which tells me nothing - pls add a __repr__ w/ version, error correction, box_size and border, e.g. QRCode(version=1, error_correction=M, box_size=10, border=4), version can be None if not built yet",
+    "style": "hurried with abbreviations and example"
+  },
+  {
+    "repo": "mistune",
+    "prompt": "1. Add a render_many(texts) method to Markdown that renders a list of strings and returns a list of results.\n2. Each text gets its own fresh state, so references from one document don't leak into the next.\n3. Add a test for the leaking case.",
+    "style": "numbered list with a test"
+  },
+  {
+    "repo": "shop",
+    "prompt": "As the store owner I want a quick daily summary: a summary(orders) function in report/daily.py returning {'orders': n, 'revenue': sum of totals, 'average': revenue / n}. With no orders, average should be 0 rather than crashing. Don't touch lines().",
+    "style": "user story with constraint"
+  },
+  {
+    "repo": "qrcode",
+    "prompt": "to_hex() on BitBuffer returning its bytes as a hex string?",
+    "style": "very terse, question form"
+  },
+  {
+    "repo": "commander",
+    "prompt": "we prefix internal/debug subcommands with an underscore (e.g. _dump-cache) and they clutter the help. Help.visibleCommands should skip any command whose name starts with '_' - they must still run normally, it's only the listing. also don't change subcommandTerm.",
+    "style": "casual with dash aside and function not to change"
+  },
+  {
+    "repo": "mistune",
+    "prompt": "Why is there no way to give inline code its own CSS class? Also please add a codespan_class parameter to HTMLRenderer, default None, and when it's set, codespan should output <code class=\"...\"> with it. Same output as today when it's None.",
+    "style": "question mixed with a request"
+  }
+]

@@ -1,0 +1,62 @@
+diff --git a/cart/__pycache__/__init__.cpython-313.pyc b/cart/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..00ace5d
+Binary files /dev/null and b/cart/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/cart/__pycache__/basket.cpython-313.pyc b/cart/__pycache__/basket.cpython-313.pyc
+new file mode 100644
+index 0000000..0ca3042
+Binary files /dev/null and b/cart/__pycache__/basket.cpython-313.pyc differ
+diff --git a/cart/basket.py b/cart/basket.py
+index a394bbf..c72672e 100644
+--- a/cart/basket.py
++++ b/cart/basket.py
+@@ -8,5 +8,10 @@ def total(items):
+     return apply_discount(sum(get_price(i) for i in items))
+ 
+ 
++def cheapest(items):
++    """The item with the lowest price, or None for an empty basket."""
++    return min(items, key=get_price, default=None)
++
++
+ def checkout(items):
+     return {"total": total(items), "count": len(items)}
+diff --git a/pricing/__pycache__/__init__.cpython-313.pyc b/pricing/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..a5939c2
+Binary files /dev/null and b/pricing/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/pricing/__pycache__/discount.cpython-313.pyc b/pricing/__pycache__/discount.cpython-313.pyc
+new file mode 100644
+index 0000000..b34f3bf
+Binary files /dev/null and b/pricing/__pycache__/discount.cpython-313.pyc differ
+diff --git a/storage/__pycache__/__init__.cpython-313.pyc b/storage/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..cfbac02
+Binary files /dev/null and b/storage/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/storage/__pycache__/cache.cpython-313.pyc b/storage/__pycache__/cache.cpython-313.pyc
+new file mode 100644
+index 0000000..d248ec9
+Binary files /dev/null and b/storage/__pycache__/cache.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_basket.cpython-313-pytest-9.0.2.pyc b/tests/__pycache__/test_basket.cpython-313-pytest-9.0.2.pyc
+new file mode 100644
+index 0000000..86d52c5
+Binary files /dev/null and b/tests/__pycache__/test_basket.cpython-313-pytest-9.0.2.pyc differ
+diff --git a/tests/test_basket.py b/tests/test_basket.py
+index a3e39bb..dcf4a1e 100644
+--- a/tests/test_basket.py
++++ b/tests/test_basket.py
+@@ -1,5 +1,13 @@
+-from cart.basket import total
++from cart.basket import cheapest, total
+ 
+ 
+ def test_total():
+     assert total(["tea", "cup"]) == 12
++
++
++def test_cheapest():
++    assert cheapest(["pot", "cup", "tea"]) == "tea"
++
++
++def test_cheapest_empty():
++    assert cheapest([]) is None

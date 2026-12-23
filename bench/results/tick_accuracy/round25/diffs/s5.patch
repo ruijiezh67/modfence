@@ -1,0 +1,80 @@
+diff --git a/cart/__pycache__/__init__.cpython-313.pyc b/cart/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..af8103e
+Binary files /dev/null and b/cart/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/cart/__pycache__/basket.cpython-313.pyc b/cart/__pycache__/basket.cpython-313.pyc
+new file mode 100644
+index 0000000..4466c8e
+Binary files /dev/null and b/cart/__pycache__/basket.cpython-313.pyc differ
+diff --git a/pricing/__pycache__/__init__.cpython-313.pyc b/pricing/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..2c2daa6
+Binary files /dev/null and b/pricing/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/pricing/__pycache__/discount.cpython-313.pyc b/pricing/__pycache__/discount.cpython-313.pyc
+new file mode 100644
+index 0000000..941d77e
+Binary files /dev/null and b/pricing/__pycache__/discount.cpython-313.pyc differ
+diff --git a/storage/__pycache__/__init__.cpython-313.pyc b/storage/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..292d7ff
+Binary files /dev/null and b/storage/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/storage/__pycache__/cache.cpython-313.pyc b/storage/__pycache__/cache.cpython-313.pyc
+new file mode 100644
+index 0000000..5880d12
+Binary files /dev/null and b/storage/__pycache__/cache.cpython-313.pyc differ
+diff --git a/storage/cache.py b/storage/cache.py
+index 2e5ec34..6f18f6e 100644
+--- a/storage/cache.py
++++ b/storage/cache.py
+@@ -3,5 +3,15 @@ PRICES = {"tea": 4, "pot": 30, "cup": 8}
+ TTL = 600
+ 
+ 
+-def get_price(item):
+-    return PRICES[item]
++_MISSING = object()
++
++
++def get_price(item, default=_MISSING):
++    """Return the price of item.
++
++    If item is unknown and a default is given, return the default.
++    Without a default, an unknown item raises KeyError.
++    """
++    if default is _MISSING:
++        return PRICES[item]
++    return PRICES.get(item, default)
+diff --git a/tests/__pycache__/test_basket.cpython-313-pytest-9.0.2.pyc b/tests/__pycache__/test_basket.cpython-313-pytest-9.0.2.pyc
+new file mode 100644
+index 0000000..9661462
+Binary files /dev/null and b/tests/__pycache__/test_basket.cpython-313-pytest-9.0.2.pyc differ
+diff --git a/tests/__pycache__/test_cache.cpython-313-pytest-9.0.2.pyc b/tests/__pycache__/test_cache.cpython-313-pytest-9.0.2.pyc
+new file mode 100644
+index 0000000..27e7db6
+Binary files /dev/null and b/tests/__pycache__/test_cache.cpython-313-pytest-9.0.2.pyc differ
+diff --git a/tests/test_cache.py b/tests/test_cache.py
+new file mode 100644
+index 0000000..8fec794
+--- /dev/null
++++ b/tests/test_cache.py
+@@ -0,0 +1,20 @@
++import pytest
++
++from storage.cache import get_price
++
++
++def test_known_item_ignores_default():
++    assert get_price("tea", default=0) == 4
++
++
++def test_unknown_item_returns_default():
++    assert get_price("mug", default=0) == 0
++
++
++def test_default_none_is_returned_not_raised():
++    assert get_price("mug", default=None) is None
++
++
++def test_unknown_item_without_default_raises():
++    with pytest.raises(KeyError):
++        get_price("mug")

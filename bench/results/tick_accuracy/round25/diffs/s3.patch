@@ -1,0 +1,84 @@
+diff --git a/src/mistune/renderers/html.py b/src/mistune/renderers/html.py
+index aa9fcf1..7a5b344 100644
+--- a/src/mistune/renderers/html.py
++++ b/src/mistune/renderers/html.py
+@@ -12,6 +12,7 @@ class HTMLRenderer(BaseRenderer):
+ 
+     _escape: bool
+     _allow_harmful_protocols: Optional[Union[bool, Iterable[str]]]
++    _code_line_numbers: bool
+     NAME: ClassVar[Literal["html"]] = "html"
+     SAFE_PROTOCOLS: ClassVar[Tuple[str, ...]] = (
+         "http:",
+@@ -35,10 +36,12 @@ class HTMLRenderer(BaseRenderer):
+         self,
+         escape: bool = True,
+         allow_harmful_protocols: Optional[Union[bool, Iterable[str]]] = None,
++        code_line_numbers: bool = False,
+     ) -> None:
+         super(HTMLRenderer, self).__init__()
+         self._allow_harmful_protocols = allow_harmful_protocols
+         self._escape = escape
++        self._code_line_numbers = code_line_numbers
+ 
+     @property
+     def escape_enabled(self) -> bool:
+@@ -173,7 +176,24 @@ class HTMLRenderer(BaseRenderer):
+         if info:
+             lang = info.split(None, 1)[0]
+             attrs["class"] = "language-" + lang
+-        return "<pre><code" + self.render_attrs(attrs) + ">" + escape_text(code) + "</code></pre>\n"
++        if self._code_line_numbers:
++            body = self._render_code_lines(code)
++        else:
++            body = escape_text(code)
++        return "<pre><code" + self.render_attrs(attrs) + ">" + body + "</code></pre>\n"
++
++    def _render_code_lines(self, code: str) -> str:
++        """Wrap each line of a code block in <span class="line">, so CSS can number them.
++
++        A single trailing newline ends the last line and is kept as-is, so it
++        does not create an extra empty numbered line.
++        """
++        if not code:
++            return ""
++        trailing_newline = code.endswith("\n")
++        lines = code[:-1].split("\n") if trailing_newline else code.split("\n")
++        body = "\n".join('<span class="line">' + escape_text(line) + "</span>" for line in lines)
++        return body + "\n" if trailing_newline else body
+ 
+     def block_quote(self, text: str) -> str:
+         return "<blockquote>\n" + text + "</blockquote>\n"
+diff --git a/tests/test_renderers.py b/tests/test_renderers.py
+index 631902f..7c7c5b9 100644
+--- a/tests/test_renderers.py
++++ b/tests/test_renderers.py
+@@ -30,6 +30,28 @@ class TestRSTRendererLineBreaks(TestCase):
+                 self.assertEqual(render(text), expected)
+ 
+ 
++class TestHTMLRendererCodeLineNumbers(TestCase):
++    def test_off_by_default(self):
++        render = create_markdown(renderer=HTMLRenderer())
++        self.assertEqual(
++            render("```python\na\nb\n```\n"),
++            '<pre><code class="language-python">a\nb\n</code></pre>\n',
++        )
++
++    def test_wraps_each_line(self):
++        render = create_markdown(renderer=HTMLRenderer(code_line_numbers=True))
++        self.assertEqual(
++            render("```python\na < b\n\nx = 1\n```\n"),
++            '<pre><code class="language-python"><span class="line">a &lt; b</span>\n'
++            '<span class="line"></span>\n'
++            '<span class="line">x = 1</span>\n</code></pre>\n',
++        )
++
++    def test_empty_block(self):
++        render = create_markdown(renderer=HTMLRenderer(code_line_numbers=True))
++        self.assertEqual(render("```\n```\n"), "<pre><code></code></pre>\n")
++
++
+ class TestMarkdownRendererRoundTrip(TestCase):
+     """Reformatting valid Markdown must not change its meaning: rendering the
+     reformatted source to HTML must match rendering the original source."""

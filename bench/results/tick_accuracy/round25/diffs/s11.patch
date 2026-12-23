@@ -1,0 +1,48 @@
+diff --git a/lib/help.js b/lib/help.js
+index d39a587..4a4d165 100644
+--- a/lib/help.js
++++ b/lib/help.js
+@@ -39,7 +39,10 @@ export class Help {
+    */
+ 
+   visibleCommands(cmd) {
+-    const visibleCommands = cmd.commands.filter((cmd) => !cmd._hidden);
++    // Commands whose name starts with '_' are internal/debug: they still run, but are not listed.
++    const visibleCommands = cmd.commands.filter(
++      (cmd) => !cmd._hidden && !cmd.name().startsWith('_'),
++    );
+     const helpCommand = cmd._getHelpCommand();
+     if (helpCommand && !helpCommand._hidden) {
+       visibleCommands.push(helpCommand);
+diff --git a/tests/help.visibleCommands.test.js b/tests/help.visibleCommands.test.js
+index 3955d68..68d3eb7 100644
+--- a/tests/help.visibleCommands.test.js
++++ b/tests/help.visibleCommands.test.js
+@@ -34,4 +34,27 @@ describe('Help.visibleCommands()', () => {
+       .map((cmd) => cmd.name());
+     assert.deepEqual(visibleCommandNames, ['visible', 'help']);
+   });
++
++  test('when command name starts with underscore then not visible', () => {
++    const program = new commander.Command();
++    program.command('visible', 'desc');
++    program.command('_dump-cache', 'internal desc');
++    const helper = new commander.Help();
++    const visibleCommandNames = helper
++      .visibleCommands(program)
++      .map((cmd) => cmd.name());
++    assert.deepEqual(visibleCommandNames, ['visible', 'help']);
++  });
++
++  test('when command name starts with underscore then still dispatches', async () => {
++    const program = new commander.Command();
++    let ran = false;
++    program
++      .command('_dump-cache')
++      .action(() => {
++        ran = true;
++      });
++    await program.parseAsync(['node', 'test', '_dump-cache']);
++    assert.equal(ran, true);
++  });
+ });

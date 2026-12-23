@@ -1,0 +1,64 @@
+diff --git a/src/mistune/markdown.py b/src/mistune/markdown.py
+index 1bd124d..71b8d88 100644
+--- a/src/mistune/markdown.py
++++ b/src/mistune/markdown.py
+@@ -118,3 +118,22 @@ class Markdown:
+         if s is None:
+             s = "\n"
+         return self.parse(s)[0]
++
++    def render_many(self, texts: Iterable[str]) -> List[Union[str, List[Dict[str, Any]]]]:
++        """Render a list of markdown strings and return their results in order.
++
++        Each text is parsed with its own fresh BlockState, so reference
++        definitions (e.g. ``[x]: url``) in one text never leak into another.
++
++        :param texts: markdown strings
++        :returns: one result per input text, in the same order
++        """
++        results: List[Union[str, List[Dict[str, Any]]]] = []
++        for text in texts:
++            if text is None:
++                text = "\n"
++            # no state is passed, so parse() creates a new BlockState
++            # with its own env (and therefore its own ref_links)
++            result, _state = self.parse(text, None)
++            results.append(result)
++        return results
+diff --git a/tests/test_render_many.py b/tests/test_render_many.py
+new file mode 100644
+index 0000000..cc130b9
+--- /dev/null
++++ b/tests/test_render_many.py
+@@ -0,0 +1,31 @@
++from unittest import TestCase
++
++from mistune import create_markdown
++
++
++class TestRenderMany(TestCase):
++    def test_returns_one_result_per_text_in_order(self):
++        md = create_markdown()
++        texts = ["# one\n", "two **bold**\n", "three\n"]
++        results = md.render_many(texts)
++        self.assertEqual(len(results), 3)
++        self.assertEqual(results, [md(t) for t in texts])
++
++    def test_reference_definitions_do_not_leak_between_texts(self):
++        md = create_markdown()
++        texts = [
++            "[a][x]\n\n[x]: http://e.com\n",
++            "[b][x]\n",
++        ]
++        results = md.render_many(texts)
++        # the first text defines [x] and gets a link
++        self.assertIn("http://e.com", results[0])
++        # the second text must not see that definition
++        self.assertNotIn("http://e.com", results[1])
++        self.assertNotIn("href", results[1])
++        # and it must match what a fresh instance renders on its own
++        self.assertEqual(results[1], create_markdown()("[b][x]\n"))
++
++    def test_empty_input_returns_empty_list(self):
++        md = create_markdown()
++        self.assertEqual(md.render_many([]), [])

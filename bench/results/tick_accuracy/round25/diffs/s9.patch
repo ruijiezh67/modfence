@@ -1,0 +1,15 @@
+diff --git a/report/daily.py b/report/daily.py
+index 8f046ee..4327cb8 100644
+--- a/report/daily.py
++++ b/report/daily.py
+@@ -6,3 +6,10 @@ ROWS = 20
+ 
+ def lines(orders):
+     return [f"{k + 1}. {total(o)}" for k, o in enumerate(orders[:ROWS])]
++
++
++def summary(orders):
++    n = len(orders)
++    revenue = sum(total(o) for o in orders)
++    average = revenue / n if n else 0
++    return {"orders": n, "revenue": revenue, "average": average}

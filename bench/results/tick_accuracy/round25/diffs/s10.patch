@@ -1,0 +1,18 @@
+diff --git a/qrcode/util.py b/qrcode/util.py
+index 2681423..00a4abf 100644
+--- a/qrcode/util.py
++++ b/qrcode/util.py
+@@ -499,6 +499,13 @@ class BitBuffer:
+             self.buffer[buf_index] |= 0x80 >> (self.length % 8)
+         self.length += 1
+ 
++    def to_hex(self):
++        """Return the buffer's bytes as a lowercase hex string.
++
++        A partial last byte is zero-padded on the right, as stored.
++        """
++        return bytes(self.buffer).hex()
++
+ 
+ def create_bytes(buffer: BitBuffer, rs_blocks: list[RSBlock]):
+     offset = 0

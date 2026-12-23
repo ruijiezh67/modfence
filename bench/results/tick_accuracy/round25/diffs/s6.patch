@@ -1,0 +1,137 @@
+diff --git a/lib/argument.js b/lib/argument.js
+index 6da521d..e81341c 100644
+--- a/lib/argument.js
++++ b/lib/argument.js
+@@ -17,6 +17,7 @@ export class Argument {
+     this.defaultValue = undefined;
+     this.defaultValueDescription = undefined;
+     this.argChoices = undefined;
++    this._trimValue = false;
+ 
+     switch (name[0]) {
+       case '<': // e.g. <required>
+@@ -111,6 +112,17 @@ export class Argument {
+     return this;
+   }
+ 
++  /**
++   * Strip leading and trailing whitespace from the argument value,
++   * before any custom argParser is called.
++   *
++   * @return {Argument}
++   */
++  trim() {
++    this._trimValue = true;
++    return this;
++  }
++
+   /**
+    * Make argument required.
+    *
+diff --git a/lib/command.js b/lib/command.js
+index c57ea3a..7d68d11 100644
+--- a/lib/command.js
++++ b/lib/command.js
+@@ -1462,6 +1462,9 @@ Expecting one of '${allowedValues.join("', '")}'`);
+         // Collect together remaining arguments for passing together as an array.
+         if (index < this.args.length) {
+           value = this.args.slice(index);
++          if (declaredArg._trimValue) {
++            value = value.map((v) => (v !== null ? v.trim() : v));
++          }
+           if (declaredArg.parseArg) {
+             value = value.reduce((processed, v) => {
+               return myParseArg(declaredArg, v, processed);
+@@ -1472,6 +1475,9 @@ Expecting one of '${allowedValues.join("', '")}'`);
+         }
+       } else if (index < this.args.length) {
+         value = this.args[index];
++        if (declaredArg._trimValue && value !== null) {
++          value = value.trim();
++        }
+         if (declaredArg.parseArg) {
+           value = myParseArg(declaredArg, value, declaredArg.defaultValue);
+         }
+diff --git a/tests/argument.trim.test.js b/tests/argument.trim.test.js
+new file mode 100644
+index 0000000..994312f
+--- /dev/null
++++ b/tests/argument.trim.test.js
+@@ -0,0 +1,77 @@
++import * as commander from '../index.js';
++import { Argument } from '../index.js';
++import { test, describe } from 'node:test';
++import assert from 'node:assert/strict';
++
++describe('Argument.trim()', () => {
++  test('when call .trim() then returns this', () => {
++    const argument = new Argument('<value>');
++    const result = argument.trim();
++    assert.equal(result, argument);
++  });
++
++  test('when trim set and no argParser then value is trimmed', () => {
++    let actionValue;
++    const program = new commander.Command();
++    program
++      .addArgument(new Argument('<env>').trim())
++      .action((arg) => {
++        actionValue = arg;
++      });
++    program.parse([' prod '], { from: 'user' });
++    assert.equal(actionValue, 'prod');
++  });
++
++  test('when trim set then argParser receives trimmed value', () => {
++    const seen = [];
++    const program = new commander.Command();
++    program
++      .addArgument(
++        new Argument('<env>')
++          .trim()
++          .argParser((v) => {
++            seen.push(v);
++            return v;
++          }),
++      )
++      .action(() => {});
++    program.parse([' prod '], { from: 'user' });
++    assert.deepEqual(seen, ['prod']);
++  });
++
++  test('when trim set and variadic then each value is trimmed', () => {
++    let actionValue;
++    const program = new commander.Command();
++    program
++      .addArgument(new Argument('<items...>').trim())
++      .action((arg) => {
++        actionValue = arg;
++      });
++    program.parse([' a ', '  b', 'c  '], { from: 'user' });
++    assert.deepEqual(actionValue, ['a', 'b', 'c']);
++  });
++
++  test('when trim not set then value is not trimmed', () => {
++    let actionValue;
++    const program = new commander.Command();
++    program
++      .addArgument(new Argument('<env>'))
++      .action((arg) => {
++        actionValue = arg;
++      });
++    program.parse([' prod '], { from: 'user' });
++    assert.equal(actionValue, ' prod ');
++  });
++
++  test('when trim set and argument not specified then default is not trimmed', () => {
++    let actionValue;
++    const program = new commander.Command();
++    program
++      .addArgument(new Argument('[env]').default(' dev ').trim())
++      .action((arg) => {
++        actionValue = arg;
++      });
++    program.parse([], { from: 'user' });
++    assert.equal(actionValue, ' dev ');
++  });
++});

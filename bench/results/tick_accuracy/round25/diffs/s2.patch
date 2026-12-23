@@ -1,0 +1,150 @@
+diff --git a/lib/help.js b/lib/help.js
+index d39a587..53a55fa 100644
+--- a/lib/help.js
++++ b/lib/help.js
+@@ -344,9 +344,12 @@ export class Help {
+         option.optional ||
+         (option.isBoolean() && typeof option.defaultValue === 'boolean');
+       if (showDefault) {
+-        extraInfo.push(
+-          `default: ${option.defaultValueDescription || JSON.stringify(option.defaultValue)}`,
+-        );
++        // Secret defaults are masked so the real value never reaches help output or CI logs.
++        const defaultText = option.isSecret
++          ? '****'
++          : option.defaultValueDescription ||
++            JSON.stringify(option.defaultValue);
++        extraInfo.push(`default: ${defaultText}`);
+       }
+     }
+     // preset for boolean and negated are more for programmer than end user
+diff --git a/lib/option.js b/lib/option.js
+index ff8886a..3f8c031 100644
+--- a/lib/option.js
++++ b/lib/option.js
+@@ -30,6 +30,7 @@ export class Option {
+     this.envVar = undefined;
+     this.parseArg = undefined;
+     this.hidden = false;
++    this.isSecret = false; // Default value is masked in help.
+     this.argChoices = undefined;
+     this.conflictsWith = [];
+     this.implied = undefined;
+@@ -158,6 +159,21 @@ export class Option {
+     return this;
+   }
+ 
++  /**
++   * Mask the default value in help, showing `****` instead of the real value.
++   * Use for options whose default is a secret, such as an API token read from config.
++   *
++   * @example
++   * new Option('--token <value>', 'API token').default(config.token).secret();
++   *
++   * @return {Option}
++   */
++
++  secret() {
++    this.isSecret = true;
++    return this;
++  }
++
+   /**
+    * @package
+    */
+diff --git a/tests/help.optionDescription.test.js b/tests/help.optionDescription.test.js
+index 98de536..8388406 100644
+--- a/tests/help.optionDescription.test.js
++++ b/tests/help.optionDescription.test.js
+@@ -100,4 +100,75 @@ describe('Help.optionDescription()', () => {
+       'description (choices: "one", "two")',
+     );
+   });
++
++  test('when secret option has string default then mask default value', () => {
++    const description = 'description';
++    const option = new commander.Option('-a <token>', description)
++      .default('abc123')
++      .secret();
++    const helper = new commander.Help();
++    assert.equal(
++      helper.optionDescription(option),
++      'description (default: ****)',
++    );
++  });
++
++  test('when secret option has default description then mask default description', () => {
++    const description = 'description';
++    const option = new commander.Option('-a <token>', description)
++      .default('abc123', 'from config')
++      .secret();
++    const helper = new commander.Help();
++    assert.equal(
++      helper.optionDescription(option),
++      'description (default: ****)',
++    );
++  });
++
++  test('when secret option has no default then no default shown', () => {
++    const description = 'description';
++    const option = new commander.Option('-a <token>', description).secret();
++    const helper = new commander.Help();
++    assert.equal(helper.optionDescription(option), 'description');
++  });
++
++  test('when secret option has default but default is not shown then nothing leaked', () => {
++    const description = 'description';
++    const option = new commander.Option('-a', description)
++      .default('abc123')
++      .secret();
++    const helper = new commander.Help();
++    assert.equal(helper.optionDescription(option), 'description');
++  });
++
++  test('when secret option has env then mask default and keep env name', () => {
++    const description = 'description';
++    const option = new commander.Option('-a <token>', description)
++      .default('abc123')
++      .env('API_TOKEN')
++      .secret();
++    const helper = new commander.Help();
++    assert.equal(
++      helper.optionDescription(option),
++      'description (default: ****, env: API_TOKEN)',
++    );
++  });
++
++  test('when option does not call secret then default value shown as before', () => {
++    const description = 'description';
++    const option = new commander.Option('-a <token>', description).default(
++      'abc123',
++    );
++    const helper = new commander.Help();
++    assert.equal(
++      helper.optionDescription(option),
++      'description (default: "abc123")',
++    );
++  });
++
++  test('secret() is chainable and returns the option', () => {
++    const option = new commander.Option('-a <token>');
++    assert.equal(option.secret(), option);
++    assert.equal(option.isSecret, true);
++  });
+ });
+diff --git a/typings/index.d.ts b/typings/index.d.ts
+index 1b33aaa..c07a944 100644
+--- a/typings/index.d.ts
++++ b/typings/index.d.ts
+@@ -177,6 +177,11 @@ export class Option {
+    */
+   hideHelp(hide?: boolean): this;
+ 
++  /**
++   * Mask the default value in help, showing `****` instead of the real value.
++   */
++  secret(): this;
++
+   /**
+    * Only allow option value to be one of choices.
+    */
