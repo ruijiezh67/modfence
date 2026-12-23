@@ -1947,6 +1947,22 @@ class ObjectiveTest(unittest.TestCase):
         self.assertEqual(objective.check(d, "show the totals in the daily report", ["daily.py"], [], False)["unasked"], [],
                          "an ask that names no code asks for the functions of the file it names (round 1, v6_t6)")
 
+    def test_a_name_the_change_uses_counts(self):
+        # round 10 y1 (2026-12-23): "return its results sorted by doc_id" adds doc_id to Table.search; doc_id is no
+        # changed function, yet the change is about it. A name in a comment is no evidence
+        from modfence import objective
+        d = tempfile.mkdtemp(prefix="modfence-obj-")
+        _dirs.append(d)
+        src = "class Table:\n    def search(self, docs):\n        return list(docs)\n"
+        write(os.path.join(d, "table.py"), src)
+        for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
+            subprocess.run(["git", *args], cwd=d, capture_output=True)
+        ask = "Make Table.search return its results sorted by doc_id"
+        write(os.path.join(d, "table.py"), src.replace("list(docs)", "list(docs)  # doc_id order"))
+        self.assertFalse(objective.check(d, ask, ["table.py"], [], False)["asks"][0]["done"], "a comment names it: no change")
+        write(os.path.join(d, "table.py"), src.replace("list(docs)", "sorted(docs, key=lambda x: x.doc_id)"))
+        self.assertTrue(objective.check(d, ask, ["table.py"], [], False)["asks"][0]["done"])
+
     def test_a_test_removed_unasked_is_said(self):
         # rounds 9-10 (2026-12-23): to remove an option nobody asked about, the agent also deleted the tests that kept it
         from modfence import objective

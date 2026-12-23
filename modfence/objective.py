@@ -107,6 +107,19 @@ def _head(root, path):
         return None
 
 
+def _names(src):
+    """How often each name occurs in Python code, comments and strings aside; None when it does not tokenize."""
+    import io, tokenize
+    out = {}
+    try:
+        for t in tokenize.tokenize(io.BytesIO(src or b"").readline):
+            if t.type == tokenize.NAME:
+                out[t.string] = out.get(t.string, 0) + 1
+    except (tokenize.TokenError, SyntaxError):
+        return None
+    return out
+
+
 def evidence(root, paths):
     """What changed in these files against HEAD: [{path, units: [{name, status}], values: [{name, before, after}],
     strings: [new text literals]}]; a file with no change is left out. Cached per file until it changes."""
@@ -132,8 +145,10 @@ def evidence(root, paths):
         e = None
         lf = lambda b: None if b is None else b.replace(b"\r\n", b"\n")  # core.autocrlf (Git for Windows' default): CRLF on disk, LF in HEAD
         if lf(before) != lf(after):
-            e = {"path": p, "units": [], "values": [], "strings": []}
+            e = {"path": p, "units": [], "values": [], "strings": [], "names": []}
             if p.endswith(".py"):
+                a, b = _names(before), _names(after)  # names the change added or took away: "sorted by doc_id" uses doc_id
+                e["names"] = sorted(n for n in set(a or {}) | set(b or {}) if (a or {}).get(n) != (b or {}).get(n)) if None not in (a, b) else []
                 e["units"] = [u for u in analyze.function_changes(before, after) or [] if u["name"] != "(module level)"]
                 a, b = _literals(before) if before else {}, _literals(after) if after else {}
                 e["values"] = [{"name": ".".join(x for x in k if x), "before": a.get(k), "after": b.get(k)}
@@ -219,6 +234,7 @@ def check(root, prompt, edited, steps, ran_tests, read=()):
             found.append((where, f'changed {e["path"]}', t, e["path"], where))
     changed_names = {part.lower() for e in ev for x in e["units"] + e["values"]
                      for part in re.split(r"[.()\s]+", x["name"]) if part}  # Table.cache_size -> table, cache_size
+    changed_names |= {n.lower() for e in ev if not is_test_file(e["path"]) for n in e.get("names", [])}
     out_items = []
     for text in items:
         w = _words(re.sub(FILES, " ", text))  # a file it names says where to look, not what to change
