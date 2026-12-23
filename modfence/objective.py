@@ -148,8 +148,8 @@ def _enclosing(lines, changed):
     for i in changed:
         if i >= len(lines):
             continue
-        indent = len(lines[i]) - len(lines[i].lstrip())
-        for j in range(i, -1, -1):
+        indent = len(lines[i]) - len(lines[i].lstrip()) + (lines[i].strip() in ("}", "};", "})", "});", "end"))  # a closing
+        for j in range(i, -1, -1):  # brace belongs to the block it closes
             line = lines[j]
             if not line.strip():
                 continue

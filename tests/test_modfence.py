@@ -2166,6 +2166,15 @@ class ObjectiveTest(unittest.TestCase):
                         "a change inside add() is a change to it (round 17 j4, j6)")
         self.assertFalse(objective.check(d, "Make subtractAll in src/utils.ts reject negatives", ["src/utils.ts"], [], False)["asks"][0]["done"])
 
+    def test_the_function_around_a_changed_line(self):
+        from modfence.objective import _enclosing
+        src = ("import x from 'y';\n\nexport class Help {\n  constructor() {\n    this.width = 80;\n  }\n\n  wrap(text) {\n"
+               "    if (text) {\n      return text.trim();\n    }\n    return '';\n  }\n}\n\nfunction helper(a) {\n  return a + 1;\n}\n\n"
+               "const short = (s) => s.slice(0, 3);\n").splitlines()
+        self.assertEqual({i: sorted(_enclosing(src, [i])) for i in (4, 9, 12, 16, 19, 0, 7)},
+                         {4: ["Help", "constructor"], 9: ["Help", "wrap"], 12: ["Help", "wrap"], 16: ["helper"], 19: ["short"],
+                          0: [], 7: ["Help", "wrap"]}, "not if: the method; a closing brace is its block's; a sibling is not")
+
     def test_a_test_removed_unasked_is_said(self):
         # rounds 9-10 (2026-12-23): to remove an option nobody asked about, the agent also deleted the tests that kept it
         from modfence import objective
