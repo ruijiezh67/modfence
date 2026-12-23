@@ -168,7 +168,8 @@ def warnings(root, session):
         if said in o.get("outcome", ""):
             if fails and said.startswith("Tests failed"):  # how many, and how many failed before this task too (round 21:
                 n, b = len(fails["names"]), len(fails["before"])  # 3 of 4 failures told were there before any change)
-                where = list(dict.fromkeys(os.path.basename(x.split("::")[0]) if "::" in x else x[:40] for x in fails["names"]))
+                where = list(dict.fromkeys(os.path.basename(x.split("::")[0].replace("\\\\", "/").replace("\\", "/"))
+                                           if "::" in x or "/" in x or "\\" in x else x[:40] for x in fails["names"]))  # node gives paths
                 place = f" in {', '.join(where[:2])}{', ...' if len(where) > 2 else ''}"  # where they fail: a stranger's tests
                 short += f" ({n}{place}, {'all' if b == n else b} failing before this task)" if b else f" ({n}{place})"  # read as one
             out.append(short)

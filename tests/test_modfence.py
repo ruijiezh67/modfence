@@ -2199,6 +2199,9 @@ class ObjectiveTest(unittest.TestCase):
         self.assertEqual(asks("have subcommandDescription cut long text and add '...' at the end"),
                          ["have subcommandDescription cut long text and add '...' at the end"])
         self.assertEqual(named_in("keep writing the same argParser, so can Option get a range method"), set())
+        # round 25
+        self.assertEqual(named_in("When it's set, strip whitespace before any argParser runs"), set())
+        self.assertEqual(asks("printing a QRCode just shows <object at 0x1> which tells me nothing - pls add a __repr__"), ["pls add a __repr__"])
 
         self.assertEqual(named_in("remove the purge_tables method from TinyDB"), {"purge_tables"}, "round 3 t12 still needs purge_tables")
 

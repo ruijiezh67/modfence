@@ -44,7 +44,7 @@ COURTESY = re.compile(r"(?i)^\W*(thanks?|thank you|thx|cheers|ty)\b[\w\s,!.]{0,2
 
 
 REFERENCE = re.compile(r"(?i)\s\(\s*[\w.]+(\(\))?\s*\)|\b(next to|like|similar to|same as|the same|as in|after|before|beside|from|with|using|via|calls?|calling|"
-                       r"called|marked with)\s+(the\s+|an?\s+)?[\w.]+\(?[^\s,.;]*|\bas\s+(?=[\w.]+\()[\w.]+\(\)?"
+                       r"called|marked with)\s+(the\s+|an?\s+|any\s+|every\s+|each\s+)?[\w.]+\(?[^\s,.;]*|\bas\s+(?=[\w.]+\()[\w.]+\(\)?"
                        r"|\b(e\.g\.|for example|so (that )?I can (write|call|do))\s.*$"
                        r"|\((?:[^()]|\([^()]*\))*\b(can|should|must|stays?|as is|unchanged)\b(?:[^()]|\([^()]*\))*\)")
 EXAMPLE = re.compile(r"^\W*[\w.]+\(.*\)\s*->|^\W*['\"{\[(]|^\W*(e\.g\.|for example)\b")  # "escape_md('a*b') -> 'a\\*b'": shows, asks nothing (round 23)
@@ -142,6 +142,8 @@ def asks(text):
             if (p and not HOW.match(p) and _words(p) and not p.endswith(":") and not COURTESY.match(p)
                     and not KEEP_AS_IS.search(re.sub(r"\((?:[^()]|\([^()]*\))*\)", " ", p))  # what must stay; a bracket's aside
                     and not ERROR_LINE.match(p) and not EXAMPLE.search(p)
+                    and not (re.search(r"(?i)\b(just|only|always|currently|right now)\s+(shows?|gives?|prints?|returns?|uses?|takes?)\b", p)
+                             and not REQUEST.search(p))  # "printing a QRCode just shows <object at 0x...>" (round 25): the situation
                     and not (re.search(r"(?i)\balready\b", p) and not REQUEST.search(p)  # "headings already get ids ...": context,
                              and (re.findall(r"[A-Za-z]+", p) or [""])[0].lower() not in VERBS)):  # not "Give X ... as it already does"  # ("(self.border must stay unchanged)") is no constraint on it
                 out.append(p)
