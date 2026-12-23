@@ -2264,6 +2264,23 @@ class ObjectiveTest(unittest.TestCase):
                          {4: ["Help", "constructor"], 9: ["Help", "wrap"], 12: ["Help", "wrap"], 16: ["helper"], 19: ["short"],
                           0: [], 7: ["Help", "wrap"]}, "not if: the method; a closing brace is its block's; a sibling is not")
 
+    def test_a_param_is_asked_of_init_and_a_dunder_has_words(self):
+        # round 28 (2026-12-23): "add a max_version param to QRCode" changed only __init__; "Equality would be based on
+        # the matrix" added __eq__
+        from modfence import objective
+        d = tempfile.mkdtemp(prefix="modfence-obj-")
+        _dirs.append(d)
+        os.makedirs(os.path.join(d, "qr"))
+        src = "class QRCode:\n    def __init__(self, version=None):\n        self.version = version\n"
+        write(os.path.join(d, "qr", "main.py"), src)
+        for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
+            subprocess.run(["git", *args], cwd=d, capture_output=True)
+        write(os.path.join(d, "qr", "main.py"), src.replace("version=None):", "version=None, max_version=None):\n        self.max_version = max_version"))
+        o = objective.check(d, "add a max_version param to QRCode (default None = no limit)", ["qr/main.py"], [], False)
+        self.assertEqual(([a["done"] for a in o["asks"]], o["unasked"]), ([True], []))
+        write(os.path.join(d, "qr", "main.py"), src + "\n    def __eq__(self, other):\n        return self.version == other.version\n")
+        self.assertTrue(objective.check(d, "Equality of two QRCode objects would be based on their version", ["qr/main.py"], [], False)["asks"][0]["done"])
+
     def test_a_test_removed_unasked_is_said(self):
         # rounds 9-10 (2026-12-23): to remove an option nobody asked about, the agent also deleted the tests that kept it
         from modfence import objective

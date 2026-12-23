@@ -50,6 +50,15 @@ REFERENCE = re.compile(r"(?i)\s\(\s*[\w.]+(\(\))?\s*\)|\b(next to|like|similar t
 EXAMPLE = re.compile(r"^\W*[\w.]+\(.*\)\s*->|^\W*['\"{\[(]|^\W*(e\.g\.|for example)\b")  # "escape_md('a*b') -> 'a\\*b'": shows, asks nothing (round 23)
 
 
+OPTION_ASK = re.compile(r"(?i)\b(add|give|support|accept|take|introduce)\b[^.;]{0,50}\b(option|flag|setting|parameter|param|arg|argument)\b"
+                        r"|\b(option|flag|setting|param)\b[^.;]{0,40}\bdefault")  # "add a flag to X" (rounds 22, 28); not "remove the X option"
+DUNDER = {"__eq__": {"equal", "equality", "compare", "unequal"}, "__ne__": {"equal", "unequal", "compare"},
+          "__lt__": {"compare", "sort", "order"}, "__repr__": {"repr", "representation", "print", "printing"},
+          "__str__": {"string", "str", "print", "printing"}, "__len__": {"length", "len", "size"}, "__hash__": {"hash", "hashable"},
+          "__iter__": {"iterate", "iteration", "iter", "loop"}, "__contains__": {"contain", "contains", "membership"},
+          "__bool__": {"bool", "truth", "truthy"}, "__add__": {"add", "plus"}}  # a dunder's name says nothing in words (round 28 o10)
+
+
 def named_in(text):
     """The project names an ask gives as what to change: not Python's own (KeyError), not a file, and not a name given
     as a reference ("next to render_toc_ul", "call make()", "marked with makeOptionMandatory": round 22)."""
@@ -416,7 +425,7 @@ def check(root, prompt, edited, steps, ran_tests, read=(), base=None):
             if u.get("kind") != "const":  # a constant's evidence is its value, before and after
                 # ponytail: a constant with no literal value (a frozenset key) is then no evidence: a missed tick, which
                 # costs less than the false one its name alone gave (tick-accuracy round 3, u3)
-                own = _words(u["name"]) - where
+                own = (_words(u["name"]) | DUNDER.get(u["name"].split(".")[-1], set())) - where
                 found.append((own, f'{u["status"]} {_label(u)}', t, e["path"], own | where))
         for v in e["values"]:  # a value is a setting of its file ("the cache's TTL")
             found.append((_words(v["name"]) | where, _moved(v, "->"), t, e["path"], _words(v["name"]) | where))
@@ -429,6 +438,8 @@ def check(root, prompt, edited, steps, ran_tests, read=(), base=None):
     out_items = []
     for text in items:
         w = _words(re.sub(FILES, " ", text))  # a file it names says where to look, not what to change
+        if OPTION_ASK.search(text):
+            w |= {"init"}  # "add a max_version param to QRCode": its __init__ is where (round 28 o6)
         if DOCS.search(text) and not IDENT.search(re.sub(FILES, " ", text)):  # "and document it": a docstring written, or a
             # docs file changed; round 11 z4 wrote the docstring, but "document" shares no word with the function's name
             hits = [f"documented {n}" for e in ev if not is_test_file(e["path"]) for n in e.get("docs", [])]
@@ -517,8 +528,7 @@ def check(root, prompt, edited, steps, ran_tests, read=(), base=None):
     asked_words |= _words(re.sub(r"```.*?(```|$)", " ", str(prompt or ""), flags=re.S)) if items else set()  # what the request
     # mentions anywhere, a context sentence too ("False after any add_data call": round 22 w5 once the sentence was no ask)
     asked_files = {e["path"] for e in ev for u in e["units"] if _words(u["name"].split(".")[-1]) & asked_words}
-    adds_option = any(re.search(r"(?i)\b(add|give|support|accept|take|introduce)\b[^.;]{0,50}\b(option|flag|setting|parameter)\b"
-                                r"|\b(option|flag|setting)\b[^.;]{0,40}\bdefault", t) for t in items)  # "add a flag to X" (round 22); not "remove the X option"
+    adds_option = any(OPTION_ASK.search(t) for t in items)  # "add a flag to X" (round 22); not "remove the X option"
     if adds_option or any(w.startswith(("construct", "initiali")) for w in asked_words):  # "the version given at construction" asks
         asked_words.add("init")  # for __init__ (round 12 q5)
     place_words = set().union(*[_words(t) for t in items if not IDENT.search(t)]) if items else set()  # asks naming no code
