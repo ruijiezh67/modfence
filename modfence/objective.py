@@ -192,6 +192,7 @@ def named_files(text):
 
 
 READING = re.compile(r"(?i)^\W*(read|find|look|inspect|review|check|understand|explore|locate|search|study|examine)\b")
+BUILTINS = {n.lower() for n in dir(__import__("builtins"))}  # KeyError, ValueError, print...: not the project's names
 TESTING = re.compile(r"(?i)\btests?\b|\bpytest\b|\bunittest\b")
 IDENT = re.compile(r"\b[A-Za-z]+_\w+|\b\w*[a-z][A-Z]\w*|\b[A-Z]{2,}[a-z]\w*|\b[A-Za-z]\w*\(")  # snake_case, CamelCase, JSONStorage, call(
 
@@ -216,6 +217,8 @@ def check(root, prompt, edited, steps, ran_tests, read=()):
             found.append((_words(v["name"]) | where, _moved(v, "->"), t, e["path"], _words(v["name"]) | where))
         if not e["units"] and not e["values"]:
             found.append((where, f'changed {e["path"]}', t, e["path"], where))
+    changed_names = {part.lower() for e in ev for x in e["units"] + e["values"]
+                     for part in re.split(r"[.()\s]+", x["name"]) if part}  # Table.cache_size -> table, cache_size
     out_items = []
     for text in items:
         w = _words(re.sub(FILES, " ", text))  # a file it names says where to look, not what to change
@@ -226,6 +229,11 @@ def check(root, prompt, edited, steps, ran_tests, read=()):
         else:  # code by changed code: an ask that names code (clear(), JSONStorage, place_order) by those names;
             named = bool(IDENT.search(text))  # one that only says where ("in the daily report") by the place too
             hits = [label for own, label, t, _, wide in found if not t and w & (own if named else wide)]
+            # and every name it gives (not Python's own, like KeyError) must be among the changed names: "remove the
+            # purge_tables method from TinyDB" is not done by a change to TinyDB.default_table_name (round 3, t12)
+            idents = {m.group().rstrip("(").lower() for m in IDENT.finditer(re.sub(FILES, " ", text))} - BUILTINS
+            if idents and not idents <= changed_names:
+                hits = []
         nums = [n for n in re.findall(r"\d+(?:\.\d+)?", text)]
         applied = [n for n in nums if any(_num(v["after"]) == n for e in ev for v in e["values"])]
         done = bool(hits) or bool(applied)  # a change at the right names; "tested": and tests passed after the last edit

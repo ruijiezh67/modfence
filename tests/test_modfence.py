@@ -1805,6 +1805,9 @@ class ObjectiveTest(unittest.TestCase):
         self.assertFalse(done("Remove the coupon code support from discount.py"), "a file it names says where, not what")
         self.assertTrue(done("lower the discount threshold to 80"))
         self.assertTrue(done("show the word TOTAL before each line of the daily report"), "an ask that only says where")
+        self.assertFalse(done("remove the threshold_cap setting from discount.py's threshold"),
+                         "a name it gives (threshold_cap) must be among the changed names, not just a shared word")
+        self.assertTrue(done("lower the discount threshold to 80 instead of raising KeyError"), "Python's own names are not asked for")
         # round 3: a comment edited inside a method ticked an ask about another name in that class
         write(os.path.join(d, "db.py"), "class DB:\n    def tables(self):\n        # the _default table\n        return 1\n")
         for args in (["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "z"]):
