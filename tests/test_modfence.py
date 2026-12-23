@@ -1815,9 +1815,9 @@ class GoalsTest(unittest.TestCase):
         write(path, open(path, encoding="utf-8").read().replace("2 * x", "3 * x"))
         activity.append(*activity.record({"session_id": "f", "cwd": d, "tool_name": "Edit", "tool_input": {"file_path": path}}))
         run("f", "FAILED tests/test_env.py::test_a\nFAILED tests/test_env.py::test_b\n2 failed, 9 passed")
-        self.assertEqual(goals.warnings(d, "f"), "tests failed after the last edit (2, all failing before this task)")
+        self.assertEqual(goals.warnings(d, "f"), "tests failed after the last edit (2 in test_env.py, all failing before this task)")
         run("f", "FAILED tests/test_env.py::test_a\nFAILED tests/test_api.py::test_new\n2 failed, 9 passed")
-        self.assertEqual(goals.warnings(d, "f"), "tests failed after the last edit (2, 1 failing before this task)")
+        self.assertEqual(goals.warnings(d, "f"), "tests failed after the last edit (2 in test_env.py, test_api.py, 1 failing before this task)")
 
     def test_a_question_stays_on_its_own_conversations_goal(self):
         from modfence import jit, mind, mod
