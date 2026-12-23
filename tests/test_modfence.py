@@ -1942,6 +1942,23 @@ class ObjectiveTest(unittest.TestCase):
         self.assertEqual(objective.check(d, "show the totals in the daily report", ["daily.py"], [], False)["unasked"], [],
                          "an ask that names no code asks for the functions of the file it names (round 1, v6_t6)")
 
+    def test_a_test_removed_unasked_is_said(self):
+        # rounds 9-10 (2026-12-23): to remove an option nobody asked about, the agent also deleted the tests that kept it
+        from modfence import objective
+        d = tempfile.mkdtemp(prefix="modfence-obj-")
+        _dirs.append(d)
+        os.makedirs(os.path.join(d, "tests"))
+        tests = "def test_create_dirs():\n    assert 1\n\n\ndef test_write():\n    assert 2\n"
+        write(os.path.join(d, "tests", "test_storages.py"), tests)
+        for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
+            subprocess.run(["git", *args], cwd=d, capture_output=True)
+        write(os.path.join(d, "tests", "test_storages.py"), "def test_write():\n    assert 3\n")
+        o = objective.check(d, "Make JSONStorage.write sort the keys", ["tests/test_storages.py"], [], False)
+        self.assertEqual(o["dropped_tests"], ["test_create_dirs()"])
+        self.assertIn("Removed tests nobody asked to remove: test_create_dirs().", o["outcome"])
+        self.assertEqual(objective.check(d, "remove the slow tests", ["tests/test_storages.py"], [], False)["dropped_tests"], [],
+                         "asked about tests: removing one may be the task")
+
     def test_a_new_or_removed_constant_is_worded_plainly(self):
         from modfence import objective
         d = tempfile.mkdtemp(prefix="modfence-obj-")
