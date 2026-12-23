@@ -895,7 +895,9 @@ class ModTest(unittest.TestCase):
             code, text = mod.wait(d, "r1", seconds=30)
             self.assertEqual(code, 3)
             self.assertLess(time.time() - t0, 5, "no page served: no 110 s wait for nobody")
-            self.assertIn("not running", text)
+            self.assertIn("AskUserQuestion", text, "no page: ask in the agent's own question tool")
+            self.assertIn("mod answer", text, "and write the answer back")
+            self.assertNotIn("8765", text, "never sent to open a page")
         finally:
             mod.page_up = up
         self.assertEqual(mod.load_intent(d, "r1")["status"], "waiting")
@@ -1380,6 +1382,7 @@ class MindTest(unittest.TestCase):
         self.assertIn("mod wait", self.prompt("make the limit bigger when doubling a value"))
         from modfence.jit import vague  # dogfood 2026-12-20: quality comparatives were the only flags, all false alarms
         for p in ("do more verification of codes", "make the usage more convenient", "make double faster",
+                  "你先继续帮我优化modfence", "optimize the page",
                   "make the limit 50 bigger"):
             self.assertFalse(vague(p), p)
         for p in ("make the limit bigger", "train it longer", "re-run the training with more epochs", "check more often"):

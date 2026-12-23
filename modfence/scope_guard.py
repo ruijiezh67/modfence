@@ -126,7 +126,7 @@ def _held(root, paths, session=None, sub=False):
         return None
     if sub:  # a subagent: its caller has to know a question is open
         return (f"modfence: a question to the user is open (intent {i['id']}), so change nothing until they answer. End now "
-                "and tell the agent that started you, in one line, that the question is on the modfence page.")
+                "and tell the agent that started you, in one line, that the user must answer it first.")
     return (f"modfence: you asked the user (intent {i['id']}), so change nothing until they "
             "answer. End your turn now in one line; their answer comes with their next message.")
 
@@ -289,11 +289,11 @@ def ask_cross(root, rel, session=None, sub=False):
                                         {"name": "Tell me why first", "evidence": "one line from me"}]}],
                                     **({"session": session} if session else {})})
     if (i or {}).get("status") != "answered" and sub:  # a subagent cannot wait in the background: its caller does
-        return (f"modfence: the user wants to be asked before {module} is changed; the question is on the modfence page. Do "
+        return (f"modfence: the user wants to be asked before {module} is changed, and you are a subagent. Do "
                 f"not edit {module}: end now and tell the agent that started you, in one line, that it waits for the user.")
     if (i or {}).get("status") != "answered":
         return (f"modfence: the user wants to be asked before you change {module}. Run `{wait}` as a background command (Bash "
-                f"with run_in_background), say in one line that the question is on the modfence page, and end your turn; when the "
+                f"with run_in_background) and do what it prints (with no page open, it says how to ask in your own question tool); when the "
                 f"user answers, you are told and go on. Until then do not edit {module}.")
     c = (i.get("choices") or {}).get("q1") or i.get("choice") or {}
     if c.get("kind") == "chat":  # answered in the chat: the agent read it there and follows it

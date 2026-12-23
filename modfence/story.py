@@ -205,7 +205,7 @@ def undo(root, n):
             json.dump(fj, f, indent=2)
     except (OSError, ValueError):
         pass
-    notify(root, f"the user undid your edit to {rel} on the modfence page; the file is back as it was before you "
+    notify(root, f"the user undid your edit to {rel}; the file is back as it was before you "
                  "changed it. Do not edit it again. If the task cannot be done without it, stop and tell the user why "
                  "in one line.")
     return rel

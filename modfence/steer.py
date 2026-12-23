@@ -106,7 +106,7 @@ def nudge(raw):
     iid = None if waiting else _pause(root, sid)
     if iid and ev.get("agent_id"):  # a subagent cannot wait in the background for the person: its caller does
         why = ("modfence: the user paused this conversation. Do not wait and do not try another way: end now and tell the "
-               "agent that started you, in one line, that the user paused and the question is on the modfence page.")
+               "agent that started you, in one line, that the user paused it and must answer first.")
     elif iid:
         why = (f"modfence: the user paused you. Run `{mod.wait_cmd(root)} {iid}` as a background command (Bash with "
                "run_in_background), say in one line that you paused, and end your turn; when the user says how to go on, "

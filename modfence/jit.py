@@ -83,9 +83,9 @@ def candidates(root, task, mods=None, k=3):
 # rules for stopping reach the agent. A comparative about quality ("more convenient", "more verification") is no value
 # (dogfood 2026-12-20: both flags on the owner's prompts were such false alarms).
 COMPARATIVE = re.compile(r"\b(bigger|smaller|larger|longer|shorter|faster|slower|more|fewer|less|higher|lower|better|"
-                         r"cheaper|wider|narrower|increase|decrease|reduce|raise|improve)\b|"
-                         r"更大|更小|更快|更慢|更多|更少|更长|更短|调大|调小|调高|调低|提高|降低|减少|增加", re.I)
-TUNING = re.compile(r"\b(tune|optimi[sz]e|experiment|train(?:ing)?)\b|调参|优化|实验|训练", re.I)
+                         r"cheaper|wider|narrower|increase|decrease|reduce|raise|improve|optimi[sz]e)\b|"
+                         r"更大|更小|更快|更慢|更多|更少|更长|更短|调大|调小|调高|调低|提高|降低|减少|增加|优化", re.I)
+TUNING = re.compile(r"\b(tune|experiment|train(?:ing)?)\b|调参|实验|训练", re.I)  # "optimize modfence" / "优化" mean improve
 QUANTITY = re.compile(r"\b(size|limit|cap|capacity|cache|timeout|ttl|rate|threshold|epochs?|steps?|batch|lr|runs?|rows?|"
                       r"items?|retr(?:y|ies)|delay|interval|depth|width|length|count|number|budget|temperature|seeds?|"
                       r"workers?|threads?|tolerance|window|margin|price|discount|padding|frequency|often|times?)\b|"
@@ -173,7 +173,7 @@ def message(pick, cands):
     others = [c for c in cands if c["module"] not in pick]
     person = (f"modfence: starting in {' and '.join(pick)} ({names(cands[0])})"
               + ("; also possible: " + ", ".join(c["module"] + (f" ({names(c)})" if names(c) else "") for c in others) if others else "")
-              + ". Shown live on the modfence page.")
+              + ". If it is another part, say so.")  # no page: the band above the prompt and this line are the view
     return agent, person
 
 

@@ -414,10 +414,13 @@ def wait(root, iid, seconds=WAIT_S, poll=1.0):
     if intent.get("status") != "answered":  # the page counts down from here, and says when the agent gave up waiting
         intent.update(status="waiting", waiting_at=datetime.now().astimezone().isoformat(timespec="seconds"), wait_s=seconds if up else 0)
         save_intent(root, iid, intent)
-    if not up:
-        return 3, ("modfence: the modfence page is not running, so nobody can answer there yet. Stop here and tell the "
-                   f"user in one line: run `modfence` in the project and answer at {page_url()}, or answer here in the chat. Do "
-                   "not list the readings or their weights. Their answer comes with their next message.")
+    if not up:  # no page (the usual case now): ask in the agent's own question tool, then write the answer back
+        cli = wait_cmd(root).split(" mod wait ")[0]
+        return 3, (f"modfence: no page is open, so ask the user now with your own question tool (in Claude Code: "
+                   f"AskUserQuestion; with none, in the chat): each open question in {DIR}/intents/{iid}.mod, its ask as "
+                   "written and its options' names as the labels in order, none marked recommended. Then write each answer: "
+                   f'`{cli} mod answer --project "{os.path.abspath(root).replace(os.sep, "/")}" {iid} <option number, from 0> '
+                   "--q <question id>` (or `--text <their words>` for their own words), and go on with what they picked.")
     end = time.time() + seconds
     while True:
         intent = load_intent(root, iid) or intent
@@ -440,7 +443,7 @@ PROTOCOL = ("modfence: these words leave a value open. If the code and the confi
             "exact words, \"questions\": 1-4 [{{\"id\": \"q1\", \"ask\": one short question, \"after\": [ids it depends "
             "on], \"options\": 2-3 distinct readings [{{\"name\": 2-4 words, \"description\": one line, \"evidence\": "
             "file:line or the user's words, \"differs\": {{setting: concrete value}}}}]}}], \"settings\": [{{\"key\", "
-            "\"value\", \"source\": user|default|memory|guess}}]}}, then run `{wait} <id>` as a background command (Bash with run_in_background), say in one line that the question is on the modfence page, and end your turn: when the user answers there, the command finishes, you are told, and you go on with its answer (no shell: just end your turn). "
+            "\"value\", \"source\": user|default|memory|guess}}]}}, then run `{wait} <id>` as a background command (Bash with run_in_background) and do what it prints: with no page open it says to ask in your own question tool and how to write the answer back (no shell: ask in the chat). "
             "English; never mark an option as recommended. If any sensible value would do, "
             "pick one and name it in your reply instead.")
 
@@ -496,7 +499,7 @@ def context(root, cmd="modfence"):
         if i.get("status") == "answered":
             lines.append(f'last intent {i["id"]}: ' + safe_reply(i))
         elif i.get("status") == "waiting":
-            lines.append(f'intent {i["id"]} is waiting for the user on the modfence page; run `{wait_cmd(root)} {i["id"]}` before acting on it.')
+            lines.append(f'intent {i["id"]} is waiting for the user to answer; run `{wait_cmd(root)} {i["id"]}` before acting on it.')
     return "\n".join(lines)
 
 
@@ -526,8 +529,12 @@ def main(argv):
         save_intent(root, argv[1], i)
         argv = ["wait", argv[1]]
     if argv[:1] == ["answer"] and len(argv) > 2:  # the person picked option N in Claude Code's own question card (the mod)
+        q = "q1"
+        if "--q" in argv:  # which question of the intent's tree (default q1)
+            k = argv.index("--q")
+            q, argv = argv[k + 1], argv[:k] + argv[k + 2:]
         pick = {"kind": "own", "text": " ".join(argv[3:])} if argv[2] == "--text" else {"kind": "pick", "index": int(argv[2])}
-        i = answer(root, argv[1], pick, q="q1")  # --text: what they typed under "Other"
+        i = answer(root, argv[1], pick, q=q)  # --text: what they typed under "Other"
         print(i.get("status", ""))
         return 0
     if argv[:1] == ["wait"] and len(argv) > 1:
