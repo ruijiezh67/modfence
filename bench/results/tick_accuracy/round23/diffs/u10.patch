@@ -1,0 +1,141 @@
+diff --git a/lib/argument.js b/lib/argument.js
+index 6da521d..6501edd 100644
+--- a/lib/argument.js
++++ b/lib/argument.js
+@@ -17,6 +17,7 @@ export class Argument {
+     this.defaultValue = undefined;
+     this.defaultValueDescription = undefined;
+     this.argChoices = undefined;
++    this.hidden = false;
+ 
+     switch (name[0]) {
+       case '<': // e.g. <required>
+@@ -130,6 +131,18 @@ export class Argument {
+     this.required = false;
+     return this;
+   }
++
++  /**
++   * Hide argument in help.
++   *
++   * @param {boolean} [hide=true]
++   * @return {Argument}
++   */
++
++  hideHelp(hide = true) {
++    this.hidden = !!hide;
++    return this;
++  }
+ }
+ 
+ /**
+diff --git a/lib/help.js b/lib/help.js
+index d39a587..7d27291 100644
+--- a/lib/help.js
++++ b/lib/help.js
+@@ -150,9 +150,13 @@ export class Help {
+       });
+     }
+ 
+-    // If there are any arguments with a description then return all the arguments.
+-    if (cmd.registeredArguments.find((argument) => argument.description)) {
+-      return cmd.registeredArguments;
++    const visibleArguments = cmd.registeredArguments.filter(
++      (argument) => !argument.hidden,
++    );
++
++    // If there are any arguments with a description then return all the visible arguments.
++    if (visibleArguments.find((argument) => argument.description)) {
++      return visibleArguments;
+     }
+     return [];
+   }
+diff --git a/tests/argument.hideHelp.test.js b/tests/argument.hideHelp.test.js
+new file mode 100644
+index 0000000..3605d00
+--- /dev/null
++++ b/tests/argument.hideHelp.test.js
+@@ -0,0 +1,26 @@
++import { Argument } from '../index.js';
++import { test, describe } from 'node:test';
++import assert from 'node:assert/strict';
++
++describe('Argument.hideHelp()', () => {
++  test('when call .hideHelp() then returns this', () => {
++    const argument = new Argument('<file>');
++    const result = argument.hideHelp();
++    assert.equal(result, argument);
++  });
++
++  test('when call .hideHelp() then argument.hidden is true', () => {
++    const argument = new Argument('<file>').hideHelp();
++    assert.equal(argument.hidden, true);
++  });
++
++  test('when call .hideHelp(false) then argument.hidden is false', () => {
++    const argument = new Argument('<file>').hideHelp(false);
++    assert.equal(argument.hidden, false);
++  });
++
++  test('when not called then argument.hidden is false', () => {
++    const argument = new Argument('<file>');
++    assert.equal(argument.hidden, false);
++  });
++});
+diff --git a/tests/help.visibleArguments.test.js b/tests/help.visibleArguments.test.js
+index e199ef1..7a1ef55 100644
+--- a/tests/help.visibleArguments.test.js
++++ b/tests/help.visibleArguments.test.js
+@@ -76,4 +76,28 @@ describe('Help.visibleArguments()', () => {
+     );
+     assert.deepEqual(visibleArguments[1], new commander.Argument('<file2>'));
+   });
++
++  test('when argument.hideHelp() then not returned', () => {
++    const program = new commander.Command();
++    program.addArgument(
++      new commander.Argument('<file>', 'file description').hideHelp(),
++    );
++    const helper = new commander.Help();
++    assert.deepEqual(helper.visibleArguments(program), []);
++  });
++
++  test('when hidden argument and other described argument then only other returned', () => {
++    const program = new commander.Command();
++    program.addArgument(
++      new commander.Argument('<secret>', 'secret description').hideHelp(),
++    );
++    program.argument('<file>', 'file description');
++    const helper = new commander.Help();
++    const visibleArguments = helper.visibleArguments(program);
++    assert.equal(visibleArguments.length, 1);
++    assert.deepEqual(
++      visibleArguments[0],
++      new commander.Argument('<file>', 'file description'),
++    );
++  });
+ });
+diff --git a/typings/index.d.ts b/typings/index.d.ts
+index 1b33aaa..3ee05de 100644
+--- a/typings/index.d.ts
++++ b/typings/index.d.ts
+@@ -52,6 +52,7 @@ export class Argument {
+   defaultValueDescription?: string;
+   parseArg?: <T>(value: string, previous: T) => T;
+   argChoices?: string[];
++  hidden: boolean;
+ 
+   /**
+    * Initialize a new command argument with the given name and description.
+@@ -89,6 +90,11 @@ export class Argument {
+    * Make argument optional.
+    */
+   argOptional(): this;
++
++  /**
++   * Hide argument in help.
++   */
++  hideHelp(hide?: boolean): this;
+ }
+ 
+ export class Option {

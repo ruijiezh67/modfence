@@ -1,0 +1,12 @@
+diff --git a/report/daily.py b/report/daily.py
+index 8f046ee..6f39c8a 100644
+--- a/report/daily.py
++++ b/report/daily.py
+@@ -6,3 +6,7 @@ ROWS = 20
+ 
+ def lines(orders):
+     return [f"{k + 1}. {total(o)}" for k, o in enumerate(orders[:ROWS])]
++
++
++def csv_lines(orders):
++    return ["n,total"] + [f"{k + 1},{total(o)}" for k, o in enumerate(orders[:ROWS])]

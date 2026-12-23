@@ -1,0 +1,120 @@
+diff --git a/docs/cli.rst b/docs/cli.rst
+index 3fe6882..059c460 100644
+--- a/docs/cli.rst
++++ b/docs/cli.rst
+@@ -31,6 +31,8 @@ Mistune includes a command line tool. Use ``-h`` to show its options::
+                             specify a plugin to use
+       --escape              enable the escape option
+       --hardwrap            enable the hardwrap option
++      --standalone          wrap the HTML output in a complete <!DOCTYPE html> page
++                            (html renderer only)
+       -o, --output OUTPUT   write the rendered result into file
+       -r, --renderer RENDERER
+                             specify the output renderer
+@@ -39,10 +41,29 @@ Mistune includes a command line tool. Use ``-h`` to show its options::
+ Convert Markdown to HTML
+ ------------------------
+ 
+-By default, the command line tool converts Markdown text to HTML::
++By default, the command line tool converts Markdown text to HTML. The output
++is a bare fragment, meaning only the converted elements with no ``<html>``
++or ``<body>`` tags::
+ 
+     $ python -m mistune -f README.md
+ 
++To get a complete HTML page that a browser can open directly, add
++``--standalone``. The fragment is wrapped in a minimal page::
++
++    $ python -m mistune -f README.md --standalone
++
++    <!DOCTYPE html>
++    <html>
++    <head><meta charset="utf-8"></head>
++    <body>
++    <p>...</p>
++    </body>
++    </html>
++
++The page includes ``<meta charset="utf-8">`` so non-ASCII text displays
++correctly. ``--standalone`` only applies to the HTML renderer. Combining it
++with ``-r rst`` or ``-r markdown`` is an error.
++
+ Convert Markdown to reStructuredText
+ ------------------------------------
+ 
+diff --git a/src/mistune/__main__.py b/src/mistune/__main__.py
+index 917e43e..cb37e11 100644
+--- a/src/mistune/__main__.py
++++ b/src/mistune/__main__.py
+@@ -33,7 +33,19 @@ def _md(args: argparse.Namespace) -> "Markdown":
+     )
+ 
+ 
++STANDALONE_TEMPLATE = (
++    '<!DOCTYPE html>\n<html>\n<head><meta charset="utf-8"></head>\n'
++    "<body>\n{content}</body>\n</html>\n"
++)
++
++
++def _wrap_standalone(text: str) -> str:
++    return STANDALONE_TEMPLATE.format(content=text)
++
++
+ def _output(text: str, args: argparse.Namespace) -> None:
++    if getattr(args, "standalone", False):
++        text = _wrap_standalone(text)
+     if args.output:
+         with open(args.output, "w", encoding="utf-8") as f:
+             f.write(text)
+@@ -102,9 +114,17 @@ def cli() -> None:
+         default="html",
+         help="specify the output renderer",
+     )
++    parser.add_argument(
++        "--standalone",
++        action="store_true",
++        help="wrap the HTML output in a complete <!DOCTYPE html> page (html renderer only)",
++    )
+     parser.add_argument("--version", action="version", version="mistune " + version)
+     args = parser.parse_args()
+ 
++    if args.standalone and args.renderer != "html":
++        parser.error("--standalone only works with the html renderer")
++
+     message = args.message
+     if not message and not args.file:
+         message = read_stdin()
+diff --git a/tests/test_cli.py b/tests/test_cli.py
+index 2c4b4c2..c22ebe7 100644
+--- a/tests/test_cli.py
++++ b/tests/test_cli.py
+@@ -20,3 +20,29 @@ class TestCliMessage(BaseTestCase):
+ 
+ 
+ TestCliMessage.load_fixtures("cli.txt")
++
++
++class TestCliStandalone(BaseTestCase):
++    def run_cli(self, argv: list) -> str:
++        with patch.object(sys, "argv", ["python -m mistune", *argv]):
++            buf = io.StringIO()
++            with redirect_stdout(buf):
++                cli()
++        return buf.getvalue().rstrip("\n")
++
++    def test_default_is_bare_fragment(self):
++        out = self.run_cli(["-m", "Hi **Markdown**"])
++        self.assertEqual(out, "<p>Hi <strong>Markdown</strong></p>")
++
++    def test_standalone_wraps_html(self):
++        out = self.run_cli(["-m", "Hi **Markdown**", "--standalone"])
++        self.assertTrue(out.startswith("<!DOCTYPE html>\n<html>\n"))
++        self.assertIn("<body>\n<p>Hi <strong>Markdown</strong></p>\n</body>", out)
++        self.assertTrue(out.endswith("</body>\n</html>"))
++
++    def test_standalone_rejects_non_html_renderer(self):
++        argv = ["python -m mistune", "-m", "x", "--standalone", "-r", "rst"]
++        with patch.object(sys, "argv", argv):
++            with self.assertRaises(SystemExit):
++                with redirect_stdout(io.StringIO()):
++                    cli()

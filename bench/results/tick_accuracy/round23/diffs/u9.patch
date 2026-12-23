@@ -1,0 +1,22 @@
+diff --git a/cart/basket.py b/cart/basket.py
+index a394bbf..ef15990 100644
+--- a/cart/basket.py
++++ b/cart/basket.py
+@@ -2,6 +2,8 @@
+ from pricing.discount import apply_discount
+ from storage.cache import get_price
+ 
++MAX_ITEMS = 50
++
+ 
+ def total(items):
+     """The order total after discounts."""
+@@ -9,4 +11,8 @@ def total(items):
+ 
+ 
+ def checkout(items):
++    if len(items) > MAX_ITEMS:
++        raise ValueError(
++            f"basket has {len(items)} items, more than the limit of {MAX_ITEMS}"
++        )
+     return {"total": total(items), "count": len(items)}

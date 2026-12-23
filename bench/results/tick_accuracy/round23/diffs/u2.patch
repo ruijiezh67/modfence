@@ -1,0 +1,92 @@
+diff --git a/src/mistune/renderers/html.py b/src/mistune/renderers/html.py
+index aa9fcf1..e27b2d7 100644
+--- a/src/mistune/renderers/html.py
++++ b/src/mistune/renderers/html.py
+@@ -12,6 +12,7 @@ class HTMLRenderer(BaseRenderer):
+ 
+     _escape: bool
+     _allow_harmful_protocols: Optional[Union[bool, Iterable[str]]]
++    _heading_offset: int
+     NAME: ClassVar[Literal["html"]] = "html"
+     SAFE_PROTOCOLS: ClassVar[Tuple[str, ...]] = (
+         "http:",
+@@ -35,10 +36,12 @@ class HTMLRenderer(BaseRenderer):
+         self,
+         escape: bool = True,
+         allow_harmful_protocols: Optional[Union[bool, Iterable[str]]] = None,
++        heading_offset: int = 0,
+     ) -> None:
+         super(HTMLRenderer, self).__init__()
+         self._allow_harmful_protocols = allow_harmful_protocols
+         self._escape = escape
++        self._heading_offset = heading_offset
+ 
+     @property
+     def escape_enabled(self) -> bool:
+@@ -152,6 +155,8 @@ class HTMLRenderer(BaseRenderer):
+         return "<p>" + text + "</p>\n"
+ 
+     def heading(self, text: str, level: int, **attrs: Any) -> str:
++        # Shift every heading by heading_offset, keeping it between h1 and h6.
++        level = min(max(level + self._heading_offset, 1), 6)
+         tag = "h" + str(level)
+         _id = attrs.get("id")
+         rendered_attrs = self.render_attrs({"id": _id}) if _id else ""
+diff --git a/tests/test_heading_offset.py b/tests/test_heading_offset.py
+new file mode 100644
+index 0000000..3cf7d41
+--- /dev/null
++++ b/tests/test_heading_offset.py
+@@ -0,0 +1,52 @@
++import unittest
++
++import mistune
++from mistune.renderers.html import HTMLRenderer
++
++
++def _render(text, **kwargs):
++    md = mistune.Markdown(renderer=HTMLRenderer(**kwargs))
++    return md(text)
++
++
++class TestHeadingOffset(unittest.TestCase):
++    def test_default_is_zero(self):
++        self.assertEqual(_render("# a\n\n## b\n"), "<h1>a</h1>\n<h2>b</h2>\n")
++
++    def test_explicit_zero_matches_default(self):
++        self.assertEqual(
++            _render("# a\n\n### c\n", heading_offset=0),
++            _render("# a\n\n### c\n"),
++        )
++
++    def test_positive_offset_shifts_every_level(self):
++        self.assertEqual(
++            _render("# a\n\n## b\n\n### c\n", heading_offset=1),
++            "<h2>a</h2>\n<h3>b</h3>\n<h4>c</h4>\n",
++        )
++
++    def test_offset_caps_at_h6(self):
++        self.assertEqual(
++            _render("# a\n\n##### b\n\n###### c\n", heading_offset=3),
++            "<h4>a</h4>\n<h6>b</h6>\n<h6>c</h6>\n",
++        )
++
++    def test_negative_offset_floors_at_h1(self):
++        self.assertEqual(
++            _render("# a\n\n## b\n", heading_offset=-5),
++            "<h1>a</h1>\n<h1>b</h1>\n",
++        )
++
++    def test_offset_with_escape_option(self):
++        out = _render("# a\n", heading_offset=2, escape=True)
++        self.assertEqual(out, "<h3>a</h3>\n")
++
++    def test_does_not_change_other_renderer_options(self):
++        # escape and heading_offset are independent constructor options
++        out = _render("<b>x</b>\n\n## h\n", escape=True, heading_offset=1)
++        self.assertIn("&lt;b&gt;", out)
++        self.assertIn("<h3>h</h3>", out)
++
++
++if __name__ == "__main__":
++    unittest.main()

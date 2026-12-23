@@ -1,0 +1,20 @@
+diff --git a/qrcode/main.py b/qrcode/main.py
+index 9ff86a0..bae1e70 100644
+--- a/qrcode/main.py
++++ b/qrcode/main.py
+@@ -132,6 +132,7 @@ class QRCode(Generic[GenericImage]):
+         :param optimize: Data will be split into multiple chunks to optimize
+             the QR size by finding to more compressed modes of at least this
+             length. Set to ``0`` to avoid optimizing at all.
++        :return: This QRCode instance, so calls can be chained.
+         """
+         if isinstance(data, util.QRData):
+             self.data_list.append(data)
+@@ -140,6 +141,7 @@ class QRCode(Generic[GenericImage]):
+         else:
+             self.data_list.append(util.QRData(data))
+         self.data_cache = None
++        return self
+ 
+     def make(self, fit=True):
+         """

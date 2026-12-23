@@ -1,0 +1,22 @@
+diff --git a/src/mistune/util.py b/src/mistune/util.py
+index c4f37a4..f2a213d 100644
+--- a/src/mistune/util.py
++++ b/src/mistune/util.py
+@@ -31,6 +31,17 @@ def escape(s: str, quote: bool = True) -> str:
+     return s
+ 
+ 
++_escape_md_re = re.compile(r"([*_`\[\]#])")
++
++
++def escape_md(text: str) -> str:
++    r"""Backslash-escape the Markdown special characters ``* _ ` [ ] #``.
++
++    For example, ``escape_md("a*b_c")`` returns ``"a\\*b\\_c"``.
++    """
++    return _escape_md_re.sub(r"\\\1", text)
++
++
+ def escape_url(link: str) -> str:
+     """Escape URL for safety."""
+     safe = (

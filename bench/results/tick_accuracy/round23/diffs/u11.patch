@@ -1,0 +1,49 @@
+diff --git a/Readme.md b/Readme.md
+index 6417743..affc720 100644
+--- a/Readme.md
++++ b/Readme.md
+@@ -515,6 +515,25 @@ $ custom --list x,y,z
+ [ 'x', 'y', 'z' ]
+ ```
+ 
++For a value that must be one of a fixed set, throw `InvalidArgumentError.fromChoices(value, choices)`. It builds the message for you:
++
++```js
++function parseLevel(value) {
++  const levels = ['debug', 'info', 'warn'];
++  if (!levels.includes(value)) {
++    throw commander.InvalidArgumentError.fromChoices(value, levels);
++  }
++  return value;
++}
++
++program.option('-l, --level <name>', 'log level', parseLevel);
++```
++
++```console
++$ custom --level trace
++error: option '-l, --level <name>' argument 'trace' is invalid. 'trace' is not one of: debug, info, warn.
++```
++
+ ## Commands
+ 
+ You can specify (sub)commands using `.command()` or `.addCommand()`. There are two ways these can be implemented: using an `.action()` handler attached to the command; or as a stand-alone executable file. (More detail about this later.)
+diff --git a/lib/error.js b/lib/error.js
+index d00f874..173abdc 100644
+--- a/lib/error.js
++++ b/lib/error.js
+@@ -33,4 +33,14 @@ export class InvalidArgumentError extends CommanderError {
+     Error.captureStackTrace(this, this.constructor);
+     this.name = this.constructor.name;
+   }
++
++  /**
++   * Creates an InvalidArgumentError saying the value is not one of the allowed choices
++   * @param {string} value the value that was given
++   * @param {string[]} choices the allowed values
++   * @returns {InvalidArgumentError}
++   */
++  static fromChoices(value, choices) {
++    return new InvalidArgumentError(`'${value}' is not one of: ${choices.join(', ')}.`);
++  }
+ }

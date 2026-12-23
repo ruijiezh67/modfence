@@ -1,0 +1,21 @@
+diff --git a/qrcode/util.py b/qrcode/util.py
+index 2681423..c7b7675 100644
+--- a/qrcode/util.py
++++ b/qrcode/util.py
+@@ -179,8 +179,14 @@ def length_in_bits(mode, version):
+ 
+ 
+ def check_version(version):
+-    if version < 1 or version > 40:
+-        raise ValueError(f"Invalid version (was {version}, expected 1 to 40)")
++    if isinstance(version, str):
++        try:
++            version = int(version)
++        except ValueError:
++            raise ValueError(f"Invalid version (was {version!r}, expected 1 to 40)") from None
++
++    if not isinstance(version, int) or version < 1 or version > 40:
++        raise ValueError(f"Invalid version (was {version!r}, expected 1 to 40)")
+ 
+ 
+ def lost_point(modules):

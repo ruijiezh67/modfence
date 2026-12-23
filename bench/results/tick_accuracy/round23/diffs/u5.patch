@@ -1,0 +1,88 @@
+diff --git a/qrcode/main.py b/qrcode/main.py
+index 9ff86a0..50a225c 100644
+--- a/qrcode/main.py
++++ b/qrcode/main.py
+@@ -124,6 +124,7 @@ class QRCode(Generic[GenericImage]):
+         self.data_cache = None
+         self.data_list = []
+         self._version = None
++        self._last_mask = None
+ 
+     def add_data(self, data, optimize=20):
+         """
+@@ -155,6 +156,19 @@ class QRCode(Generic[GenericImage]):
+         else:
+             self.makeImpl(self.mask_pattern)
+ 
++    def summary(self):
++        """
++        Return a one-line description of the compiled code, for example
++        ``"version 1, 21x21 modules, mask 3"``.
++
++        If the code has not been built yet, :meth:`make` is called first
++        with ``fit=True``.
++        """
++        if self.data_cache is None:
++            self.make(fit=True)
++        size = self.modules_count
++        return f"version {self.version}, {size}x{size} modules, mask {self._last_mask}"
++
+     def makeImpl(self, mask_pattern):
+         self.modules_count = self.version * 4 + 17
+ 
+@@ -182,6 +196,7 @@ class QRCode(Generic[GenericImage]):
+                 self.version, self.error_correction, self.data_list
+             )
+         self.map_data(self.data_cache, mask_pattern)
++        self._last_mask = mask_pattern
+ 
+     def setup_position_probe_pattern(self, row, col):
+         for r in range(-1, 8):
+diff --git a/qrcode/tests/test_summary.py b/qrcode/tests/test_summary.py
+new file mode 100644
+index 0000000..4aba21f
+--- /dev/null
++++ b/qrcode/tests/test_summary.py
+@@ -0,0 +1,42 @@
++import re
++
++import qrcode
++
++
++def test_summary_builds_code_when_not_made():
++    qr = qrcode.QRCode()
++    qr.add_data("hello")
++    assert qr.data_cache is None
++
++    text = qr.summary()
++
++    assert qr.data_cache is not None
++    assert re.fullmatch(r"version \d+, (\d+)x\1 modules, mask \d", text)
++
++
++def test_summary_matches_built_code():
++    qr = qrcode.QRCode()
++    qr.add_data("hello")
++    qr.make(fit=True)
++
++    text = qr.summary()
++
++    # "hello" fits in version 1 at error correction M: 21x21 modules.
++    assert text.startswith("version 1, 21x21 modules, mask ")
++    assert text == f"version 1, 21x21 modules, mask {qr._last_mask}"
++
++
++def test_summary_reports_fixed_mask():
++    qr = qrcode.QRCode(mask_pattern=5)
++    qr.add_data("hello")
++
++    assert qr.summary().endswith("mask 5")
++
++
++def test_summary_reports_mask_chosen_by_make():
++    qr = qrcode.QRCode()
++    qr.add_data("hello")
++    qr.make(fit=True)
++
++    mask = int(qr.summary().rsplit(" ", 1)[1])
++    assert 0 <= mask <= 7

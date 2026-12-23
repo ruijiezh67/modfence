@@ -1,0 +1,57 @@
+diff --git a/lib/argument.js b/lib/argument.js
+index 6da521d..ecd04e8 100644
+--- a/lib/argument.js
++++ b/lib/argument.js
+@@ -17,6 +17,7 @@ export class Argument {
+     this.defaultValue = undefined;
+     this.defaultValueDescription = undefined;
+     this.argChoices = undefined;
++    this._placeholder = undefined;
+ 
+     switch (name[0]) {
+       case '<': // e.g. <required>
+@@ -130,6 +131,17 @@ export class Argument {
+     this.required = false;
+     return this;
+   }
++
++  /**
++   * Set the text shown in help usage in place of the argument name.
++   *
++   * @param {string} text
++   * @return {Argument}
++   */
++  placeholder(text) {
++    this._placeholder = text;
++    return this;
++  }
+ }
+ 
+ /**
+@@ -141,7 +153,8 @@ export class Argument {
+  */
+ 
+ export function humanReadableArgName(arg) {
+-  const nameOutput = arg.name() + (arg.variadic === true ? '...' : '');
++  const shown = arg._placeholder !== undefined ? arg._placeholder : arg.name();
++  const nameOutput = shown + (arg.variadic === true ? '...' : '');
+ 
+   return arg.required ? '<' + nameOutput + '>' : '[' + nameOutput + ']';
+ }
+diff --git a/typings/index.d.ts b/typings/index.d.ts
+index 1b33aaa..d570a32 100644
+--- a/typings/index.d.ts
++++ b/typings/index.d.ts
+@@ -89,6 +89,12 @@ export class Argument {
+    * Make argument optional.
+    */
+   argOptional(): this;
++
++  /**
++   * Set the text shown in help usage in place of the argument name,
++   * e.g. an argument named `path` with placeholder `FILE` shows as `<FILE>` or `[FILE]`.
++   */
++  placeholder(text: string): this;
+ }
+ 
+ export class Option {
