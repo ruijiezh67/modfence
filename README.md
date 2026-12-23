@@ -35,9 +35,8 @@ In Claude Code:
 ```
 
 **You need** Claude Code 2.1.287 or later (the VS Code extension 2.1.299 or later for the question card and the band in
-its panel), and Python 3.10+ on your PATH as `python` (the hooks call it by that name; where only `python3` exists,
-as on many Macs, link it: `ln -s "$(command -v python3)" ~/.local/bin/python`, with `~/.local/bin` on your PATH).
-No dependencies, no API key.
+its panel), and Python 3.10+ on your PATH (`python` on Windows, `python3` or `python` elsewhere; the hooks find it through
+bash, which Claude Code uses on every system, Git Bash on Windows). No dependencies, no API key.
 
 ## How you work
 
@@ -103,7 +102,7 @@ Write-ups in [docs/EVALUATION.md](docs/EVALUATION.md). The short version, newest
 - **The place is a guess from words.** On prompts that name no file or function the first pick is right about half the time, so the next candidates are allowed and a question comes only beyond them. A fence you set yourself is hard.
 - **A tick proves a change at the right names, not that it is right.** Only a test run after the last edit says more; ticks also rest on word overlap, so an ask naming something absent can match a real change nearby.
 - **The hook sees file tools, not shell commands.** A script can still write outside the place; the receipt (from git) reports it, but `/modfence-undo` cannot put it back.
-- **Hooks cost time** (Windows, medians): about 0.08 s before each tool call where nobody follows the project, 0.17 s where modfence does (0.19 s more before an edit; 0.1 s in a project never set up), 0.45 s per prompt where it follows (0.1 s elsewhere).
+- **Hooks cost time** (Windows, medians, plus about 0.13 s each for the bash that finds Python): about 0.08 s before each tool call where nobody follows the project, 0.17 s where modfence does (0.19 s more before an edit; 0.1 s in a project never set up), 0.45 s per prompt where it follows (0.1 s elsewhere).
 - **Questions are judged by the agent and the words.** Measured with a simulated person and the author's own prompts only.
 - **No user study yet.** All numbers are from Haiku runs and one labeler.
 

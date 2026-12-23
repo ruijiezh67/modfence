@@ -6,13 +6,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python",
-            "timeout": 10,
-            "args": [
-              "-S",
-              "${CLAUDE_PLUGIN_ROOT}/plugin/cli.py",
-              "guard"
-            ]
+            "command": "case \"$OSTYPE\" in msys*|cygwin*|win*) P=python;; *) P=$(command -v python3 || command -v python);; esac; exec \"$P\" -S \"${CLAUDE_PLUGIN_ROOT}/plugin/cli.py\" guard",
+            "shell": "bash",
+            "timeout": 10
           }
         ]
       },
@@ -21,13 +17,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python",
-            "timeout": 10,
-            "args": [
-              "-S",
-              "${CLAUDE_PLUGIN_ROOT}/plugin/cli.py",
-              "nudge"
-            ]
+            "command": "case \"$OSTYPE\" in msys*|cygwin*|win*) P=python;; *) P=$(command -v python3 || command -v python);; esac; exec \"$P\" -S \"${CLAUDE_PLUGIN_ROOT}/plugin/cli.py\" nudge",
+            "shell": "bash",
+            "timeout": 10
           }
         ]
       }
@@ -38,14 +30,10 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python",
+            "command": "case \"$OSTYPE\" in msys*|cygwin*|win*) P=python;; *) P=$(command -v python3 || command -v python);; esac; exec \"$P\" -S \"${CLAUDE_PLUGIN_ROOT}/plugin/cli.py\" act",
+            "shell": "bash",
             "timeout": 10,
-            "async": true,
-            "args": [
-              "-S",
-              "${CLAUDE_PLUGIN_ROOT}/plugin/cli.py",
-              "act"
-            ]
+            "async": true
           }
         ]
       }
@@ -55,26 +43,17 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python",
+            "command": "case \"$OSTYPE\" in msys*|cygwin*|win*) P=python;; *) P=$(command -v python3 || command -v python);; esac; exec \"$P\" -S \"${CLAUDE_PLUGIN_ROOT}/plugin/cli.py\" mod session-hook",
+            "shell": "bash",
             "timeout": 20,
-            "args": [
-              "-S",
-              "${CLAUDE_PLUGIN_ROOT}/plugin/cli.py",
-              "mod",
-              "session-hook"
-            ],
             "async": true
           },
           {
             "type": "command",
-            "async": true,
+            "command": "case \"$OSTYPE\" in msys*|cygwin*|win*) P=python;; *) P=$(command -v python3 || command -v python);; esac; exec \"$P\" -S \"${CLAUDE_PLUGIN_ROOT}/plugin/cli.py\" ping",
+            "shell": "bash",
             "timeout": 10,
-            "command": "python",
-            "args": [
-              "-S",
-              "${CLAUDE_PLUGIN_ROOT}/plugin/cli.py",
-              "ping"
-            ]
+            "async": true
           }
         ]
       }
@@ -84,25 +63,16 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python",
-            "timeout": 20,
-            "args": [
-              "-S",
-              "${CLAUDE_PLUGIN_ROOT}/plugin/cli.py",
-              "jit",
-              "--hook"
-            ]
+            "command": "case \"$OSTYPE\" in msys*|cygwin*|win*) P=python;; *) P=$(command -v python3 || command -v python);; esac; exec \"$P\" -S \"${CLAUDE_PLUGIN_ROOT}/plugin/cli.py\" jit --hook",
+            "shell": "bash",
+            "timeout": 20
           },
           {
             "type": "command",
-            "async": true,
+            "command": "case \"$OSTYPE\" in msys*|cygwin*|win*) P=python;; *) P=$(command -v python3 || command -v python);; esac; exec \"$P\" -S \"${CLAUDE_PLUGIN_ROOT}/plugin/cli.py\" ping",
+            "shell": "bash",
             "timeout": 10,
-            "command": "python",
-            "args": [
-              "-S",
-              "${CLAUDE_PLUGIN_ROOT}/plugin/cli.py",
-              "ping"
-            ]
+            "async": true
           }
         ]
       }
@@ -112,26 +82,16 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python",
-            "timeout": 10,
-            "args": [
-              "-S",
-              "${CLAUDE_PLUGIN_ROOT}/plugin/cli.py",
-              "receipt",
-              "--stop"
-            ]
+            "command": "case \"$OSTYPE\" in msys*|cygwin*|win*) P=python;; *) P=$(command -v python3 || command -v python);; esac; exec \"$P\" -S \"${CLAUDE_PLUGIN_ROOT}/plugin/cli.py\" receipt --stop",
+            "shell": "bash",
+            "timeout": 10
           },
           {
             "type": "command",
-            "command": "python",
+            "command": "case \"$OSTYPE\" in msys*|cygwin*|win*) P=python;; *) P=$(command -v python3 || command -v python);; esac; exec \"$P\" -S \"${CLAUDE_PLUGIN_ROOT}/plugin/cli.py\" receipt --hook",
+            "shell": "bash",
             "timeout": 120,
-            "async": true,
-            "args": [
-              "-S",
-              "${CLAUDE_PLUGIN_ROOT}/plugin/cli.py",
-              "receipt",
-              "--hook"
-            ]
+            "async": true
           }
         ]
       }
@@ -142,14 +102,10 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python",
+            "command": "case \"$OSTYPE\" in msys*|cygwin*|win*) P=python;; *) P=$(command -v python3 || command -v python);; esac; exec \"$P\" -S \"${CLAUDE_PLUGIN_ROOT}/plugin/cli.py\" act",
+            "shell": "bash",
             "timeout": 10,
-            "async": true,
-            "args": [
-              "-S",
-              "${CLAUDE_PLUGIN_ROOT}/plugin/cli.py",
-              "act"
-            ]
+            "async": true
           }
         ]
       }

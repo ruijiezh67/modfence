@@ -1264,9 +1264,12 @@ class FencePluginTest(unittest.TestCase):
         for f in (".claude-plugin/plugin.json", ".claude-plugin/marketplace.json", "hooks/hooks.json"):
             load(os.path.join(root, f))  # valid JSON
         hooks = analyze.read_text(os.path.join(root, "hooks", "hooks.json"))
-        args = [x["args"] for g in load(os.path.join(root, "hooks", "hooks.json"))["hooks"].values() for x in g[0]["hooks"]]
-        self.assertIn(["-S", "${CLAUDE_PLUGIN_ROOT}/plugin/cli.py", "guard"], args, "no shell in between: python runs the hook")
-        self.assertIn(["-S", "${CLAUDE_PLUGIN_ROOT}/plugin/cli.py", "receipt", "--hook"], args)
+        cmds = [x["command"] for g in load(os.path.join(root, "hooks", "hooks.json"))["hooks"].values() for grp in g for x in grp["hooks"]]
+        # through bash, to find Python 3 by either name: python on Windows (python3 there is the Store's stub), python3
+        # first elsewhere (macOS and most Linux have no python, an old Linux's python is 2); +0.13 s a hook on Windows
+        self.assertTrue(any(c.endswith('/plugin/cli.py" guard') for c in cmds) and any(c.endswith('cli.py" receipt --hook') for c in cmds))
+        self.assertTrue(all('exec "$P" -S "${CLAUDE_PLUGIN_ROOT}/plugin/cli.py"' in c and "python3" in c for c in cmds))
+        self.assertTrue(all(x.get("shell") == "bash" for g in load(os.path.join(root, "hooks", "hooks.json"))["hooks"].values() for grp in g for x in grp["hooks"]))
         self.assertEqual(sorted(os.listdir(os.path.join(root, "commands"))), ["modfence.md"], "one command, kept simple")
         for f in ("plugin/cli.py", "commands/modfence.md"):
             self.assertTrue(os.path.exists(os.path.join(root, f)), f)
