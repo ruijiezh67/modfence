@@ -1,0 +1,296 @@
+diff --git a/src/mistune/renderers/html.py b/src/mistune/renderers/html.py
+index aa9fcf1..8555f61 100644
+--- a/src/mistune/renderers/html.py
++++ b/src/mistune/renderers/html.py
+@@ -124,7 +124,7 @@ class HTMLRenderer(BaseRenderer):
+         return "<strong>" + text + "</strong>"
+ 
+     def link(self, text: str, url: str, title: Optional[str] = None) -> str:
+-        attrs: Dict[str, object] = {"href": self.sanitize_url(url)}
++        attrs: Dict[str, object] = {"href": self.sanitize_url(url), "rel": "nofollow"}
+         if title:
+             attrs["title"] = title
+         return "<a" + self.render_attrs(attrs) + ">" + text + "</a>"
+diff --git a/tests/test_commonmark.py b/tests/test_commonmark.py
+index 3671cf9..492e1e6 100644
+--- a/tests/test_commonmark.py
++++ b/tests/test_commonmark.py
+@@ -8,7 +8,9 @@ class TestCommonMark(BaseTestCase):
+     )
+ 
+     def assert_case(self, n, text, html):
+-        result = self.markdown(text)
++        # The renderer adds rel="nofollow" to every link; the CommonMark spec HTML
++        # does not have it, so drop that attribute before comparing parsing results.
++        result = self.markdown(text).replace(' rel="nofollow"', "")
+         self.assertEqual(normalize_html(result), normalize_html(html))
+ 
+     def test_commonmark_0312_inline_html_comments(self):
+diff --git a/tests/test_inline_limits.py b/tests/test_inline_limits.py
+index a824d14..5c8f15d 100644
+--- a/tests/test_inline_limits.py
++++ b/tests/test_inline_limits.py
+@@ -13,9 +13,9 @@ def test_reference_label_length_is_measured_in_source_characters(length):
+     source = f"[text][{label}]\n\n[{label}]: /url\n"
+     result = create_markdown()(source)
+     if length <= 999:
+-        assert result == '<p><a href="/url">text</a></p>\n'
++        assert result == '<p><a href="/url" rel="nofollow">text</a></p>\n'
+     else:
+-        assert '<a href="/url">' not in result
++        assert '<a href="/url" rel="nofollow">' not in result
+         assert label in result
+ 
+ 
+@@ -23,20 +23,20 @@ def test_reference_label_length_is_measured_in_source_characters(length):
+ def test_escaped_reference_label_characters_count_toward_limit(pairs, valid):
+     label = r"\*" * pairs
+     result = create_markdown()(f"[text][{label}]\n\n[{label}]: /url\n")
+-    assert ('<a href="/url">text</a>' in result) is valid
++    assert ('<a href="/url" rel="nofollow">text</a>' in result) is valid
+ 
+ 
+ def test_reference_label_limit_does_not_limit_inline_link_text():
+     text = "a" * 2000
+-    assert create_markdown()(f"[{text}](/url)") == f'<p><a href="/url">{text}</a></p>\n'
++    assert create_markdown()(f"[{text}](/url)") == f'<p><a href="/url" rel="nofollow">{text}</a></p>\n'
+ 
+ 
+ @pytest.mark.parametrize("level,valid", [(19, True), (20, True), (21, False)])
+ def test_destination_parenthesis_limit(level, valid):
+     destination = "(" * level + "url" + ")" * level
+     result = create_markdown()(f"[text]({destination}) [ok](/ok) *em* `code`")
+-    assert ('<a href="' + destination + '">text</a>' in result) is valid
+-    assert result.endswith('<a href="/ok">ok</a> <em>em</em> <code>code</code></p>\n')
++    assert ('<a href="' + destination + '" rel="nofollow">text</a>' in result) is valid
++    assert result.endswith('<a href="/ok" rel="nofollow">ok</a> <em>em</em> <code>code</code></p>\n')
+     if not valid:
+         assert f"[text]({destination})" in result
+ 
+@@ -45,25 +45,25 @@ def test_destination_parenthesis_limit(level, valid):
+ def test_bare_destination_rejects_ascii_control_characters(character):
+     result = create_markdown()(f"[bad](a{character}b) [ok](/ok)")
+     assert result.count("<a ") == 1
+-    assert result.endswith('<a href="/ok">ok</a></p>\n')
++    assert result.endswith('<a href="/ok" rel="nofollow">ok</a></p>\n')
+ 
+ 
+ def test_parenthesized_title_rejects_unescaped_nested_parentheses():
+     result = create_markdown()('[bad](/url (a (b))) [ok](/ok "a (b)")')
+-    assert result == '<p>[bad](/url (a (b))) <a href="/ok" title="a (b)">ok</a></p>\n'
++    assert result == '<p>[bad](/url (a (b))) <a href="/ok" rel="nofollow" title="a (b)">ok</a></p>\n'
+ 
+ 
+ @pytest.mark.parametrize("destination", ["<a<b>", "<a\\\nb>", "a(b", "a)b"])
+ def test_invalid_reference_destination_remains_text(destination):
+     result = create_markdown()(f"[bad]: {destination}\n\n[bad] [ok](/ok)")
+-    assert '<a href="/ok">ok</a>' in result
++    assert '<a href="/ok" rel="nofollow">ok</a>' in result
+     assert "[bad]" in result
+     assert result.count("<a ") == 1
+ 
+ 
+ def test_invalid_image_reference_keeps_inner_link():
+     result = create_markdown()("[![x][y](/inner)](/outer)")
+-    assert result == '<p>[![x]<a href="/inner">y</a>](/outer)</p>\n'
++    assert result == '<p>[![x]<a href="/inner" rel="nofollow">y</a>](/outer)</p>\n'
+ 
+ 
+ @pytest.mark.parametrize(
+@@ -78,7 +78,7 @@ def test_invalid_image_reference_keeps_inner_link():
+ )
+ def test_failed_candidates_preserve_following_legal_syntax(source):
+     result = create_markdown()(source + " *em* `code`")
+-    assert result.endswith('<a href="/ok">ok</a> <em>em</em> <code>code</code></p>\n')
++    assert result.endswith('<a href="/ok" rel="nofollow">ok</a> <em>em</em> <code>code</code></p>\n')
+ 
+ 
+ def inline_depth(tokens):
+@@ -149,7 +149,7 @@ def test_inline_depth_aliases_configure_the_same_limit():
+ def test_code_delimiters_are_matched_by_complete_run_length():
+     source = " ".join("`" * length + "text" for length in range(1, 120))
+     result = create_markdown()(source + " [ok](/ok) *em*")
+-    assert result.endswith('<a href="/ok">ok</a> <em>em</em></p>\n')
++    assert result.endswith('<a href="/ok" rel="nofollow">ok</a> <em>em</em></p>\n')
+     assert "<code>" not in result
+ 
+ 
+@@ -167,20 +167,20 @@ def test_unclosed_inline_html_recovers_without_rescanning_the_document(marker):
+         return md("prefix " + (marker + " text ") * size + "[ok](/ok) *em* `code`")
+ 
+     _, result = assert_near_linear(TestCase(), render, 1000, 2000)
+-    assert result.endswith('<a href="/ok">ok</a> <em>em</em> <code>code</code></p>\n')
++    assert result.endswith('<a href="/ok" rel="nofollow">ok</a> <em>em</em> <code>code</code></p>\n')
+ 
+ 
+ @pytest.mark.parametrize("html", ["<??>", "<![CDATA[]]>", "<!DOCTYPE html>", "<!-->", "<!--->", "<!-- a -- b -->"])
+ def test_inline_html_delimiter_boundaries(html):
+     result = create_markdown(escape=False)("prefix " + html + " [ok](/ok)")
+-    assert result == f'<p>prefix {html} <a href="/ok">ok</a></p>\n'
++    assert result == f'<p>prefix {html} <a href="/ok" rel="nofollow">ok</a></p>\n'
+ 
+ 
+ @pytest.mark.parametrize("source", ["<!A>", "<!ABC>", "<!A!>", "<!a b>"])
+ def test_invalid_declarations_do_not_consume_later_closing_delimiters(source):
+     result = create_markdown(escape=False)("prefix " + source + " later > [ok](/ok)")
+     assert "&lt;!" in result
+-    assert result.endswith('later &gt; <a href="/ok">ok</a></p>\n')
++    assert result.endswith('later &gt; <a href="/ok" rel="nofollow">ok</a></p>\n')
+ 
+ 
+ def test_links_inside_many_pending_images_do_not_rescan_image_openers():
+@@ -190,7 +190,7 @@ def test_links_inside_many_pending_images_do_not_rescan_image_openers():
+         return md("![" * size + "[text](/inner) " * size + "](/image)" * size + " [ok](/ok)")
+ 
+     _, result = assert_near_linear(TestCase(), render, 500, 1000)
+-    assert result.endswith('<a href="/ok">ok</a></p>\n')
++    assert result.endswith('<a href="/ok" rel="nofollow">ok</a></p>\n')
+ 
+ 
+ def test_unclosed_destinations_recover_in_linear_time():
+@@ -200,4 +200,4 @@ def test_unclosed_destinations_recover_in_linear_time():
+         return md("[](" * size + " [ok](/ok) *em*")
+ 
+     _, result = assert_near_linear(TestCase(), render, 2000, 4000)
+-    assert result.endswith('<a href="/ok">ok</a> <em>em</em></p>\n')
++    assert result.endswith('<a href="/ok" rel="nofollow">ok</a> <em>em</em></p>\n')
+diff --git a/tests/test_misc.py b/tests/test_misc.py
+index 155548b..1d80919 100644
+--- a/tests/test_misc.py
++++ b/tests/test_misc.py
+@@ -129,7 +129,7 @@ class TestMiscCases(TestCase):
+ 
+     def test_harmful_links(self):
+         result = mistune.html("[h](javAscript:alert)")
+-        expected = '<p><a href="#harmful-link">h</a></p>'
++        expected = '<p><a href="#harmful-link" rel="nofollow">h</a></p>'
+         self.assertEqual(result.strip(), expected)
+ 
+     def test_backslash_space_in_link_destination_is_not_an_escape(self):
+@@ -143,7 +143,7 @@ class TestMiscCases(TestCase):
+ 
+         # An escaped punctuation character is still consumed as an escape.
+         result = mistune.html(r"[a](foo\*bar)")
+-        self.assertEqual(result.strip(), '<p><a href="foo*bar">a</a></p>')
++        self.assertEqual(result.strip(), '<p><a href="foo*bar" rel="nofollow">a</a></p>')
+ 
+     def test_harmful_links_variants(self):
+         # entity-decoded, alternate-scheme, and reference-link forms are all
+@@ -175,14 +175,14 @@ class TestMiscCases(TestCase):
+ 
+     def test_ref_link(self):
+         result = mistune.html("[link][h]\n\n[h]: /foo")
+-        expected = '<p><a href="/foo">link</a></p>'
++        expected = '<p><a href="/foo" rel="nofollow">link</a></p>'
+         self.assertEqual(result.strip(), expected)
+ 
+     def test_link_bracket_cache_cases(self):
+         cases = {
+-            "[[a]](/url)": '<p><a href="/url">[a]</a></p>',
+-            "[a [b] c](/url)": '<p><a href="/url">a [b] c</a></p>',
+-            r"[a\]b](/url)": '<p><a href="/url">a]b</a></p>',
++            "[[a]](/url)": '<p><a href="/url" rel="nofollow">[a]</a></p>',
++            "[a [b] c](/url)": '<p><a href="/url" rel="nofollow">a [b] c</a></p>',
++            r"[a\]b](/url)": '<p><a href="/url" rel="nofollow">a]b</a></p>',
+             "[a [b [c": "<p>[a [b [c</p>",
+         }
+         for text, html in cases.items():
+@@ -190,8 +190,8 @@ class TestMiscCases(TestCase):
+ 
+     def test_angle_link_escaped_backslash(self):
+         cases = {
+-            r"[link](<foo\*bar>)": '<p><a href="foo*bar">link</a></p>',
+-            "[x]: <a\\*b>\n\n[x]": '<p><a href="a*b">x</a></p>',
++            r"[link](<foo\*bar>)": '<p><a href="foo*bar" rel="nofollow">link</a></p>',
++            "[x]: <a\\*b>\n\n[x]": '<p><a href="a*b" rel="nofollow">x</a></p>',
+         }
+         for text, html in cases.items():
+             self.assertEqual(mistune.html(text).strip(), html, text)
+@@ -200,14 +200,14 @@ class TestMiscCases(TestCase):
+         renderer = mistune.HTMLRenderer(allow_harmful_protocols=True)
+         md = mistune.Markdown(renderer)
+         result = md("[h](javascript:alert)")
+-        expected = '<p><a href="javascript:alert">h</a></p>'
++        expected = '<p><a href="javascript:alert" rel="nofollow">h</a></p>'
+         self.assertEqual(result.strip(), expected)
+ 
+     def test_allow_data_protocols(self):
+         renderer = mistune.HTMLRenderer(allow_harmful_protocols=["data:"])
+         md = mistune.Markdown(renderer)
+         result = md("[h](data:alert)")
+-        expected = '<p><a href="data:alert">h</a></p>'
++        expected = '<p><a href="data:alert" rel="nofollow">h</a></p>'
+         self.assertEqual(result.strip(), expected)
+ 
+     def test_use_plugin(self):
+diff --git a/tests/test_plugins.py b/tests/test_plugins.py
+index 8f89901..11a7e5b 100644
+--- a/tests/test_plugins.py
++++ b/tests/test_plugins.py
+@@ -73,14 +73,14 @@ class TestFootnoteReferenceDefinitions(BaseTestCase):
+             "    [ref]: /url\n\n    Final paragraph.\n"
+         )
+         result = create_markdown(plugins=["footnotes"])(text)
+-        self.assertIn('<a href="/url">link</a>', result)
++        self.assertIn('<a href="/url" rel="nofollow">link</a>', result)
+         self.assertIn("Final paragraph.", result)
+         self.assertNotIn("[ref]", result)
+ 
+     def test_definition_at_end_of_footnote(self):
+         text = "Text[^one].\n\n[^one]: See [link][ref].\n\n    [ref]: /url\n"
+         result = create_markdown(plugins=["footnotes"])(text)
+-        self.assertIn('<a href="/url">link</a>', result)
++        self.assertIn('<a href="/url" rel="nofollow">link</a>', result)
+         self.assertNotIn("[ref]", result)
+ 
+     def test_existing_document_definition_takes_precedence(self):
+@@ -89,7 +89,7 @@ class TestFootnoteReferenceDefinitions(BaseTestCase):
+             "[^one]: See [link][ref].\n\n    [ref]: /replacement\n"
+         )
+         result = create_markdown(plugins=["footnotes"])(text)
+-        self.assertIn('<a href="/original">link</a>', result)
++        self.assertIn('<a href="/original" rel="nofollow">link</a>', result)
+         self.assertNotIn("replacement", result)
+ 
+     def test_missing_reference_stays_literal(self):
+diff --git a/tests/test_security_edge_cases.py b/tests/test_security_edge_cases.py
+index ebe8169..1a5524f 100644
+--- a/tests/test_security_edge_cases.py
++++ b/tests/test_security_edge_cases.py
+@@ -61,12 +61,12 @@ class TestEdgeCaseSecurity(TestCase):
+         md = create_markdown()
+         self.assertEqual(
+             md("[](foo( [outer ![inner](url)](/outer)"),
+-            '<p>[](foo( <a href="/outer">outer <img src="url" alt="inner" /></a></p>\n',
++            '<p>[](foo( <a href="/outer" rel="nofollow">outer <img src="url" alt="inner" /></a></p>\n',
+         )
+ 
+     def test_failed_angle_destination_does_not_hide_later_links(self):
+         md = create_markdown()
+         self.assertEqual(
+             md("[]( <foo [bar](/url)"),
+-            '<p>[]( &lt;foo <a href="/url">bar</a></p>\n',
++            '<p>[]( &lt;foo <a href="/url" rel="nofollow">bar</a></p>\n',
+         )
+diff --git a/tests/test_security_inline.py b/tests/test_security_inline.py
+index d32e64e..1407b69 100644
+--- a/tests/test_security_inline.py
++++ b/tests/test_security_inline.py
+@@ -36,7 +36,7 @@ class TestInlineParserSecurity(TestCase):
+     def test_failed_outer_bracket_preserves_nested_link(self):
+         html = create_markdown()("[[x](https://example.com)]")
+ 
+-        self.assertEqual('<p>[<a href="https://example.com">x</a>]</p>\n', html)
++        self.assertEqual('<p>[<a href="https://example.com" rel="nofollow">x</a>]</p>\n', html)
+ 
+     def test_failed_reference_after_nested_brackets_returns_quickly(self):
+         md = create_markdown()
+@@ -50,7 +50,7 @@ class TestInlineParserSecurity(TestCase):
+     def test_failed_reference_does_not_hide_following_inline_link(self):
+         html = create_markdown()("[foo][bar](https://example.com)")
+ 
+-        self.assertEqual('<p>[foo]<a href="https://example.com">bar</a></p>\n', html)
++        self.assertEqual('<p>[foo]<a href="https://example.com" rel="nofollow">bar</a></p>\n', html)
+ 
+     def test_unmatched_bracket_input_returns_quickly(self):
+         md = create_markdown()

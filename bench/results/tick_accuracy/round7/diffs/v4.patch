@@ -1,0 +1,27 @@
+diff --git a/cart/basket.py b/cart/basket.py
+index a394bbf..dcbbc6a 100644
+--- a/cart/basket.py
++++ b/cart/basket.py
+@@ -3,9 +3,20 @@ from pricing.discount import apply_discount
+ from storage.cache import get_price
+ 
+ 
++_total_cache = {}
++
++
+ def total(items):
+-    """The order total after discounts."""
+-    return apply_discount(sum(get_price(i) for i in items))
++    """The order total after discounts.
++
++    Results are cached per basket contents. The key is the sorted item list,
++    so the same items in a different order hit the same entry. The cache is
++    not invalidated when prices change; it lives for the life of the process.
++    """
++    key = tuple(sorted(items))
++    if key not in _total_cache:
++        _total_cache[key] = apply_discount(sum(get_price(i) for i in key))
++    return _total_cache[key]
+ 
+ 
+ def checkout(items):

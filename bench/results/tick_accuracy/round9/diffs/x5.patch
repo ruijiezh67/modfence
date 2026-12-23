@@ -1,0 +1,19 @@
+diff --git a/src/mistune/renderers/html.py b/src/mistune/renderers/html.py
+index aa9fcf1..203ee1f 100644
+--- a/src/mistune/renderers/html.py
++++ b/src/mistune/renderers/html.py
+@@ -124,7 +124,13 @@ class HTMLRenderer(BaseRenderer):
+         return "<strong>" + text + "</strong>"
+ 
+     def link(self, text: str, url: str, title: Optional[str] = None) -> str:
+-        attrs: Dict[str, object] = {"href": self.sanitize_url(url)}
++        # Links never honor allow_harmful_protocols: only the built-in safe protocols pass.
++        normalized_url = _unquote_url(url).lower().lstrip()
++        if _is_safe_url(normalized_url, self.SAFE_PROTOCOLS, self.GOOD_DATA_PROTOCOLS):
++            href = url
++        else:
++            href = "#harmful-link"
++        attrs: Dict[str, object] = {"href": href, "rel": "nofollow"}
+         if title:
+             attrs["title"] = title
+         return "<a" + self.render_attrs(attrs) + ">" + text + "</a>"

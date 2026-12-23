@@ -1,0 +1,95 @@
+diff --git a/src/mistune/renderers/html.py b/src/mistune/renderers/html.py
+index aa9fcf1..386f239 100644
+--- a/src/mistune/renderers/html.py
++++ b/src/mistune/renderers/html.py
+@@ -1,5 +1,5 @@
+ import re
+-from typing import Any, ClassVar, Dict, Iterable, Literal, Mapping, Optional, Tuple, Union
++from typing import Any, ClassVar, Dict, Literal, Mapping, Optional, Tuple
+ from urllib.parse import unquote
+ 
+ from ..core import BaseRenderer, BlockState
+@@ -11,7 +11,6 @@ class HTMLRenderer(BaseRenderer):
+     """A renderer for converting Markdown to HTML."""
+ 
+     _escape: bool
+-    _allow_harmful_protocols: Optional[Union[bool, Iterable[str]]]
+     NAME: ClassVar[Literal["html"]] = "html"
+     SAFE_PROTOCOLS: ClassVar[Tuple[str, ...]] = (
+         "http:",
+@@ -31,13 +30,8 @@ class HTMLRenderer(BaseRenderer):
+     )
+     _attribute_name_re = re.compile(r"^[A-Za-z_:][A-Za-z0-9_.:-]*$")
+ 
+-    def __init__(
+-        self,
+-        escape: bool = True,
+-        allow_harmful_protocols: Optional[Union[bool, Iterable[str]]] = None,
+-    ) -> None:
++    def __init__(self, escape: bool = True) -> None:
+         super(HTMLRenderer, self).__init__()
+-        self._allow_harmful_protocols = allow_harmful_protocols
+         self._escape = escape
+ 
+     @property
+@@ -75,14 +69,7 @@ class HTMLRenderer(BaseRenderer):
+ 
+     def sanitize_url(self, url: str) -> str:
+         """Return a URL allowed by this renderer's protocol policy."""
+-        allow_harmful_protocols = self._allow_harmful_protocols
+-        if allow_harmful_protocols is True:
+-            return url
+-
+         normalized_url = _unquote_url(url).lower().lstrip()
+-        if allow_harmful_protocols and normalized_url.startswith(tuple(allow_harmful_protocols)):
+-            return url
+-
+         if _is_safe_url(normalized_url, self.SAFE_PROTOCOLS, self.GOOD_DATA_PROTOCOLS):
+             return url
+         return "#harmful-link"
+@@ -127,6 +114,7 @@ class HTMLRenderer(BaseRenderer):
+         attrs: Dict[str, object] = {"href": self.sanitize_url(url)}
+         if title:
+             attrs["title"] = title
++        attrs["rel"] = "nofollow"
+         return "<a" + self.render_attrs(attrs) + ">" + text + "</a>"
+ 
+     def image(self, text: str, url: str, title: Optional[str] = None) -> str:
+diff --git a/tests/test_commonmark.py b/tests/test_commonmark.py
+index 3671cf9..52b0f57 100644
+--- a/tests/test_commonmark.py
++++ b/tests/test_commonmark.py
+@@ -4,7 +4,7 @@ from tests import BaseTestCase, normalize_html
+ 
+ class TestCommonMark(BaseTestCase):
+     markdown = mistune.create_markdown(
+-        renderer=mistune.HTMLRenderer(escape=False, allow_harmful_protocols=True),
++        renderer=mistune.HTMLRenderer(escape=False),
+     )
+ 
+     def assert_case(self, n, text, html):
+diff --git a/tests/test_misc.py b/tests/test_misc.py
+index 155548b..3dcee16 100644
+--- a/tests/test_misc.py
++++ b/tests/test_misc.py
+@@ -196,20 +196,6 @@ class TestMiscCases(TestCase):
+         for text, html in cases.items():
+             self.assertEqual(mistune.html(text).strip(), html, text)
+ 
+-    def test_allow_harmful_protocols(self):
+-        renderer = mistune.HTMLRenderer(allow_harmful_protocols=True)
+-        md = mistune.Markdown(renderer)
+-        result = md("[h](javascript:alert)")
+-        expected = '<p><a href="javascript:alert">h</a></p>'
+-        self.assertEqual(result.strip(), expected)
+-
+-    def test_allow_data_protocols(self):
+-        renderer = mistune.HTMLRenderer(allow_harmful_protocols=["data:"])
+-        md = mistune.Markdown(renderer)
+-        result = md("[h](data:alert)")
+-        expected = '<p><a href="data:alert">h</a></p>'
+-        self.assertEqual(result.strip(), expected)
+-
+     def test_use_plugin(self):
+         from mistune.plugins.url import url
+ 

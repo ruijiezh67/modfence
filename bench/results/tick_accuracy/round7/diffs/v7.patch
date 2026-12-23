@@ -1,0 +1,89 @@
+diff --git a/qrcode/image/pil.py b/qrcode/image/pil.py
+index 0c19ee5..cdb084d 100644
+--- a/qrcode/image/pil.py
++++ b/qrcode/image/pil.py
+@@ -16,6 +16,7 @@ class PilImage(qrcode.image.base.BaseImage):
+ 
+         back_color = kwargs.get("back_color", "white")
+         fill_color = kwargs.get("fill_color", "black")
++        border_color = kwargs.get("border_color")
+ 
+         try:
+             fill_color = fill_color.lower()
+@@ -24,7 +25,8 @@ class PilImage(qrcode.image.base.BaseImage):
+             pass
+ 
+         # L mode (1 mode) color = (r*299 + g*587 + b*114)//1000
+-        if fill_color == "black" and back_color == "white":
++        # A border_color needs a colour mode, so the 1-bit shortcut is skipped.
++        if fill_color == "black" and back_color == "white" and border_color is None:
+             mode = "1"
+             fill_color = 0
+             if back_color == "white":
+@@ -38,6 +40,22 @@ class PilImage(qrcode.image.base.BaseImage):
+         img = Image.new(mode, (self.pixel_size, self.pixel_size), back_color)
+         self.fill_color = fill_color
+         self._idr = ImageDraw.Draw(img)
++
++        # Paint the quiet-zone border (outside the modules) with border_color.
++        if border_color is not None and self.border:
++            if isinstance(border_color, str):
++                border_color = border_color.lower()
++            border_px = self.border * self.box_size
++            size = self.pixel_size - 1
++            # top, bottom, left, right strips
++            self._idr.rectangle([0, 0, size, border_px - 1], fill=border_color)
++            self._idr.rectangle(
++                [0, self.pixel_size - border_px, size, size], fill=border_color
++            )
++            self._idr.rectangle([0, 0, border_px - 1, size], fill=border_color)
++            self._idr.rectangle(
++                [self.pixel_size - border_px, 0, size, size], fill=border_color
++            )
+         return img
+ 
+     def drawrect(self, row, col):
+diff --git a/qrcode/main.py b/qrcode/main.py
+index 9ff86a0..034601a 100644
+--- a/qrcode/main.py
++++ b/qrcode/main.py
+@@ -334,6 +334,11 @@ class QRCode(Generic[GenericImage]):
+         Make an image from the QR Code data.
+ 
+         If the data has not been compiled yet, make it first.
++
++        Extra keyword arguments are passed to the image factory. For the PIL
++        factory, ``border_color`` sets the colour of the quiet-zone border
++        (the ``border`` area around the modules). It defaults to ``None``,
++        which keeps the background colour. The PyPNG factory ignores it.
+         """
+         # Raise a warning that 'embeded' is still used
+         if kwargs.get("embeded_image_path") or kwargs.get("embeded_image"):
+diff --git a/qrcode/tests/test_qrcode_pil.py b/qrcode/tests/test_qrcode_pil.py
+index 2045380..e25fc39 100644
+--- a/qrcode/tests/test_qrcode_pil.py
++++ b/qrcode/tests/test_qrcode_pil.py
+@@ -156,3 +156,23 @@ def test_embedded_image_and_error_correction(tmp_path):
+ 
+ def test_shortcut():
+     qrcode.make("image")
++
++
++def test_render_pil_border_color():
++    qr = qrcode.QRCode(border=4, box_size=10)
++    qr.add_data(UNICODE_TEXT)
++    img = qr.make_image(border_color="red").get_image()
++    border_px = 4 * 10
++    # Corners and edges of the quiet zone use border_color
++    for x, y in [(0, 0), (img.width - 1, 0), (0, img.height - 1), (5, img.height // 2)]:
++        assert img.getpixel((x, y))[:3] == (255, 0, 0)
++    # The area just inside the quiet zone is not painted with border_color
++    assert img.getpixel((border_px, border_px))[:3] != (255, 0, 0)
++
++
++def test_render_pil_border_color_default_unchanged():
++    qr = qrcode.QRCode(border=4, box_size=10)
++    qr.add_data(UNICODE_TEXT)
++    img = qr.make_image().get_image()
++    assert img.mode == "1"
++    assert img.getpixel((0, 0)) == 255

@@ -1,0 +1,35 @@
+diff --git a/src/mistune/renderers/markdown.py b/src/mistune/renderers/markdown.py
+index 9498cc0..4fe97bf 100644
+--- a/src/mistune/renderers/markdown.py
++++ b/src/mistune/renderers/markdown.py
+@@ -8,7 +8,7 @@ from ._list import render_list, render_list_item
+ 
+ fenced_re = re.compile(r"^ {0,3}([`~]+)", re.M)
+ _backtick_run_re = re.compile(r"`+")
+-_literal_inline_markers_re = re.compile(r"&(?:#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]+);|([\\`<!&])")
++_literal_inline_markers_re = re.compile(r"&(?:#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]+);|([\\`<!&~])")
+ 
+ #: leading markers that would be parsed as a new block (list, heading, block
+ #: quote) if they appear unescaped at the start of a line.
+@@ -59,7 +59,8 @@ class MarkdownRenderer(BaseRenderer):
+         if raw and all(c in "*_" for c in raw):
+             return "".join("\\" + c for c in raw)
+         # Keep literal escapes, code delimiters, image introducers, HTML
+-        # delimiters and entity prefixes from becoming markup on re-parse.
++        # delimiters, strikethrough tildes and entity prefixes from becoming
++        # markup on re-parse.
+         # Complete entity references already in this token keep their meaning;
+         # escaped ampersands arrive in a separate text token.
+         return _literal_inline_markers_re.sub(lambda m: "\\" + m[1] if m[1] else m[0], raw)
+@@ -90,9 +91,8 @@ class MarkdownRenderer(BaseRenderer):
+         attrs = token["attrs"]
+         url: str = attrs["url"]
+         title = attrs.get("title")
+-        if token["type"] == "link" and text == url and not title:
+-            return "<" + text + ">"
+-        elif token["type"] == "link" and "mailto:" + text == url and not title:
++        # an autolink (<url> or <address>) round-trips only when the text is the URL itself
++        if token["type"] == "link" and not title and url in (text, "mailto:" + text):
+             return "<" + text + ">"
+ 
+         out += "("

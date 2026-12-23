@@ -1,0 +1,11 @@
+diff --git a/pricing/discount.py b/pricing/discount.py
+index ec487ff..a94cb12 100644
+--- a/pricing/discount.py
++++ b/pricing/discount.py
+@@ -1,5 +1,5 @@
+ """Discount rules."""
+-THRESHOLD = 100
++THRESHOLD = 60
+ RATE = 0.10
+ 
+ 

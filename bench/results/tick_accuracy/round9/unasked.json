@@ -1,0 +1,14 @@
+{
+ "x1": [],
+ "x2": [
+  "changed HTMLRenderer.__init__()",
+  "changed HTMLRenderer.sanitize_url()"
+ ],
+ "x3": [
+  "changed HTMLRenderer.__init__()",
+  "changed HTMLRenderer.sanitize_url()"
+ ],
+ "x4": [],
+ "x5": [],
+ "x6": []
+}

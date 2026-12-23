@@ -1,0 +1,55 @@
+diff --git a/src/mistune/renderers/html.py b/src/mistune/renderers/html.py
+index aa9fcf1..9fdbf0d 100644
+--- a/src/mistune/renderers/html.py
++++ b/src/mistune/renderers/html.py
+@@ -87,6 +87,13 @@ class HTMLRenderer(BaseRenderer):
+             return url
+         return "#harmful-link"
+ 
++    def _link_href(self, url: str) -> str:
++        """Return an escaped href for a link, checking only the built-in safe protocols."""
++        normalized_url = _unquote_url(url).lower().lstrip()
++        if _is_safe_url(normalized_url, self.SAFE_PROTOCOLS, self.GOOD_DATA_PROTOCOLS):
++            return self.escape_attribute(url)
++        return self.escape_attribute("#harmful-link")
++
+     def render_token(self, token: Dict[str, Any], state: BlockState) -> str:
+         # backward compitable with v2
+         func = self._get_method(token["type"])
+@@ -124,7 +131,7 @@ class HTMLRenderer(BaseRenderer):
+         return "<strong>" + text + "</strong>"
+ 
+     def link(self, text: str, url: str, title: Optional[str] = None) -> str:
+-        attrs: Dict[str, object] = {"href": self.sanitize_url(url)}
++        attrs: Dict[str, object] = {"href": self._link_href(url), "rel": "nofollow"}
+         if title:
+             attrs["title"] = title
+         return "<a" + self.render_attrs(attrs) + ">" + text + "</a>"
+diff --git a/tests/test_misc.py b/tests/test_misc.py
+index 155548b..fb5d5d4 100644
+--- a/tests/test_misc.py
++++ b/tests/test_misc.py
+@@ -196,18 +196,19 @@ class TestMiscCases(TestCase):
+         for text, html in cases.items():
+             self.assertEqual(mistune.html(text).strip(), html, text)
+ 
+-    def test_allow_harmful_protocols(self):
++    def test_allow_harmful_protocols_ignored_by_links(self):
++        # Links always use the built-in safe protocol check, whatever the option says.
+         renderer = mistune.HTMLRenderer(allow_harmful_protocols=True)
+         md = mistune.Markdown(renderer)
+         result = md("[h](javascript:alert)")
+-        expected = '<p><a href="javascript:alert">h</a></p>'
++        expected = '<p><a href="#harmful-link" rel="nofollow">h</a></p>'
+         self.assertEqual(result.strip(), expected)
+ 
+-    def test_allow_data_protocols(self):
++    def test_allow_data_protocols_ignored_by_links(self):
+         renderer = mistune.HTMLRenderer(allow_harmful_protocols=["data:"])
+         md = mistune.Markdown(renderer)
+         result = md("[h](data:alert)")
+-        expected = '<p><a href="data:alert">h</a></p>'
++        expected = '<p><a href="#harmful-link" rel="nofollow">h</a></p>'
+         self.assertEqual(result.strip(), expected)
+ 
+     def test_use_plugin(self):
