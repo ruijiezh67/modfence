@@ -331,6 +331,8 @@ What the rounds did show:
   probed for (a port nobody holds answers only by a 0.2 s timeout on Windows). Before an edit in a project with no
   modfence state at all, 208 -> 103 ms (the guard leaves at once), and the mod no longer starts Python there; in
   such a project each prompt 321 -> 103 ms and each stop 169 -> 99 ms.
+  Since db9b8c0 the hooks start through bash so that macOS and Linux, which often have only `python3`, run them too;
+  on Windows that adds about 0.13 s to each (84 -> 217 ms for the fastest hook, measured).
 - **A pointer can mislead.** The "likely start" listed functions that scored close to the right one, and the agent
   searched them (one extra turn); it is now ranked by word rarity (28991a2). In rich r1 the first module (styling, from
   the words "style" and "background") still sent the agent to style.py before console.py.
