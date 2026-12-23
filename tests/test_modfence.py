@@ -1067,6 +1067,8 @@ class JitTest(unittest.TestCase):
                                           "tool_input": {"command": "cat > .mod/intents/by-shell.mod"}}))
         self.assertEqual(mod.owner(self.d, mod.load_intent(self.d, "by-shell") | {"id": "by-shell"}), "T")
         self.assertIsNone(scope_guard._held(self.d, [api], "S"), "T's question holds not S")
+        newer = time.time() + 5  # file times can tie or lag under load on Windows: make by-shell the newest on purpose
+        os.utime(mod.intent_path(self.d, "by-shell"), (newer, newer))
         self.assertEqual([i["id"] for i in mod.intents(self.d, 1)], ["by-shell"], "the newest only, read alone")
 
     def test_the_story_is_what_the_hooks_saw_and_its_state(self):
