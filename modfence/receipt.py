@@ -195,7 +195,7 @@ def text(r):
     if r["outside_fence"]:
         out.append("OUTSIDE THE FENCE: " + ", ".join(r["outside_fence"]))
     if r.get("crossed"):
-        out.append("crossed the task's fence after saying why: " + ", ".join(r["crossed"]))
+        out.append("outside where the task started (recorded, can be undone): " + ", ".join(r["crossed"]))
     elif r["outside_fence"] is not None:
         out.append("fence: every change is inside it.")
     if r["blocked"]:
