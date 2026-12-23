@@ -326,7 +326,9 @@ What the rounds did show:
   Measured again on 2026-12-23 ([`bench/hook_latency.py`](../bench/hook_latency.py), mistune clone, median of 15,
   Python 3.13 on Windows, python -S alone 75 ms), after 9a4ecd8 and c24325f dropped slow imports: before each tool
   call 246 -> 81 ms where nobody follows the project and 305 -> 171 ms where modfence follows it; before an edit
-  another 324 -> 193 ms; on each prompt about 570 ms (unchanged; it scores the module map).
+  another 324 -> 193 ms. On each prompt (synchronous) 726 -> 321 ms where nobody follows and about 570 -> 452 ms
+  where modfence follows, and at each stop 278 -> 169 ms, once the page wrote its port to a file instead of being
+  probed for (a port nobody holds answers only by a 0.2 s timeout on Windows).
 - **A pointer can mislead.** The "likely start" listed functions that scored close to the right one, and the agent
   searched them (one extra turn); it is now ranked by word rarity (28991a2). In rich r1 the first module (styling, from
   the words "style" and "background") still sent the agent to style.py before console.py.
