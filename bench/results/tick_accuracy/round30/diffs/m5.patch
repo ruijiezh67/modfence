@@ -1,0 +1,18 @@
+diff --git a/report/daily.py b/report/daily.py
+index 8f046ee..b26b3c9 100644
+--- a/report/daily.py
++++ b/report/daily.py
+@@ -4,5 +4,11 @@ from cart.basket import total
+ ROWS = 20
+ 
+ 
+-def lines(orders):
+-    return [f"{k + 1}. {total(o)}" for k, o in enumerate(orders[:ROWS])]
++def lines(orders, *, show_count=False):
++    result = []
++    for k, o in enumerate(orders[:ROWS]):
++        line = f"{k + 1}. {total(o)}"
++        if show_count:
++            line += f" ({len(o)} item{'' if len(o) == 1 else 's'})"
++        result.append(line)
++    return result

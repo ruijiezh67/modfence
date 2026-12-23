@@ -1,0 +1,66 @@
+diff --git a/docs/help-in-depth.md b/docs/help-in-depth.md
+index b50f9e2..601bd59 100644
+--- a/docs/help-in-depth.md
++++ b/docs/help-in-depth.md
+@@ -23,6 +23,7 @@ The data properties are:
+ 
+ - `helpWidth`: specify the wrap width, useful for unit tests
+ - `minWidthToWrap`: specify required width to allow wrapping (default 40)
++- `showDefaults`: show default values in option and argument descriptions (default true)
+ - `showGlobalOptions`: show a section with the global options from the parent command(s)
+ - `sortSubcommands`: sort the subcommands alphabetically
+ - `sortOptions`: sort the options alphabetically
+diff --git a/lib/help.js b/lib/help.js
+index d39a587..cbc19d7 100644
+--- a/lib/help.js
++++ b/lib/help.js
+@@ -17,6 +17,7 @@ export class Help {
+     this.sortSubcommands = false;
+     this.sortOptions = false;
+     this.showGlobalOptions = false;
++    this.showDefaults = true;
+   }
+ 
+   /**
+@@ -336,7 +337,7 @@ export class Help {
+         `choices: ${option.argChoices.map((choice) => JSON.stringify(choice)).join(', ')}`,
+       );
+     }
+-    if (option.defaultValue !== undefined) {
++    if (this.showDefaults && option.defaultValue !== undefined) {
+       // default for boolean and negated more for programmer than end user,
+       // but show true/false for boolean option as may be for hand-rolled env or config processing.
+       const showDefault =
+@@ -382,7 +383,7 @@ export class Help {
+         `choices: ${argument.argChoices.map((choice) => JSON.stringify(choice)).join(', ')}`,
+       );
+     }
+-    if (argument.defaultValue !== undefined) {
++    if (this.showDefaults && argument.defaultValue !== undefined) {
+       extraInfo.push(
+         `default: ${argument.defaultValueDescription || JSON.stringify(argument.defaultValue)}`,
+       );
+diff --git a/typings/index.d.ts b/typings/index.d.ts
+index 1b33aaa..5639503 100644
+--- a/typings/index.d.ts
++++ b/typings/index.d.ts
+@@ -213,6 +213,7 @@ export class Help {
+   sortSubcommands: boolean;
+   sortOptions: boolean;
+   showGlobalOptions: boolean;
++  showDefaults: boolean;
+ 
+   constructor();
+ 
+diff --git a/typings/index.test-d.ts b/typings/index.test-d.ts
+index b2e8e2a..75689c5 100644
+--- a/typings/index.test-d.ts
++++ b/typings/index.test-d.ts
+@@ -581,6 +581,7 @@ expectType<number>(helper.minWidthToWrap);
+ expectType<boolean>(helper.sortSubcommands);
+ expectType<boolean>(helper.sortOptions);
+ expectType<boolean>(helper.showGlobalOptions);
++expectType<boolean>(helper.showDefaults);
+ 
+ expectType<string>(helper.subcommandTerm(helperCommand));
+ expectType<string>(helper.commandUsage(helperCommand));

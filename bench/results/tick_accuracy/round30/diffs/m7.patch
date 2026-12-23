@@ -1,0 +1,126 @@
+diff --git a/Readme.md b/Readme.md
+index 6417743..3365d99 100644
+--- a/Readme.md
++++ b/Readme.md
+@@ -615,8 +615,11 @@ Example file: [arguments-extra.js](./examples/arguments-extra.js)
+ program
+   .addArgument(new commander.Argument('<drink-size>', 'drink cup size').choices(['small', 'medium', 'large']))
+   .addArgument(new commander.Argument('[timeout]', 'timeout in seconds').default(60, 'one minute'))
++  .addArgument(new commander.Argument('[count]', 'number of drinks').int())
+ ```
+ 
++Use `.int()` to parse a command-argument as a base-10 integer. Values such as `3.5` or `abc` are reported as an error.
++
+ #### Custom argument processing
+ 
+ You may specify a function to do custom processing of command-arguments (like for option-arguments).
+diff --git a/lib/argument.js b/lib/argument.js
+index 6da521d..f9b6a00 100644
+--- a/lib/argument.js
++++ b/lib/argument.js
+@@ -111,6 +111,28 @@ export class Argument {
+     return this;
+   }
+ 
++  /**
++   * Parse the argument value as a base-10 integer.
++   *
++   * @return {Argument}
++   */
++
++  int() {
++    this.parseArg = (arg, previous) => {
++      const value = Number(arg);
++      if (!/^[+-]?\d+$/.test(arg) || !Number.isSafeInteger(value)) {
++        throw new InvalidArgumentError(
++          `Argument '${this.name()}' must be an integer.`,
++        );
++      }
++      if (this.variadic) {
++        return this._collectValue(value, previous);
++      }
++      return value;
++    };
++    return this;
++  }
++
+   /**
+    * Make argument required.
+    *
+diff --git a/tests/argument.int.test.js b/tests/argument.int.test.js
+new file mode 100644
+index 0000000..44a9f78
+--- /dev/null
++++ b/tests/argument.int.test.js
+@@ -0,0 +1,55 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import * as commander from '../index.js';
++
++function parse(argument, args) {
++  let result;
++  const program = new commander.Command();
++  program
++    .exitOverride()
++    .configureOutput({ writeErr: () => {} })
++    .addArgument(argument)
++    .action((value) => {
++      result = value;
++    });
++  program.parse(args, { from: 'user' });
++  return result;
++}
++
++const count = () => new commander.Argument('<count>').int();
++
++test('when integer then value is a number', () => {
++  assert.equal(parse(count(), ['42']), 42);
++  assert.equal(parse(count(), ['007']), 7);
++  assert.equal(parse(count(), ['+3']), 3);
++  assert.equal(parse(count(), ['--', '-3']), -3);
++});
++
++test('when not a base-10 integer then error names argument', () => {
++  const bad = ['3.5', 'abc', '', ' 3', '1e3', '0x10', '9007199254740993'];
++  for (const value of bad) {
++    assert.throws(() => parse(count(), [value]), {
++      code: 'commander.invalidArgument',
++      message: /Argument 'count' must be an integer/,
++    });
++  }
++});
++
++test('when variadic then each value parsed', () => {
++  const argument = new commander.Argument('<counts...>').int();
++  assert.deepEqual(parse(argument, ['1', '2']), [1, 2]);
++});
++
++test('when optional and omitted then default is kept', () => {
++  const argument = new commander.Argument('[count]').int().default(5);
++  assert.equal(parse(argument, []), 5);
++});
++
++test('when int not called then value stays a string', () => {
++  assert.equal(parse(new commander.Argument('<name>'), ['3.5']), '3.5');
++});
++
++test('when int called then returns this', () => {
++  const argument = new commander.Argument('<count>');
++  assert.equal(argument.int(), argument);
++});
+diff --git a/typings/index.d.ts b/typings/index.d.ts
+index 1b33aaa..6fbc5b8 100644
+--- a/typings/index.d.ts
++++ b/typings/index.d.ts
+@@ -80,6 +80,11 @@ export class Argument {
+    */
+   choices(values: readonly string[]): this;
+ 
++  /**
++   * Parse the argument value as a base-10 integer.
++   */
++  int(): this;
++
+   /**
+    * Make argument required.
+    */

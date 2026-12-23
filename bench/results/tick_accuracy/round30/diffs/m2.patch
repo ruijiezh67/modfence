@@ -1,0 +1,16 @@
+diff --git a/src/mistune/util.py b/src/mistune/util.py
+index c4f37a4..a20f114 100644
+--- a/src/mistune/util.py
++++ b/src/mistune/util.py
+@@ -7,6 +7,11 @@ _expand_tab_re = re.compile(r"^( {0,3})\t", flags=re.M)
+ _replace_charref = cast(Callable[[Match[str]], str], getattr(html, "_replace_charref"))
+ 
+ 
++def normalize_newlines(text: str) -> str:
++    r"""Convert ``\r\n`` and lone ``\r`` line endings to ``\n``."""
++    return text.replace("\r\n", "\n").replace("\r", "\n")
++
++
+ def expand_leading_tab(text: str, width: int = 4) -> str:
+     def repl(m: Match[str]) -> str:
+         s = m.group(1)

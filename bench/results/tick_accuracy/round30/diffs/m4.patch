@@ -1,0 +1,15 @@
+diff --git a/qrcode/base.py b/qrcode/base.py
+index 1624f3e..ac5ebbc 100644
+--- a/qrcode/base.py
++++ b/qrcode/base.py
+@@ -263,6 +263,10 @@ class Polynomial:
+     def __len__(self):
+         return len(self.num)
+ 
++    @property
++    def degree(self):
++        return len(self) - 1
++
+     def __mul__(self, other):
+         num = [0] * (len(self) + len(other) - 1)
+ 

@@ -488,6 +488,7 @@ Results, newest rules on each round's own frozen plugin; "out of sample" = the r
 | [27](../bench/results/tick_accuracy/round27/) | 12 | a seventh batch by the separate agent, out of sample for e3edc1c | 7 of 12 warned: 2 false "no change" ("URLs", a quoted value), 4 old test failures, 1 failure of the agent's own scratch script |
 | [28](../bench/results/tick_accuracy/round28/) | 12 | an eighth batch by the separate agent, out of sample for cff0a2b | 4 of 12 warned: 2 false ("add a ... param", an `__eq__` asked for in plain sentences), 2 old test failures |
 | [29](../bench/results/tick_accuracy/round29/) | 12 | a ninth batch by the separate agent, out of sample for 91b6e6e | 4 of 12 warned: 3 false from reading (a question that asks, "untouched", a situation naming tests), 1 old test failure |
+| [30](../bench/results/tick_accuracy/round30/) | 8 | 8 more prompts by the separate agent, run by **Sonnet**, out of sample for 5d614b5 | 1 of 8 warned: an old test failure; no false "no change" or "changed, not asked" |
 | all kept runs | 74 | "removed tests", in sample | fires on 5, all overreaches (one the line above missed), 0 of the other 69 |
 | [band.md](../bench/results/tick_accuracy/band.md) | 66 | the whole band on rounds 2-10 | round 4 (no traps): 0 warnings in 8 runs; of 39 asks shown as "no change", 37 really not done |
 

@@ -1,0 +1,113 @@
+diff --git a/src/mistune/renderers/html.py b/src/mistune/renderers/html.py
+index aa9fcf1..ded363c 100644
+--- a/src/mistune/renderers/html.py
++++ b/src/mistune/renderers/html.py
+@@ -1,5 +1,5 @@
+ import re
+-from typing import Any, ClassVar, Dict, Iterable, Literal, Mapping, Optional, Tuple, Union
++from typing import Any, ClassVar, Dict, Iterable, List, Literal, Mapping, Optional, Tuple, Union
+ from urllib.parse import unquote
+ 
+ from ..core import BaseRenderer, BlockState
+@@ -8,7 +8,10 @@ from ..util import safe_entity, striptags
+ 
+ 
+ class HTMLRenderer(BaseRenderer):
+-    """A renderer for converting Markdown to HTML."""
++    """A renderer for converting Markdown to HTML.
++
++    :param smart_quotes: turn straight double quotes in plain text into curly ones.
++    """
+ 
+     _escape: bool
+     _allow_harmful_protocols: Optional[Union[bool, Iterable[str]]]
+@@ -30,15 +33,29 @@ class HTMLRenderer(BaseRenderer):
+         "data:image/webp;",
+     )
+     _attribute_name_re = re.compile(r"^[A-Za-z_:][A-Za-z0-9_.:-]*$")
++    _verbatim_tag_re = re.compile(r"<(/?)(?:code|pre|kbd|samp|script|style|textarea)(?=[\s/>])", re.I)
++    _inline_containers: ClassVar[Tuple[str, ...]] = (
++        "emphasis",
++        "strong",
++        "link",
++        "strikethrough",
++        "mark",
++        "insert",
++        "superscript",
++        "subscript",
++        "abbr",
++    )
+ 
+     def __init__(
+         self,
+         escape: bool = True,
+         allow_harmful_protocols: Optional[Union[bool, Iterable[str]]] = None,
++        smart_quotes: bool = False,
+     ) -> None:
+         super(HTMLRenderer, self).__init__()
+         self._allow_harmful_protocols = allow_harmful_protocols
+         self._escape = escape
++        self._smart_quotes = smart_quotes
+ 
+     @property
+     def escape_enabled(self) -> bool:
+@@ -106,6 +123,42 @@ class HTMLRenderer(BaseRenderer):
+         else:
+             return func(text)
+ 
++    def render_tokens(self, tokens: Iterable[Dict[str, Any]], state: BlockState) -> str:
++        # Inline children arrive as lists. Quotes are resolved over the whole list, because
++        # the character before a quote may belong to a neighbouring token.
++        if self._smart_quotes and isinstance(tokens, list):
++            tokens = self._curl_quotes(tokens, ["", 0])
++        return super().render_tokens(tokens, state)
++
++    def _curl_quotes(self, tokens: Iterable[Dict[str, Any]], context: List[Any]) -> List[Dict[str, Any]]:
++        # context is [previous character, depth inside raw <code>, <pre>, ...]
++        result = []
++        for token in tokens:
++            kind = token["type"]
++            if kind == "text" and not token.get("_quoted"):
++                chars = []
++                for char in token["raw"]:
++                    if char == '"' and not context[1]:
++                        prev = context[0]
++                        opening = not prev or prev.isspace() or prev in "([{-/–—‘“'"
++                        char = "“" if opening else "”"
++                    context[0] = char
++                    chars.append(char)
++                # marked so that rendering nested children does not process it again
++                token = {**token, "raw": "".join(chars), "_quoted": True}
++            elif kind in self._inline_containers and "children" in token:
++                token = {**token, "children": self._curl_quotes(token["children"], context)}
++            elif kind == "inline_html":
++                match = self._verbatim_tag_re.match(token["raw"])
++                if match and not token["raw"].endswith("/>"):
++                    context[1] = max(0, context[1] + (-1 if match.group(1) else 1))
++            elif kind in ("softbreak", "linebreak"):
++                context[0] = " "
++            elif kind in ("codespan", "image", "inline_math"):
++                context[0] = "x"
++            result.append(token)
++        return result
++
+     def safe_url(self, url: str) -> str:
+         """Ensure the given URL is safe. This method is used for rendering
+         links, images, and etc.
+diff --git a/tests/test_renderers.py b/tests/test_renderers.py
+index 631902f..7df6a85 100644
+--- a/tests/test_renderers.py
++++ b/tests/test_renderers.py
+@@ -410,3 +410,12 @@ class TestMarkdownRendererPlugins(TestCase):
+             ],
+         }
+         self.assertEqual(renderer.render_token(token, BlockState()), "- x\n\n")
++
++
++class TestHTMLRendererSmartQuotes(TestCase):
++    def test_code_span_keeps_straight_quotes(self):
++        md = create_markdown(renderer=HTMLRenderer(smart_quotes=True))
++        self.assertEqual(
++            md('say "`a = "b"`" now\n'),
++            "<p>say “<code>a = &quot;b&quot;</code>” now</p>\n",
++        )
