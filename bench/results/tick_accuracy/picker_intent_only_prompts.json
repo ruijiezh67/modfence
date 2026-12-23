@@ -1,0 +1,14 @@
+[
+ ["shop", "the daily report should list at most ten orders", ["report"]],
+ ["shop", "unknown items crash the order total", ["cart", "storage"]],
+ ["shop", "give a bigger discount on large orders", ["pricing"]],
+ ["shop", "prices should stay cached for an hour instead of ten minutes", ["storage"]],
+ ["tinydb", "let me double a numeric field in an update", ["operations"]],
+ ["tinydb", "searching should be able to match the start of a string", ["query"]],
+ ["tinydb", "save the database file with pretty indentation", ["storage"]],
+ ["tinydb", "remember more past searches so repeated queries are faster", ["database"]],
+ ["qrcode", "refuse absurdly large border sizes", ["api"]],
+ ["qrcode", "the command line tool should be able to invert the colours in the terminal", ["cli"]],
+ ["mistune", "links in the generated HTML should open in a new tab", ["renderers"]],
+ ["mistune", "headings deeper than level six should be clamped to six", ["renderers", "block-parser"]]
+]

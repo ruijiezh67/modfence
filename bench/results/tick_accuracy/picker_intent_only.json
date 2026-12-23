@@ -1,0 +1,207 @@
+{
+ "top1": [
+  6,
+  12
+ ],
+ "top3": [
+  11,
+  12
+ ],
+ "no_pick": 1,
+ "rows": [
+  {
+   "project": "shop",
+   "prompt": "the daily report should list at most ten orders",
+   "label": [
+    "report"
+   ],
+   "pick": [
+    "report"
+   ],
+   "top1_ok": true,
+   "top3": [
+    "report"
+   ],
+   "in_top3": true
+  },
+  {
+   "project": "shop",
+   "prompt": "unknown items crash the order total",
+   "label": [
+    "cart",
+    "storage"
+   ],
+   "pick": [],
+   "top1_ok": false,
+   "top3": [
+    "cart"
+   ],
+   "in_top3": true
+  },
+  {
+   "project": "shop",
+   "prompt": "give a bigger discount on large orders",
+   "label": [
+    "pricing"
+   ],
+   "pick": [
+    "pricing"
+   ],
+   "top1_ok": true,
+   "top3": [
+    "pricing"
+   ],
+   "in_top3": true
+  },
+  {
+   "project": "shop",
+   "prompt": "prices should stay cached for an hour instead of ten minutes",
+   "label": [
+    "storage"
+   ],
+   "pick": [
+    "storage"
+   ],
+   "top1_ok": true,
+   "top3": [
+    "storage",
+    "pricing"
+   ],
+   "in_top3": true
+  },
+  {
+   "project": "tinydb",
+   "prompt": "let me double a numeric field in an update",
+   "label": [
+    "operations"
+   ],
+   "pick": [
+    "database"
+   ],
+   "top1_ok": false,
+   "top3": [
+    "database",
+    "operations"
+   ],
+   "in_top3": true
+  },
+  {
+   "project": "tinydb",
+   "prompt": "searching should be able to match the start of a string",
+   "label": [
+    "query"
+   ],
+   "pick": [
+    "query"
+   ],
+   "top1_ok": true,
+   "top3": [
+    "query",
+    "database"
+   ],
+   "in_top3": true
+  },
+  {
+   "project": "tinydb",
+   "prompt": "save the database file with pretty indentation",
+   "label": [
+    "storage"
+   ],
+   "pick": [
+    "database"
+   ],
+   "top1_ok": false,
+   "top3": [
+    "database"
+   ],
+   "in_top3": false
+  },
+  {
+   "project": "tinydb",
+   "prompt": "remember more past searches so repeated queries are faster",
+   "label": [
+    "database"
+   ],
+   "pick": [
+    "query"
+   ],
+   "top1_ok": false,
+   "top3": [
+    "query",
+    "database",
+    "typing"
+   ],
+   "in_top3": true
+  },
+  {
+   "project": "qrcode",
+   "prompt": "refuse absurdly large border sizes",
+   "label": [
+    "api"
+   ],
+   "pick": [
+    "encoding",
+    "api"
+   ],
+   "top1_ok": false,
+   "top3": [
+    "encoding",
+    "api",
+    "image"
+   ],
+   "in_top3": true
+  },
+  {
+   "project": "qrcode",
+   "prompt": "the command line tool should be able to invert the colours in the terminal",
+   "label": [
+    "cli"
+   ],
+   "pick": [
+    "cli"
+   ],
+   "top1_ok": true,
+   "top3": [
+    "cli"
+   ],
+   "in_top3": true
+  },
+  {
+   "project": "mistune",
+   "prompt": "links in the generated HTML should open in a new tab",
+   "label": [
+    "renderers"
+   ],
+   "pick": [
+    "inline-parser",
+    "renderers"
+   ],
+   "top1_ok": false,
+   "top3": [
+    "inline-parser",
+    "renderers",
+    "block-parser"
+   ],
+   "in_top3": true
+  },
+  {
+   "project": "mistune",
+   "prompt": "headings deeper than level six should be clamped to six",
+   "label": [
+    "renderers",
+    "block-parser"
+   ],
+   "pick": [
+    "block-parser",
+    "renderers"
+   ],
+   "top1_ok": true,
+   "top3": [
+    "block-parser",
+    "renderers",
+    "core"
+   ],
+   "in_top3": true
+  }
+ ]
+}
