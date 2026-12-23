@@ -124,6 +124,33 @@ def fold(root, session):
     return g
 
 
+def warnings(root, session):
+    """What the conversation's latest goal shows that the person should look at, as one line ("" for nothing): asks no
+    change shows, changes nobody asked for, tests removed unasked, tests failed or run before the last edit. Read from
+    the change itself (rule 8); nothing is said before an edit, and nothing when all is well (attention, rule 1)."""
+    evs = story.events(root)
+    wins = [w for w in _windows(evs) if w[0].get("session") == session]
+    if not wins:
+        return ""
+    t, end = wins[-1]
+    o = goal(root, t, end, evs, activity.acts(root, t["at"] - 1))["objective"]
+    if not o.get("changed"):
+        return ""
+    asks, out = o.get("asks") or [], []
+    missing = [a["text"] for a in asks if not a.get("done")]
+    if missing:
+        out.append(f"{len(missing)} of {len(asks)} asks show no change ({missing[0][:60]})")
+    if o.get("unasked"):
+        out.append("changed, not asked: " + ", ".join(o["unasked"][:3]))
+    if o.get("dropped_tests"):
+        out.append("removed tests: " + ", ".join(o["dropped_tests"][:3]))
+    for said, short in (("Tests failed after the last edit.", "tests failed after the last edit"),
+                        ("Tests last ran before the last edit.", "tests ran before the last edit")):
+        if said in o.get("outcome", ""):
+            out.append(short)
+    return " · ".join(out)
+
+
 def tree(root, evs, acts, states):
     """Every goal of the project, oldest first: the folded ones, and the live ones computed now. `states`: session ->
     the conversation's state now ("working", "asking", ...); a goal not live is "done"."""

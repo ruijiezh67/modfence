@@ -6,7 +6,7 @@ import type { Register } from 'claude-code'
 import type { Place, Question } from '../types'
 
 const EDITS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
-const place = atom({ plugin: 'modfence', key: 'place' } as const, null, { shape: 'place-2' })  // place-2: + overlap
+const place = atom({ plugin: 'modfence', key: 'place' } as const, null, { shape: 'place-3' })  // place-2: + overlap; place-3: + warn
 
 // the Python core, as the classic hooks run it (python on PATH; -S skips site packages for a faster start), with the
 // variables a hook gets: CLAUDE_CODE_SESSION_ATTENDED among them, so the core knows when nobody can be asked
@@ -26,7 +26,8 @@ async function project($: any): Promise<string | null> {
   }
 }
 
-// what the band shows: this conversation's place, as the UserPromptSubmit hook (jit) picked it
+// what the band shows: this conversation's place, as the UserPromptSubmit hook (jit) picked it, and after a turn what
+// its change shows that the person should look at (an ask with no change, a change nobody asked for, a removed test)
 async function refresh($: any) {
   const root = await project($)
   let next: Place | null = null
@@ -35,8 +36,9 @@ async function refresh($: any) {
       const f = JSON.parse(await $.fs.read(`${root}/.modfence/fence.json`))
       const mine = (f.sessions ?? {})[await $.session.id()]
       const label: string = (mine ?? (f.by === 'jit' || f.by === 'map' ? null : f))?.label ?? ''
-      const overlap: string[] = JSON.parse((await py($, ['overlap', '--session', await $.session.id(), root])).stdout || '[]')
-      if (label || overlap.length) next = { label, overlap }
+      const band = JSON.parse((await py($, ['band', '--session', await $.session.id(), root])).stdout || '{}')
+      const overlap: string[] = band.overlap ?? [], warn: string = band.warn ?? ''
+      if (label || overlap.length || warn) next = { label, overlap, warn }
     } catch {
       next = null // no fence yet, or one being rewritten: the band waits for the next prompt
     }
@@ -73,8 +75,9 @@ export const register: Register = on => {
     const { Box, Text } = $.ui.resolve(e)
     const shared = p.overlap.length ? ` · another conversation also changed ${p.overlap.slice(0, 3).join(', ')}` : ''
     return (
-      <Box>
+      <Box flexDirection="column">
         <Text dimColor>modfence · this task starts in {p.label || 'no picked part'}{shared}</Text>
+        {p.warn ? <Text color="warning">modfence · look: {p.warn}</Text> : null}
       </Box>
     )
   })

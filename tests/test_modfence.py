@@ -1770,6 +1770,11 @@ class ObjectiveTest(unittest.TestCase):
         tests = next(s for s in g["objective"]["steps"] if "tests" in s["text"])
         self.assertEqual(tests["proof"], "stale", "the tests ran, then the code changed")
         self.assertTrue(g["objective"]["outcome"].endswith("Tests last ran before the last edit."))
+        cli = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "plugin", "cli.py")
+        band = json.loads(subprocess.run([sys.executable, "-S", cli, "band", "--session", "z", d], capture_output=True, text=True).stdout)
+        self.assertEqual(band, {"overlap": [], "warn": "tests ran before the last edit"}, "what the mod's band shows after the turn")
+        self.assertEqual(json.loads(subprocess.run([sys.executable, "-S", cli, "band", "--session", "nobody", d],
+                                                   capture_output=True, text=True).stdout)["warn"], "", "another conversation: nothing")
         self.assertIs(g["steers"][-1]["got"], False, "no tool call since: not handed over yet")
         act("Read", {"file_path": path}, agent_id="sub1")  # a subagent shares the session id but never takes the note
         act("TodoWrite", {"todos": [{"content": "Explore the cache", "status": "in_progress"}]}, agent_id="sub1")

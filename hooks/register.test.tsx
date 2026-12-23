@@ -3,7 +3,7 @@ import { expect, test } from 'claude-code/testing'
 const BAND = { plugin: 'modfence', component: 'AbovePrompt', props: { hasSurvey: false } } as const
 
 test('the band names where the task starts, on every surface', async ($, on) => {
-  on('state.get', () => ({ value: { value: { shape: 'place-2', value: { label: 'cart', overlap: [] } }, version: 1 } }))
+  on('state.get', () => ({ value: { value: { shape: 'place-3', value: { label: 'cart', overlap: [], warn: '' } }, version: 1 } }))
   for (const surface of ['terminal', 'desktop', 'vscode'] as const) {
     const ui = await $.ui.mount({ ...BAND, surface } as any)
     expect((await ui.find({ type: 'Text', text: /starts in/ }))?.text).toBe('modfence · this task starts in cart')
@@ -12,10 +12,17 @@ test('the band names where the task starts, on every surface', async ($, on) => 
 })
 
 test('the band says when another conversation changed the same file', async ($, on) => {
-  on('state.get', () => ({ value: { value: { shape: 'place-2', value: { label: 'cart', overlap: ['cart/basket.py'] } }, version: 1 } }))
+  on('state.get', () => ({ value: { value: { shape: 'place-3', value: { label: 'cart', overlap: ['cart/basket.py'], warn: '' } }, version: 1 } }))
   const ui = await $.ui.mount({ ...BAND, surface: 'vscode' } as any)
   expect((await ui.find({ type: 'Text', text: /another conversation/ }))?.text)
     .toBe('modfence · this task starts in cart · another conversation also changed cart/basket.py')
+  await ui.unmount()
+})
+
+test('after a turn the band says what the change shows to look at', async ($, on) => {
+  on('state.get', () => ({ value: { value: { shape: 'place-3', value: { label: 'storage', overlap: [], warn: 'removed tests: test_create_dirs()' } }, version: 1 } }))
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' } as any)
+  expect((await ui.find({ type: 'Text', text: /look:/ }))?.text).toBe('modfence · look: removed tests: test_create_dirs()')
   await ui.unmount()
 })
 
