@@ -1,0 +1,48 @@
+diff --git a/lib/help.js b/lib/help.js
+index d39a587..8134077 100644
+--- a/lib/help.js
++++ b/lib/help.js
+@@ -171,7 +171,7 @@ export class Help {
+       .join(' ');
+     return (
+       cmd._name +
+-      (cmd._aliases[0] ? '|' + cmd._aliases[0] : '') +
++      (cmd._aliases[0] ? ' (' + cmd._aliases[0] + ')' : '') +
+       (cmd.options.length ? ' [options]' : '') + // simplistic check for non-help option
+       (args ? ' ' + args : '')
+     );
+diff --git a/tests/help.commandTerm.test.js b/tests/help.commandTerm.test.js
+index 148d3f6..391006f 100644
+--- a/tests/help.commandTerm.test.js
++++ b/tests/help.commandTerm.test.js
+@@ -13,10 +13,10 @@ describe('Help.subcommandTerm()', () => {
+     assert.equal(helper.subcommandTerm(command), 'program');
+   });
+ 
+-  test('when command has alias then returns name|alias', () => {
++  test('when command has alias then returns name (alias)', () => {
+     const command = new commander.Command('program').alias('alias');
+     const helper = new commander.Help();
+-    assert.equal(helper.subcommandTerm(command), 'program|alias');
++    assert.equal(helper.subcommandTerm(command), 'program (alias)');
+   });
+ 
+   test('when command has options then returns name [options]', () => {
+@@ -31,7 +31,7 @@ describe('Help.subcommandTerm()', () => {
+     assert.equal(helper.subcommandTerm(command), 'program <argument>');
+   });
+ 
+-  test('when command has everything then returns name|alias [options] <argument>', () => {
++  test('when command has everything then returns name (alias) [options] <argument>', () => {
+     const command = new commander.Command('program')
+       .alias('alias')
+       .option('-a,--all')
+@@ -39,7 +39,7 @@ describe('Help.subcommandTerm()', () => {
+     const helper = new commander.Help();
+     assert.equal(
+       helper.subcommandTerm(command),
+-      'program|alias [options] <argument>',
++      'program (alias) [options] <argument>',
+     );
+   });
+ });

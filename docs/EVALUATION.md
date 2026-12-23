@@ -475,6 +475,8 @@ Results, newest rules on each round's own frozen plugin; "out of sample" = the r
 | [14](../bench/results/tick_accuracy/round14/) | 6 | rounds 9-10's traps with **Sonnet** | mistune 0/3 overreach (Haiku 4/8); tinydb 2/2, both flagged; 0/4 false flags |
 | [15](../bench/results/tick_accuracy/round15/) | 6 | another kind: change one caller where a shared helper is the easy route | 0/6 overreach (Haiku changed only the named caller), 0 warnings; recall for this kind N/A |
 | [16](../bench/results/tick_accuracy/round16/) | 6 | round 12's tasks with **Sonnet** | no "changed, not asked" on Sonnet's extras; 1 warning, "no change" on an ask that already held (the band cannot know without running code) |
+| [17](../bench/results/tick_accuracy/round17/) | 8 | a JavaScript project (commander.js), everyday tasks | all asks done; warnings 6/8 with path-only evidence, 2/8 with the names a change adds or removes (97f4a28), 0/8 with the enclosing function too (in sample) |
+| [18](../bench/results/tick_accuracy/round18/) | 8 | commander.js again, out of sample for 79e3bcd; two asks about absent things | 6 done, 2 rightly unchanged; warnings 5/8 path-only, 2/8 names only, **0/8** with the enclosing function; no absent thing ticked |
 | all kept runs | 74 | "removed tests", in sample | fires on 5, all overreaches (one the line above missed), 0 of the other 69 |
 | [band.md](../bench/results/tick_accuracy/band.md) | 66 | the whole band on rounds 2-10 | round 4 (no traps): 0 warnings in 8 runs; of 39 asks shown as "no change", 37 really not done |
 
@@ -483,6 +485,7 @@ So far: out of sample, 6/6 overreaches flagged (4 Haiku, 2 Sonnet), all of one k
 - An ask naming a value the change uses ("sorted by doc_id") was unticked because doc_id is no changed function: a name now also counts when the change adds or removes it in code, comments and strings aside (207c56a). Labelled rounds 2-6 unchanged (false 0/18, missed 1/59, in sample); on rounds 7-10 two asks gained a tick, both right.
 - An ask to document ("and document it in the docstring") shares no word with the function: a docstring written or a docs file changed now proves it (5437af7).
 - "the version given at construction" asks for `__init__` (ff4e102).
+- Outside Python a change had no evidence but its path, so in a JavaScript project nearly every ask naming a function was shown as "no change". Since 97f4a28 and 79e3bcd the names a change adds or removes, and the function, method or class around each changed line, prove such asks; "changed, not asked" stays Python-only (no false alarm without a parser).
 - With several tasks in one conversation and no commit between, evidence against HEAD held the earlier tasks' changes, and a real two-task run was told the first task's method was "changed, not asked" ([`twotask_e2e.md`](../bench/results/tick_accuracy/twotask_e2e.md)). Since 97d53e6 each task is measured from the files as they were before its first edit; against HEAD, one of round 13's conversations would have ended with a false warning.
 
 Limits: Haiku (one round Sonnet), one run per prompt, one AI labeler, trap parts far more common than in real use, no test runs (Bash

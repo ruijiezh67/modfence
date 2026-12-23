@@ -1,0 +1,39 @@
+diff --git a/lib/option.js b/lib/option.js
+index ff8886a..a7ed763 100644
+--- a/lib/option.js
++++ b/lib/option.js
+@@ -45,6 +45,12 @@ export class Option {
+    */
+ 
+   default(value, description) {
++    if (typeof value === 'function') {
++      throw new Error(
++        `default value for option '${this.flags}' cannot be a function; ` +
++          'pass the default as a plain value, or use argParser() to process the option-argument',
++      );
++    }
+     this.defaultValue = value;
+     this.defaultValueDescription = description;
+     return this;
+diff --git a/tests/options.default.test.js b/tests/options.default.test.js
+index 866abf9..8e81d04 100644
+--- a/tests/options.default.test.js
++++ b/tests/options.default.test.js
+@@ -120,6 +120,17 @@ describe('Option with default value and option not specified in parse', () => {
+   });
+ });
+ 
++describe('Option.default() with a function value', () => {
++  test('when default is a function then throw with clear message', () => {
++    assert.throws(
++      () => {
++        new Option('-p, --port <port-number>').default(() => 80);
++      },
++      { message: /^default value for option '-p, --port <port-number>' cannot be a function/ },
++    );
++  });
++});
++
+ // Fairly obvious this needs to happen, but was broken for optional in past!
+ describe('option default value overwritten by option specified in parse', () => {
+   test('when boolean option with boolean default then value is true', () => {

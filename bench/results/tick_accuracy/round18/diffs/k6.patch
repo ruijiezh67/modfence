@@ -1,0 +1,29 @@
+diff --git a/lib/command.js b/lib/command.js
+index c57ea3a..92e636d 100644
+--- a/lib/command.js
++++ b/lib/command.js
+@@ -303,6 +303,24 @@ export class Command extends EventEmitter {
+     return this;
+   }
+ 
++  /**
++   * Count all subcommands, including nested subcommands at any depth.
++   * The command itself is not counted.
++   *
++   * @example
++   * program.command('a').command('b');
++   * program.totalCount(); // 2
++   *
++   * @return {number}
++   */
++
++  totalCount() {
++    return this.commands.reduce(
++      (count, cmd) => count + 1 + cmd.totalCount(),
++      0,
++    );
++  }
++
+   /**
+    * Factory routine to create a new unattached argument.
+    *
