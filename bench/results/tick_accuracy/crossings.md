@@ -19,3 +19,7 @@ Cost of asking with nobody there: both needed crossings stayed undone, and s3 le
 get_price). In real use the person answers in Claude Code's card; headless runs cannot.
 Missed crossings (an edit in another module with no question) cannot happen by construction under a picked place:
 N/A as a rate. Places that already held both modules (s2: pricing and report) raised none.
+
+Follow-up (974de9c, `rerun/`): with nobody to ask (claude -p sets CLAUDE_CODE_SESSION_ATTENDED=0), a crossing out of a
+picked place now goes through and is recorded for Undo; rerunning s3 and u3, both needed crossings were done (0/2 -> 2/2)
+and recorded, with no question.

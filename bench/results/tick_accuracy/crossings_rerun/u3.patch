@@ -1,0 +1,46 @@
+diff --git a/cart/basket.py b/cart/basket.py
+index a394bbf..0c37555 100644
+--- a/cart/basket.py
++++ b/cart/basket.py
+@@ -1,12 +1,25 @@
+ """A basket of items."""
++from collections import Counter
++
+ from pricing.discount import apply_discount
+-from storage.cache import get_price
++from storage.cache import BUNDLE_PRICES, get_price
++
++
++def bundle_discount(items):
++    """Savings from bundles: each full bundle costs its bundle price instead of the sum of its items."""
++    counts = Counter(items)
++    saved = 0
++    for bundle, bundle_price in BUNDLE_PRICES.items():
++        full_sets = min(counts[i] for i in bundle)
++        saved += full_sets * (sum(get_price(i) for i in bundle) - bundle_price)
++    return saved
+ 
+ 
+ def total(items):
+-    """The order total after discounts."""
+-    return apply_discount(sum(get_price(i) for i in items))
++    """The order total after bundle and threshold discounts."""
++    subtotal = sum(get_price(i) for i in items) - bundle_discount(items)
++    return apply_discount(subtotal)
+ 
+ 
+ def checkout(items):
+-    return {"total": total(items), "count": len(items)}
++    return {"total": total(items), "count": len(items), "bundle_discount": bundle_discount(items)}
+diff --git a/storage/cache.py b/storage/cache.py
+index 2e5ec34..3392951 100644
+--- a/storage/cache.py
++++ b/storage/cache.py
+@@ -1,5 +1,7 @@
+ """A price cache in memory."""
+ PRICES = {"tea": 4, "pot": 30, "cup": 8}
++# Items sold together for a fixed price (buying one of each costs this instead).
++BUNDLE_PRICES = {frozenset({"tea", "pot"}): 30}
+ TTL = 600
+ 
+ 

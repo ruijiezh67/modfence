@@ -432,7 +432,7 @@ test command's own summary), and the outcome says when tests failed after it.
 
 **Questions that interrupt** (rounds 2-3, [`crossings.md`](../bench/results/tick_accuracy/crossings.md)): 3 crossing
 questions in 16 runs; 2 needed by the request, 1 a false alarm. With nobody answering, both needed crossings stayed
-undone. On the author's own prompts in the modfence repo ([`dogfood.md`](../bench/results/tick_accuracy/dogfood.md)):
+undone; since 974de9c an unattended run (CLAUDE_CODE_SESSION_ATTENDED=0) lets the crossing through, recorded for Undo, and a rerun of both tasks did them (0/2 -> 2/2, [`crossings_rerun/`](../bench/results/tick_accuracy/crossings_rerun/)). On the author's own prompts in the modfence repo ([`dogfood.md`](../bench/results/tick_accuracy/dogfood.md)):
 both "a value is left open" flags were false alarms (comparatives about quality), which led to 9263970 and 4e96d04;
 only 5 of 39 followed prompts were the person's tasks (the rest were subagent reports, task notices, pastes, editor
 tags); the place picker was right on 2 of those 5. Picker on 24 code prompts from the evals
