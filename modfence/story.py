@@ -168,6 +168,16 @@ def answer_text(i):
     return str(name or "") + ("" if not changed else " (" + ", ".join(f"{k}={v}" for k, v in changed.items()) + ")")
 
 
+def undo_module(root, module):
+    """Put back every file the agent changed in `module` outside its place, as undo() does for one: what the page's Undo
+    on a module does, for the Claude Code mod's /modfence undo. {"module", "paths"} (paths empty: nothing to undo)."""
+    from . import modules
+    mods, done = modules.load(root), {r.get("n") for r in _lines(root, LOG) if r.get("kind") == "undo"}
+    rows = _lines(root, CROSSED)
+    ns = [n for n, r in enumerate(rows) if "existed" in r and n not in done and modules.owner(mods, r.get("path", "")) == module]
+    return {"module": module, "paths": [undo(root, n) for n in ns]}
+
+
 def undo(root, n):
     """Put back the file a crossing changed, as it was before the agent's first edit to it; from then on the fence holds
     that file hard, and the agent is told. Returns the path."""

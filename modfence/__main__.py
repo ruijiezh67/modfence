@@ -41,6 +41,16 @@ def main(argv=None):
     if argv[:1] == ["jit"]:  # the task picks the fence: what it would pick, or (--hook) the UserPromptSubmit hook itself
         from . import jit
         return jit.main(argv[1:])
+    if argv[:1] == ["question"]:  # the Claude Code mod asks the person itself: the crossing question this edit raises, as JSON
+        import json
+        from . import scope_guard
+        print(json.dumps(scope_guard.question(json.load(sys.stdin))))
+        return 0
+    if argv[:2] == ["undo", "--module"] and len(argv) > 2:  # a module's edits outside the place, put back (the mod's /modfence undo)
+        import json
+        from . import story
+        print(json.dumps(story.undo_module(os.path.abspath(argv[3] if len(argv) > 3 else "."), argv[2])))
+        return 0
     if argv[:1] == ["guard"]:  # the PreToolUse hook itself, as the plugin runs it
         from . import scope_guard
         sys.argv = sys.argv[:1]  # the hook reads the project from its working directory

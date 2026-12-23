@@ -315,6 +315,31 @@ def ask_cross(root, rel, session=None, sub=False):
             f"background command and end your turn; when the user answers, you are told and go on.")
 
 
+def question(event):
+    """The crossing question this edit would raise now, for a client that asks the person itself (the Claude Code mod):
+    {"id", "ask", "options", "module", "root"}, after writing the intent as the page would; {} when it raises none, or it
+    is answered already (the guard then acts on the answer)."""
+    if _closed(event):
+        return {}
+    fence = load_fence(fence_root(event), event.get("session_id"))
+    if fence is None or not soft(fence[0]) or not _active(event.get("session_id"), fence[0]):
+        return {}
+    asked = []
+    decide(event, *fence, asked=asked)
+    if not asked or ask_cross(fence[0], asked[0], event.get("session_id"), bool(event.get("agent_id"))) is None:
+        return {}
+    _story()
+    from modfence import mod
+    module = _module_owner(fence[0], asked[0])
+    f = _place(_read_json(os.path.join(fence[0], FENCE_FILE)) or {}, event.get("session_id"))
+    iid = "cross-" + re.sub(r"[^A-Za-z0-9_.-]", "-", module) + "-" + re.sub(r"\D", "", f.get("since", ""))[:14]
+    i = mod.load_intent(fence[0], iid) or {}
+    if i.get("status") == "answered" or not i.get("questions"):
+        return {}
+    q = i["questions"][0]
+    return {"id": iid, "ask": q["ask"], "options": [o["name"] for o in q["options"]], "module": module, "root": fence[0]}
+
+
 def _steer(root):
     _story()
     from modfence import steer

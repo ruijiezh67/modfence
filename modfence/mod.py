@@ -525,6 +525,11 @@ def main(argv):
         i["status"] = "open"
         save_intent(root, argv[1], i)
         argv = ["wait", argv[1]]
+    if argv[:1] == ["answer"] and len(argv) > 2:  # the person picked option N in Claude Code's own question card (the mod)
+        pick = {"kind": "own", "text": " ".join(argv[3:])} if argv[2] == "--text" else {"kind": "pick", "index": int(argv[2])}
+        i = answer(root, argv[1], pick, q="q1")  # --text: what they typed under "Other"
+        print(i.get("status", ""))
+        return 0
     if argv[:1] == ["wait"] and len(argv) > 1:
         code, text = wait(root, argv[1], secs)
         print(text)

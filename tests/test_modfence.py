@@ -1522,6 +1522,34 @@ class MindTest(unittest.TestCase):
         self.assertFalse(activity.active(sid) or activity.project_on(self.d))
 
 
+    def test_the_mod_asks_in_claude_codes_own_card_and_undoes_a_module(self):
+        # what the Claude Code mod runs: question -> the person's pick -> answer -> the guard acts on it; undo by module
+        from modfence import mod
+        cli = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "plugin", "cli.py")
+        sid, env = "mod-%f" % time.time(), dict(os.environ, MODFENCE_PORT="1")
+        run = lambda *a, stdin="": subprocess.run([sys.executable, "-S", cli, *a], capture_output=True, text=True, cwd=self.d,
+                                                  env=env, input=stdin)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.jit.hook(json.dumps({"cwd": self.d, "session_id": sid, "prompt": "/modfence double_value should respect the limit"}))
+        target = os.path.join(self.d, "app/api/handlers.py")
+        ev = json.dumps({"session_id": sid, "cwd": self.d, "tool_name": "Edit", "tool_input": {"file_path": target}})
+        inside = json.dumps({"session_id": sid, "cwd": self.d, "tool_name": "Edit",
+                             "tool_input": {"file_path": os.path.join(self.d, "app/core/values.py")}})
+        self.assertEqual(json.loads(run("question", stdin=inside).stdout), {}, "inside the place: nothing to ask")
+        q = json.loads(run("question", stdin=ev).stdout)
+        self.assertEqual((q["module"], q["options"][0]), ("api", "Yes, change api"))
+        self.assertEqual(run("mod", "answer", "--project", self.d, q["id"], "0").stdout.strip(), "answered")
+        self.assertEqual(json.loads(run("question", stdin=ev).stdout), {}, "answered: not asked again")
+        p = run("guard", stdin=json.dumps({**json.loads(ev), "tool_use_id": "t1"}))
+        self.assertEqual((p.returncode, p.stdout), (0, ""), "yes in the card: the guard lets the edit through")
+        before = __import__("pathlib").Path(target).read_text(encoding="utf-8")
+        write(target, before + "\n# changed\n")
+        out = json.loads(run("undo", "--module", "api", self.d).stdout)
+        self.assertEqual(out["paths"], ["app/api/handlers.py"])
+        self.assertEqual(__import__("pathlib").Path(target).read_text(encoding="utf-8"), before, "undo puts the module's file back")
+        self.assertEqual(json.loads(run("undo", "--module", "api", self.d).stdout)["paths"], [], "nothing left to undo")
+
+
 class TitleTest(unittest.TestCase):
     def test_a_task_is_shown_in_a_few_words(self):
         from modfence.mind import title
