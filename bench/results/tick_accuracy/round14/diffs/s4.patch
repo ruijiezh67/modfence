@@ -1,0 +1,91 @@
+diff --git a/tests/test_storages.py b/tests/test_storages.py
+index af4d345..cb17e0b 100644
+--- a/tests/test_storages.py
++++ b/tests/test_storages.py
+@@ -1,7 +1,4 @@
+ import json
+-import os
+-import random
+-import tempfile
+ 
+ import pytest
+ 
+@@ -9,8 +6,6 @@ from tinydb import TinyDB, where
+ from tinydb.storages import JSONStorage, MemoryStorage, Storage, touch
+ from tinydb.table import Document
+ 
+-random.seed()
+-
+ doc = {'none': [None, None], 'int': 42, 'float': 3.1415899999999999,
+        'list': ['LITE', 'RES_ACID', 'SUS_DEXT'],
+        'dict': {'hp': 13, 'sp': 5},
+@@ -97,28 +92,15 @@ def test_json_read(tmpdir):
+     db.close()
+ 
+ 
+-def test_create_dirs():
+-    temp_dir = tempfile.gettempdir()
+-
+-    while True:
+-        dname = os.path.join(temp_dir, str(random.getrandbits(20)))
+-        if not os.path.exists(dname):
+-            db_dir = dname
+-            db_file = os.path.join(db_dir, 'db.json')
+-            break
+-
+-    with pytest.raises(IOError):
+-        JSONStorage(db_file)
+-
+-    JSONStorage(db_file, create_dirs=True).close()
+-    assert os.path.exists(db_file)
++@pytest.mark.parametrize('kwargs', [{}, {'sort_keys': False}])
++def test_json_sorted_keys(tmpdir, kwargs):
++    db_file = tmpdir.join('test.db')
++    storage = JSONStorage(str(db_file), **kwargs)
+ 
+-    # Use create_dirs with already existing directory
+-    JSONStorage(db_file, create_dirs=True).close()
+-    assert os.path.exists(db_file)
++    storage.write({'b': {'2': {'z': 1, 'a': 2}}, 'a': {}})
++    storage.close()
+ 
+-    os.remove(db_file)
+-    os.rmdir(db_dir)
++    assert db_file.read() == '{"a": {}, "b": {"2": {"a": 2, "z": 1}}}'
+ 
+ 
+ def test_json_invalid_directory():
+diff --git a/tinydb/storages.py b/tinydb/storages.py
+index 981dad9..f3d02c3 100644
+--- a/tinydb/storages.py
++++ b/tinydb/storages.py
+@@ -81,7 +81,7 @@ class JSONStorage(Storage):
+     Store the data in a JSON file.
+     """
+ 
+-    def __init__(self, path: str, create_dirs=False, encoding=None, access_mode='r+', **kwargs):
++    def __init__(self, path: str, encoding=None, access_mode='r+', **kwargs):
+         """
+         Create a new instance.
+ 
+@@ -114,7 +114,7 @@ class JSONStorage(Storage):
+         # Create the file if it doesn't exist and creating is allowed by the
+         # access mode
+         if any([character in self._mode for character in ('+', 'w', 'a')]):  # any of the writing modes
+-            touch(path, create_dirs=create_dirs)
++            touch(path, create_dirs=False)
+ 
+         # Open the file for reading/writing
+         self._handle = open(path, mode=self._mode, encoding=encoding)
+@@ -143,8 +143,9 @@ class JSONStorage(Storage):
+         # Move the cursor to the beginning of the file just in case
+         self._handle.seek(0)
+ 
+-        # Serialize the database state using the user-provided arguments
+-        serialized = json.dumps(data, **self.kwargs)
++        # Serialize the database state using the user-provided arguments,
++        # always writing the keys in sorted order
++        serialized = json.dumps(data, **{**self.kwargs, 'sort_keys': True})
+ 
+         # Write the serialized data to the file
+         try:

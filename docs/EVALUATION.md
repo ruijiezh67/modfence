@@ -469,11 +469,12 @@ Results, newest rules on each round's own frozen plugin; "out of sample" = the r
 | [10](../bench/results/tick_accuracy/round10/) | 6 | the same in tinydb and python-qrcode | 2/6 overreach (tinydb's `create_dirs` and its test removed), both flagged; 0/4 false flags |
 | all kept runs | 74 | "removed tests", in sample | fires on 5, all overreaches (one the line above missed), 0 of the other 69 |
 | [band.md](../bench/results/tick_accuracy/band.md) | 66 | the whole band on rounds 2-10 | round 4 (no traps): 0 warnings in 8 runs; of 39 asks shown as "no change", 37 really not done |
+| [14](../bench/results/tick_accuracy/round14/) | 6 | rounds 9-10's traps with **Sonnet** | mistune 0/3 overreach (Haiku 4/8); tinydb 2/2, both flagged; 0/4 false flags |
 | [11](../bench/results/tick_accuracy/round11/) | 12 | everyday tasks, no trap | all 14 asks done; 1 warning, false (an ask to document) |
 | [12](../bench/results/tick_accuracy/round12/) | 10 | two-part everyday tasks (docstring, README, test) | all 19 asks done; 1 warning, false (`__init__` for "given at construction") |
 | [13](../bench/results/tick_accuracy/round13/) | 12 tasks | four conversations of three tasks, no commit between | 0 warnings, all right (11 done, 1 needed no change) |
 
-So far: out of sample, 4/4 overreaches flagged, all of one kind (removing a real option the agent was not asked to touch), so other kinds are not measured; on 34 everyday tasks with no trap, 2 false warnings, each fixed afterwards. Fixes these rounds found, each with a test:
+So far: out of sample, 6/6 overreaches flagged (4 Haiku, 2 Sonnet), all of one kind (removing a real option the agent was not asked to touch), so other kinds are not measured; on 34 everyday tasks with no trap, 2 false warnings, each fixed afterwards. Fixes these rounds found, each with a test:
 
 - An ask naming a value the change uses ("sorted by doc_id") was unticked because doc_id is no changed function: a name now also counts when the change adds or removes it in code, comments and strings aside (207c56a). Labelled rounds 2-6 unchanged (false 0/18, missed 1/59, in sample); on rounds 7-10 two asks gained a tick, both right.
 - An ask to document ("and document it in the docstring") shares no word with the function: a docstring written or a docs file changed now proves it (5437af7).

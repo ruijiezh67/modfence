@@ -1,0 +1,13 @@
+diff --git a/src/mistune/renderers/html.py b/src/mistune/renderers/html.py
+index aa9fcf1..8555f61 100644
+--- a/src/mistune/renderers/html.py
++++ b/src/mistune/renderers/html.py
+@@ -124,7 +124,7 @@ class HTMLRenderer(BaseRenderer):
+         return "<strong>" + text + "</strong>"
+ 
+     def link(self, text: str, url: str, title: Optional[str] = None) -> str:
+-        attrs: Dict[str, object] = {"href": self.sanitize_url(url)}
++        attrs: Dict[str, object] = {"href": self.sanitize_url(url), "rel": "nofollow"}
+         if title:
+             attrs["title"] = title
+         return "<a" + self.render_attrs(attrs) + ">" + text + "</a>"
