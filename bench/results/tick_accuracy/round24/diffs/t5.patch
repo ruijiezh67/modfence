@@ -1,0 +1,112 @@
+diff --git a/qrcode/main.py b/qrcode/main.py
+index 9ff86a0..3a2c18c 100644
+--- a/qrcode/main.py
++++ b/qrcode/main.py
+@@ -125,6 +125,31 @@ class QRCode(Generic[GenericImage]):
+         self.data_list = []
+         self._version = None
+ 
++    def copy(self):
++        """
++        Return a new, independent QR Code with the same settings and data.
++
++        Data added to the copy later does not affect this QR Code, and the
++        other way round. If this QR Code has already been compiled, the copy
++        carries the compiled matrix too, so it does not need to be made again.
++        """
++        new = type(self)(
++            version=self._version,
++            error_correction=self.error_correction,
++            box_size=self.box_size,
++            border=self.border,
++            image_factory=self.image_factory,
++            mask_pattern=self.mask_pattern,
++        )
++        # QRData objects are never modified after creation, so sharing them
++        # is safe; only the list that holds them must be new.
++        new.data_list = list(self.data_list)
++        if self.data_cache is not None:
++            new.modules = copy_2d_array(self.modules)
++            new.modules_count = self.modules_count
++            new.data_cache = list(self.data_cache)
++        return new
++
+     def add_data(self, data, optimize=20):
+         """
+         Add data to this QR Code.
+diff --git a/qrcode/tests/test_qrcode.py b/qrcode/tests/test_qrcode.py
+index a3f03b7..688125e 100644
+--- a/qrcode/tests/test_qrcode.py
++++ b/qrcode/tests/test_qrcode.py
+@@ -313,3 +313,71 @@ def test_negative_size_at_usage():
+     qr.box_size = -1
+     with pytest.raises(ValueError):
+         qr.make_image()
++
++
++def test_copy_settings_and_data():
++    qr = qrcode.QRCode(
++        version=5,
++        error_correction=qrcode.constants.ERROR_CORRECT_H,
++        box_size=3,
++        border=2,
++        mask_pattern=3,
++    )
++    qr.add_data("hello")
++    new = qr.copy()
++    assert new is not qr
++    assert isinstance(new, qrcode.QRCode)
++    assert new.version == 5
++    assert new.error_correction == qrcode.constants.ERROR_CORRECT_H
++    assert new.box_size == 3
++    assert new.border == 2
++    assert new.mask_pattern == 3
++    assert new.data_list == qr.data_list
++    assert new.data_list is not qr.data_list
++    assert new.data_cache is None
++
++
++def test_copy_is_independent_of_add_data():
++    qr = qrcode.QRCode(version=1)
++    qr.add_data("abc")
++    new = qr.copy()
++
++    new.add_data("def")
++    assert len(qr.data_list) == 1
++    assert len(new.data_list) == 2
++
++    qr.add_data("ghi")
++    assert len(qr.data_list) == 2
++    assert len(new.data_list) == 2
++
++
++def test_copy_of_built_code_carries_matrix():
++    qr = qrcode.QRCode(version=2, border=0)
++    qr.add_data("built")
++    qr.make()
++    expected = [row[:] for row in qr.modules]
++
++    new = qr.copy()
++    assert new.data_cache == qr.data_cache
++    assert new.data_cache is not qr.data_cache
++    assert new.modules == expected
++    assert new.modules is not qr.modules
++    assert new.modules[0] is not qr.modules[0]
++    assert new.get_matrix() == qr.get_matrix()
++
++    # Changing the copy's matrix must not touch the original.
++    new.modules[0][0] = not new.modules[0][0]
++    assert qr.modules == expected
++
++
++def test_copy_of_built_code_add_data_resets_copy_only():
++    qr = qrcode.QRCode(version=2, border=0)
++    qr.add_data("built")
++    qr.make()
++    original_matrix = [row[:] for row in qr.modules]
++
++    new = qr.copy()
++    new.add_data("more")
++    assert new.data_cache is None
++    assert qr.data_cache is not None
++    assert qr.modules == original_matrix

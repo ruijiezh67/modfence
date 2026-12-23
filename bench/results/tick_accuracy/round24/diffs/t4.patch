@@ -1,0 +1,34 @@
+diff --git a/qrcode/util.py b/qrcode/util.py
+index 2681423..b414736 100644
+--- a/qrcode/util.py
++++ b/qrcode/util.py
+@@ -196,6 +196,29 @@ def lost_point(modules):
+     return lost_point
+ 
+ 
++def lost_point_breakdown(modules):
++    """
++    Same penalty as lost_point(), split by level for debugging.
++
++    Returns a dict with keys 'level1' to 'level4' (each penalty level's
++    points) and 'total' (their sum, equal to lost_point(modules)).
++    """
++    modules_count = len(modules)
++
++    level1 = _lost_point_level1(modules, modules_count)
++    level2 = _lost_point_level2(modules, modules_count)
++    level3 = _lost_point_level3(modules, modules_count)
++    level4 = _lost_point_level4(modules, modules_count)
++
++    return {
++        "level1": level1,
++        "level2": level2,
++        "level3": level3,
++        "level4": level4,
++        "total": level1 + level2 + level3 + level4,
++    }
++
++
+ def _lost_point_level1(modules, modules_count):
+     lost_point = 0
+ 

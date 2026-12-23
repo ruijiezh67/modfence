@@ -1,0 +1,76 @@
+diff --git a/src/mistune/renderers/html.py b/src/mistune/renderers/html.py
+index aa9fcf1..8ccb38e 100644
+--- a/src/mistune/renderers/html.py
++++ b/src/mistune/renderers/html.py
+@@ -35,10 +35,12 @@ class HTMLRenderer(BaseRenderer):
+         self,
+         escape: bool = True,
+         allow_harmful_protocols: Optional[Union[bool, Iterable[str]]] = None,
++        heading_permalinks: bool = False,
+     ) -> None:
+         super(HTMLRenderer, self).__init__()
+         self._allow_harmful_protocols = allow_harmful_protocols
+         self._escape = escape
++        self._heading_permalinks = heading_permalinks
+ 
+     @property
+     def escape_enabled(self) -> bool:
+@@ -154,8 +156,17 @@ class HTMLRenderer(BaseRenderer):
+     def heading(self, text: str, level: int, **attrs: Any) -> str:
+         tag = "h" + str(level)
+         _id = attrs.get("id")
+-        rendered_attrs = self.render_attrs({"id": _id}) if _id else ""
+-        return "<" + tag + rendered_attrs + ">" + text + "</" + tag + ">\n"
++        if not _id:
++            return "<" + tag + ">" + text + "</" + tag + ">\n"
++        rendered_attrs = self.render_attrs({"id": _id})
++        permalink = ""
++        if self._heading_permalinks:
++            permalink = (
++                '<a'
++                + self.render_attrs({"class": "permalink", "href": "#" + str(_id)})
++                + ">\u00b6</a>"
++            )
++        return "<" + tag + rendered_attrs + ">" + text + permalink + "</" + tag + ">\n"
+ 
+     def blank_line(self) -> str:
+         return ""
+diff --git a/tests/test_renderers.py b/tests/test_renderers.py
+index 631902f..3f9f448 100644
+--- a/tests/test_renderers.py
++++ b/tests/test_renderers.py
+@@ -19,6 +19,34 @@ load_renderer(RSTRenderer())
+ load_renderer(MarkdownRenderer())
+ 
+ 
++class TestHeadingPermalinks(TestCase):
++    def test_off_by_default(self):
++        render = create_markdown(renderer=HTMLRenderer(escape=False))
++        self.assertEqual(render("# Hello\n"), "<h1>Hello</h1>\n")
++
++    def test_permalink_added_when_heading_has_id(self):
++        renderer = HTMLRenderer(escape=False, heading_permalinks=True)
++        self.assertEqual(
++            renderer.heading("Hello", 1, id="hello"),
++            '<h1 id="hello">Hello<a class="permalink" href="#hello">\u00b6</a></h1>\n',
++        )
++
++    def test_permalink_with_toc_ids(self):
++        from mistune.toc import add_toc_hook
++
++        render = create_markdown(renderer=HTMLRenderer(escape=False, heading_permalinks=True))
++        add_toc_hook(render)
++        html, _ = render.parse("# Hello\n\n## No id here\n")
++        self.assertIn('<h1 id="toc_1">Hello<a class="permalink" href="#toc_1">\u00b6</a></h1>', html)
++
++    def test_heading_without_id_untouched(self):
++        render = create_markdown(renderer=HTMLRenderer(escape=False, heading_permalinks=True))
++        self.assertEqual(
++            render("## No id\n"),
++            "<h2>No id</h2>\n",
++        )
++
++
+ class TestRSTRendererLineBreaks(TestCase):
+     def test_tight_list_hard_breaks(self):
+         render = create_markdown(renderer=RSTRenderer())

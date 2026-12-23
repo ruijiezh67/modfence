@@ -1,0 +1,18 @@
+diff --git a/lib/help.js b/lib/help.js
+index d39a587..9c64495 100644
+--- a/lib/help.js
++++ b/lib/help.js
+@@ -317,7 +317,12 @@ export class Help {
+ 
+   subcommandDescription(cmd) {
+     // @ts-ignore: because overloaded return type
+-    return cmd.summary() || cmd.description();
++    const description = cmd.summary() || cmd.description();
++    // Keep the subcommand list short: cut long text to 60 characters and add '...'.
++    const maxLength = 60;
++    return description.length > maxLength
++      ? description.slice(0, maxLength) + '...'
++      : description;
+   }
+ 
+   /**

@@ -1,0 +1,225 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 9a20332..511a889 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
+ <!-- markdownlint-disable MD024 -->
+ <!-- markdownlint-disable MD004 -->
+ 
++## [Unreleased]
++
++### Added
++
++- `Option.choicesIgnoreCase()` accepts any casing of a listed choice and stores the canonical value from the list
++
+ ## [15.1.0] (2026-11-07)
+ 
+ ### Fixed
+diff --git a/Readme.md b/Readme.md
+index 6417743..4b47d67 100644
+--- a/Readme.md
++++ b/Readme.md
+@@ -449,6 +449,14 @@ $ extra --disable-server --port 8000
+ error: option '--disable-server' cannot be used with option '-p, --port <number>'
+ ```
+ 
++To accept any casing of the choices, use `.choicesIgnoreCase()` instead. The value stored is the canonical choice from your list, so `INFO` is stored as `info`. The error message is the same as for `.choices()`.
++
++```js
++program.addOption(new Option('--level <value>').choicesIgnoreCase(['info', 'warn']));
++// --level INFO  -> options.level === 'info'
++// --level DEBUG -> error: ... Allowed choices are info, warn.
++```
++
+ Specify a required (mandatory) option using the `Option` method `.makeOptionMandatory()`. This matches the `Command` method [`.requiredOption()`](#required-option).
+ 
+ ### Custom option processing
+diff --git a/lib/option.js b/lib/option.js
+index ff8886a..9e8cf8f 100644
+--- a/lib/option.js
++++ b/lib/option.js
+@@ -194,6 +194,36 @@ export class Option {
+     return this;
+   }
+ 
++  /**
++   * Only allow option value to be one of choices, ignoring case.
++   * The value stored is the canonical choice from the list, so 'INFO' becomes 'info'.
++   * If the list has entries that differ only by case, an exact match is preferred.
++   *
++   * @param {string[]} values
++   * @return {Option}
++   */
++
++  choicesIgnoreCase(values) {
++    this.argChoices = values.slice();
++    this.parseArg = (arg, previous) => {
++      let choice = this.argChoices.includes(arg)
++        ? arg
++        : this.argChoices.find(
++            (candidate) => candidate.toLowerCase() === arg.toLowerCase(),
++          );
++      if (choice === undefined) {
++        throw new InvalidArgumentError(
++          `Allowed choices are ${this.argChoices.join(', ')}.`,
++        );
++      }
++      if (this.variadic) {
++        return this._collectValue(choice, previous);
++      }
++      return choice;
++    };
++    return this;
++  }
++
+   /**
+    * Return option name.
+    *
+diff --git a/tests/options.choicesIgnoreCase.test.js b/tests/options.choicesIgnoreCase.test.js
+new file mode 100644
+index 0000000..80c1b1a
+--- /dev/null
++++ b/tests/options.choicesIgnoreCase.test.js
+@@ -0,0 +1,112 @@
++import * as commander from '../index.js';
++import { createTestCommand } from './testHelpers.js';
++import { test, describe } from 'node:test';
++import assert from 'node:assert/strict';
++
++describe('Option.choicesIgnoreCase()', () => {
++  test('when option argument matches exactly then option set to choice', () => {
++    const program = new commander.Command();
++    program.addOption(
++      new commander.Option('--level <value>').choicesIgnoreCase(['info', 'warn']),
++    );
++    program.parse(['--level', 'info'], { from: 'user' });
++    assert.equal(program.opts().level, 'info');
++  });
++
++  test('when option argument differs in case then option set to canonical choice', () => {
++    const program = new commander.Command();
++    program.addOption(
++      new commander.Option('--level <value>').choicesIgnoreCase(['info', 'warn']),
++    );
++    program.parse(['--level', 'INFO'], { from: 'user' });
++    assert.equal(program.opts().level, 'info');
++  });
++
++  test('when option argument mixed case then option set to canonical choice', () => {
++    const program = new commander.Command();
++    program.addOption(
++      new commander.Option('--level <value>').choicesIgnoreCase(['info', 'warn']),
++    );
++    program.parse(['--level', 'WaRn'], { from: 'user' });
++    assert.equal(program.opts().level, 'warn');
++  });
++
++  test('when choices differ only by case and argument exactly matches one then that one is used', () => {
++    const program = new commander.Command();
++    program.addOption(
++      new commander.Option('--level <value>').choicesIgnoreCase(['Info', 'info']),
++    );
++    program.parse(['--level', 'info'], { from: 'user' });
++    assert.equal(program.opts().level, 'info');
++  });
++
++  test('when option argument not in choices then error', () => {
++    const program = createTestCommand();
++    program.addOption(
++      new commander.Option('--level <value>').choicesIgnoreCase(['info', 'warn']),
++    );
++    assert.throws(
++      () => {
++        program.parse(['--level', 'DEBUG'], { from: 'user' });
++      },
++      { code: 'commander.invalidArgument' },
++    );
++  });
++
++  test('when option argument not in choices then error lists choices', () => {
++    const program = createTestCommand();
++    program.addOption(
++      new commander.Option('--level <value>').choicesIgnoreCase(['info', 'warn']),
++    );
++    assert.throws(
++      () => {
++        program.parse(['--level', 'DEBUG'], { from: 'user' });
++      },
++      {
++        code: 'commander.invalidArgument',
++        message:
++          "error: option '--level <value>' argument 'DEBUG' is invalid. Allowed choices are info, warn.",
++      },
++    );
++  });
++
++  test('when variadic and mixed case values then each set to canonical choice in array', () => {
++    const program = new commander.Command();
++    program.addOption(
++      new commander.Option('-r, --required <value...>').choicesIgnoreCase([
++        'one',
++        'two',
++      ]),
++    );
++    program.parse(['-r', 'ONE', 'Two'], { from: 'user' });
++    assert.deepEqual(program.opts().required, ['one', 'two']);
++  });
++
++  test('when choices called and parameter changed then accepted choices does not change', () => {
++    const program = createTestCommand();
++    const param = ['red', 'blue'];
++    program.addOption(
++      new commander.Option('--colour <shade>').choicesIgnoreCase(param),
++    );
++    param.push('orange');
++    assert.throws(
++      () => {
++        program.parse(['--colour', 'ORANGE'], { from: 'user' });
++      },
++      { code: 'commander.invalidArgument' },
++    );
++  });
++
++  test('when choices() used then still case sensitive', () => {
++    const program = createTestCommand();
++    program.addOption(
++      new commander.Option('--level <value>').choices(['info', 'warn']),
++    );
++    assert.throws(
++      () => {
++        program.parse(['--level', 'INFO'], { from: 'user' });
++      },
++      { code: 'commander.invalidArgument' },
++    );
++  });
++});
+diff --git a/typings/index.d.ts b/typings/index.d.ts
+index 1b33aaa..20161a7 100644
+--- a/typings/index.d.ts
++++ b/typings/index.d.ts
+@@ -182,6 +182,12 @@ export class Option {
+    */
+   choices(values: readonly string[]): this;
+ 
++  /**
++   * Only allow option value to be one of choices, ignoring case.
++   * The stored value is the matching choice from the list.
++   */
++  choicesIgnoreCase(values: readonly string[]): this;
++
+   /**
+    * Return option name.
+    */
+diff --git a/typings/index.test-d.ts b/typings/index.test-d.ts
+index b2e8e2a..a5d00ee 100644
+--- a/typings/index.test-d.ts
++++ b/typings/index.test-d.ts
+@@ -719,6 +719,8 @@ expectType<commander.Option>(baseOption.hideHelp(false));
+ // choices
+ expectType<commander.Option>(baseOption.choices(['a', 'b']));
+ expectType<commander.Option>(baseOption.choices(['a', 'b'] as const));
++expectType<commander.Option>(baseOption.choicesIgnoreCase(['a', 'b']));
++expectType<commander.Option>(baseOption.choicesIgnoreCase(['a', 'b'] as const));
+ 
+ // conflicts
+ expectType<commander.Option>(baseOption.conflicts('a'));

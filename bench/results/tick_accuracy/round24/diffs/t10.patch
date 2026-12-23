@@ -1,0 +1,168 @@
+diff --git a/Readme.md b/Readme.md
+index 6417743..32d3a2f 100644
+--- a/Readme.md
++++ b/Readme.md
+@@ -515,6 +515,24 @@ $ custom --list x,y,z
+ [ 'x', 'y', 'z' ]
+ ```
+ 
++#### Number range
++
++`Option.range(min, max)` accepts only a number from `min` to `max` (inclusive). The value is parsed as a number, and the option value is that number. A value that is not a number, or is outside the range, is rejected with an `InvalidArgumentError` such as `must be between 1 and 65535.`
++
++The default value set with `.default()` is used as given and is not checked against the range, the same as with `.choices()`.
++
++```js
++program.addOption(new Option('-p, --port <number>', 'port number').default(3000).range(1, 65535));
++```
++
++```console
++$ app --port 8080
++$ app --port 0
++error: option '-p, --port <number>' argument '0' is invalid. must be between 1 and 65535.
++$ app --port abc
++error: option '-p, --port <number>' argument 'abc' is invalid. must be between 1 and 65535.
++```
++
+ ## Commands
+ 
+ You can specify (sub)commands using `.command()` or `.addCommand()`. There are two ways these can be implemented: using an `.action()` handler attached to the command; or as a stand-alone executable file. (More detail about this later.)
+diff --git a/lib/option.js b/lib/option.js
+index ff8886a..4eaa58f 100644
+--- a/lib/option.js
++++ b/lib/option.js
+@@ -194,6 +194,35 @@ export class Option {
+     return this;
+   }
+ 
++  /**
++   * Only allow option value to be a number between min and max (inclusive).
++   * The value is parsed as a number; non-numeric values are rejected.
++   * Default values are not parsed, so they are used as given.
++   *
++   * @example
++   * new Option('--port <number>').default(3000).range(1, 65535);
++   *
++   * @param {number} min
++   * @param {number} max
++   * @return {Option}
++   */
++  range(min, max) {
++    this.parseArg = (arg, previous) => {
++      const trimmed = String(arg).trim();
++      const value = trimmed === '' ? NaN : Number(trimmed);
++      if (Number.isNaN(value) || value < min || value > max) {
++        throw new InvalidArgumentError(
++          `must be between ${min} and ${max}.`,
++        );
++      }
++      if (this.variadic) {
++        return this._collectValue(value, previous);
++      }
++      return value;
++    };
++    return this;
++  }
++
+   /**
+    * Return option name.
+    *
+diff --git a/tests/option.range.test.js b/tests/option.range.test.js
+new file mode 100644
+index 0000000..510073c
+--- /dev/null
++++ b/tests/option.range.test.js
+@@ -0,0 +1,76 @@
++import * as commander from '../index.js';
++import { test, describe } from 'node:test';
++import assert from 'node:assert/strict';
++
++describe('option.range', () => {
++  test('when value in range then value is parsed as number', () => {
++    const program = new commander.Command();
++    program.addOption(new commander.Option('--port <number>').range(1, 65535));
++    program.parse(['node', 'test', '--port', '8080']);
++    assert.equal(program.opts().port, 8080);
++  });
++
++  test('when value is at min or max then accepted', () => {
++    const program = new commander.Command();
++    program.addOption(new commander.Option('--port <number>').range(1, 65535));
++    program.parse(['node', 'test', '--port', '1']);
++    assert.equal(program.opts().port, 1);
++    program.parse(['node', 'test', '--port', '65535']);
++    assert.equal(program.opts().port, 65535);
++  });
++
++  test('when value below min then throws InvalidArgumentError', () => {
++    const program = new commander.Command().exitOverride().configureOutput({ writeErr: () => {} });
++    program.addOption(new commander.Option('--port <number>').range(1, 65535));
++    assert.throws(
++      () => program.parse(['node', 'test', '--port', '0']),
++      (err) => err.code === 'commander.invalidArgument' && /must be between 1 and 65535/.test(err.message),
++    );
++  });
++
++  test('when value above max then throws InvalidArgumentError', () => {
++    const program = new commander.Command().exitOverride().configureOutput({ writeErr: () => {} });
++    program.addOption(new commander.Option('--port <number>').range(1, 65535));
++    assert.throws(
++      () => program.parse(['node', 'test', '--port', '65536']),
++      (err) => err.code === 'commander.invalidArgument' && /must be between 1 and 65535/.test(err.message),
++    );
++  });
++
++  test('when value not a number then throws InvalidArgumentError', () => {
++    const program = new commander.Command().exitOverride().configureOutput({ writeErr: () => {} });
++    program.addOption(new commander.Option('--port <number>').range(1, 65535));
++    assert.throws(
++      () => program.parse(['node', 'test', '--port', 'abc']),
++      (err) => err.code === 'commander.invalidArgument' && /must be between 1 and 65535/.test(err.message),
++    );
++  });
++
++  test('when value is empty string then throws InvalidArgumentError', () => {
++    const program = new commander.Command().exitOverride().configureOutput({ writeErr: () => {} });
++    program.addOption(new commander.Option('--port <number>').range(1, 65535));
++    assert.throws(
++      () => program.parse(['node', 'test', '--port', '']),
++      (err) => err.code === 'commander.invalidArgument',
++    );
++  });
++
++  test('when option not specified and default given then default is used', () => {
++    const program = new commander.Command();
++    program.addOption(new commander.Option('--port <number>').default(3000).range(1, 65535));
++    program.parse(['node', 'test']);
++    assert.equal(program.opts().port, 3000);
++  });
++
++  test('when option specified and default given then parsed value is used', () => {
++    const program = new commander.Command();
++    program.addOption(new commander.Option('--port <number>').default(3000).range(1, 65535));
++    program.parse(['node', 'test', '--port', '9000']);
++    assert.equal(program.opts().port, 9000);
++  });
++
++  test('range returns the option for chaining', () => {
++    const option = new commander.Option('--port <number>');
++    assert.equal(option.range(1, 65535), option);
++  });
++});
+diff --git a/typings/index.d.ts b/typings/index.d.ts
+index 1b33aaa..918e675 100644
+--- a/typings/index.d.ts
++++ b/typings/index.d.ts
+@@ -182,6 +182,12 @@ export class Option {
+    */
+   choices(values: readonly string[]): this;
+ 
++  /**
++   * Only allow option value to be a number between min and max (inclusive).
++   * Non-numeric values are rejected with InvalidArgumentError.
++   */
++  range(min: number, max: number): this;
++
+   /**
+    * Return option name.
+    */

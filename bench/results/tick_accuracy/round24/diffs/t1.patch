@@ -1,0 +1,59 @@
+diff --git a/src/mistune/renderers/html.py b/src/mistune/renderers/html.py
+index aa9fcf1..4742a2a 100644
+--- a/src/mistune/renderers/html.py
++++ b/src/mistune/renderers/html.py
+@@ -11,6 +11,7 @@ class HTMLRenderer(BaseRenderer):
+     """A renderer for converting Markdown to HTML."""
+ 
+     _escape: bool
++    _xhtml: bool
+     _allow_harmful_protocols: Optional[Union[bool, Iterable[str]]]
+     NAME: ClassVar[Literal["html"]] = "html"
+     SAFE_PROTOCOLS: ClassVar[Tuple[str, ...]] = (
+@@ -35,10 +36,17 @@ class HTMLRenderer(BaseRenderer):
+         self,
+         escape: bool = True,
+         allow_harmful_protocols: Optional[Union[bool, Iterable[str]]] = None,
++        xhtml: bool = True,
+     ) -> None:
+         super(HTMLRenderer, self).__init__()
+         self._allow_harmful_protocols = allow_harmful_protocols
+         self._escape = escape
++        self._xhtml = xhtml
++
++    @property
++    def xhtml(self) -> bool:
++        """Whether void elements (``<br />``, ``<hr />``, ``<img />``) are self-closed."""
++        return self._xhtml
+ 
+     @property
+     def escape_enabled(self) -> bool:
+@@ -134,13 +142,17 @@ class HTMLRenderer(BaseRenderer):
+         attrs: Dict[str, object] = {"src": self.sanitize_url(url), "alt": alt}
+         if title:
+             attrs["title"] = title
+-        return "<img" + self.render_attrs(attrs) + " />"
++        return "<img" + self.render_attrs(attrs) + self._void_end()
+ 
+     def codespan(self, text: str) -> str:
+         return "<code>" + escape_text(text) + "</code>"
+ 
++    def _void_end(self) -> str:
++        """Closing part of a void element: ``" />"`` for XHTML, ``">"`` for HTML5."""
++        return " />" if self._xhtml else ">"
++
+     def linebreak(self) -> str:
+-        return "<br />\n"
++        return "<br" + self._void_end() + "\n"
+ 
+     def softbreak(self) -> str:
+         return "\n"
+@@ -161,7 +173,7 @@ class HTMLRenderer(BaseRenderer):
+         return ""
+ 
+     def thematic_break(self) -> str:
+-        return "<hr />\n"
++        return "<hr" + self._void_end() + "\n"
+ 
+     def block_text(self, text: str) -> str:
+         return text

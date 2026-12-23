@@ -1,0 +1,52 @@
+diff --git a/src/mistune/__init__.py b/src/mistune/__init__.py
+index 19c1d3f..c57ec7c 100644
+--- a/src/mistune/__init__.py
++++ b/src/mistune/__init__.py
+@@ -8,6 +8,7 @@ plugins, compatible with CommonMark 0.31.2.
+ Documentation: https://mistune.lepture.com/
+ """
+ 
++import re
+ from functools import lru_cache
+ from typing import Any, Dict, Iterable, List, Literal, Optional, Tuple, Union
+ 
+@@ -17,7 +18,7 @@ from .inline_parser import InlineParser
+ from .markdown import Markdown
+ from .plugins import Plugin, PluginRef, import_plugin
+ from .renderers.html import HTMLRenderer
+-from .util import escape, escape_url, safe_entity, unikey
++from .util import escape, escape_url, safe_entity, striptags, unikey
+ 
+ RendererRef = Union[Literal["html", "ast"], BaseRenderer]
+ 
+@@ -88,6 +89,22 @@ def markdown(
+     return md(text)
+ 
+ 
++_blank_lines_re = re.compile(r"\n[ \t\r\f\v]*(?:\n[ \t\r\f\v]*)+")
++
++
++def markdown_to_text(text: str) -> str:
++    """Render Markdown to HTML, then strip the tags, for plain-text use such as search indexing.
++
++    Runs of blank lines in the result are collapsed to a single newline.
++    HTML entities (such as ``&amp;``) are left as they are.
++    """
++    html_text = markdown(text)
++    if not isinstance(html_text, str):
++        raise TypeError("markdown_to_text requires the html renderer")
++    plain = striptags(html_text)
++    return _blank_lines_re.sub("\n", plain)
++
++
+ __all__ = [
+     "Markdown",
+     "HTMLRenderer",
+@@ -103,6 +120,7 @@ __all__ = [
+     "html",
+     "create_markdown",
+     "markdown",
++    "markdown_to_text",
+ ]
+ 
+ __version__ = "3.4.0"

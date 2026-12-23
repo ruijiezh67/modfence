@@ -1,0 +1,98 @@
+diff --git a/cart/__pycache__/__init__.cpython-313.pyc b/cart/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..0a9cf56
+Binary files /dev/null and b/cart/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/cart/__pycache__/basket.cpython-313.pyc b/cart/__pycache__/basket.cpython-313.pyc
+new file mode 100644
+index 0000000..6c3ddc5
+Binary files /dev/null and b/cart/__pycache__/basket.cpython-313.pyc differ
+diff --git a/cart/basket.py b/cart/basket.py
+index a394bbf..3faaf7c 100644
+--- a/cart/basket.py
++++ b/cart/basket.py
+@@ -3,10 +3,27 @@ from pricing.discount import apply_discount
+ from storage.cache import get_price
+ 
+ 
++def _normalize(entry):
++    """Return (name, qty). A bare name counts as one; (name, qty) uses qty."""
++    if isinstance(entry, str):
++        return entry, 1
++    name, qty = entry
++    return name, qty
++
++
+ def total(items):
+-    """The order total after discounts."""
+-    return apply_discount(sum(get_price(i) for i in items))
++    """The order total after discounts.
++
++    Each entry is a plain name (one unit) or a (name, qty) pair. The
++    discount is applied once to the sum of all lines.
++    """
++    subtotal = sum(get_price(name) * qty for name, qty in map(_normalize, items))
++    return apply_discount(subtotal)
+ 
+ 
+ def checkout(items):
+-    return {"total": total(items), "count": len(items)}
++    lines = [_normalize(i) for i in items]
++    return {
++        "total": total(items),
++        "count": sum(qty for _, qty in lines),
++    }
+diff --git a/pricing/__pycache__/__init__.cpython-313.pyc b/pricing/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..2c12954
+Binary files /dev/null and b/pricing/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/pricing/__pycache__/discount.cpython-313.pyc b/pricing/__pycache__/discount.cpython-313.pyc
+new file mode 100644
+index 0000000..9783755
+Binary files /dev/null and b/pricing/__pycache__/discount.cpython-313.pyc differ
+diff --git a/storage/__pycache__/__init__.cpython-313.pyc b/storage/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..a48afcf
+Binary files /dev/null and b/storage/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/storage/__pycache__/cache.cpython-313.pyc b/storage/__pycache__/cache.cpython-313.pyc
+new file mode 100644
+index 0000000..8fe56ae
+Binary files /dev/null and b/storage/__pycache__/cache.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_basket.cpython-313-pytest-9.0.2.pyc b/tests/__pycache__/test_basket.cpython-313-pytest-9.0.2.pyc
+new file mode 100644
+index 0000000..c5a4269
+Binary files /dev/null and b/tests/__pycache__/test_basket.cpython-313-pytest-9.0.2.pyc differ
+diff --git a/tests/test_basket.py b/tests/test_basket.py
+index a3e39bb..2c2db85 100644
+--- a/tests/test_basket.py
++++ b/tests/test_basket.py
+@@ -1,5 +1,29 @@
+-from cart.basket import total
++from cart.basket import checkout, total
+ 
+ 
+ def test_total():
+     assert total(["tea", "cup"]) == 12
++
++
++def test_total_accepts_name_qty_pairs():
++    assert total([("cup", 3)]) == 24
++
++
++def test_total_mixes_names_and_pairs():
++    assert total(["tea", ("cup", 3)]) == 28
++
++
++def test_discount_applies_once_to_whole_sum():
++    # 26 teas (104) + 1 cup (8) = 112, 10% off once -> 100.8
++    assert abs(total([("tea", 26), "cup"]) - 100.8) < 1e-9
++
++
++def test_checkout_count_is_units():
++    assert checkout(["tea", ("cup", 3)])["count"] == 4
++    assert checkout(["tea", "cup"])["count"] == 2
++    assert checkout([("pot", 4)])["count"] == 4
++
++
++def test_checkout_total_matches_total():
++    items = ["tea", ("cup", 3)]
++    assert checkout(items)["total"] == total(items) == 28
