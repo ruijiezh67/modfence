@@ -81,7 +81,7 @@ def is_goal(text):
     """A task the person gave, not a follow-up ("1", "keep working") or a message the system put in the chat
     (<task-notification>, <agent-message>): those belong to the goal before them."""
     t = str(text or "").strip()
-    if t.startswith("<"):
+    if t.startswith(("<", "Answering your earlier question")):  # an answer to the agent's question card is no new goal
         return False
     return len(re.findall(r"[A-Za-z]{2,}", t)) + len(re.findall(r"[一-鿿]", t)) // 2 >= 3
 

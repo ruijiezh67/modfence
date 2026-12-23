@@ -215,6 +215,7 @@ def check_edit(path, root=None):
 # /modfence anywhere in what the person typed; "modfence: " only at the start, where the slash command puts it
 TRIGGER = re.compile(r"(?:(?:^|(?<=\s))/(?:modfence:)?modfence(?![-\w:])|^modfence:(?=\s))\s*", re.I)
 SYSTEM = ("<task-notification", "<agent-message")  # messages Claude Code puts in the chat: never a command
+REPLY = "Answering your earlier question"  # the person's pick in the agent's question card, sent after a restart
 PASTE = re.compile(r"<pasted_content\b.*?</pasted_content[^>]*>", re.S)  # quoted material the person pasted
 # context the editor puts before the person's words (VS Code: the open file, the selection): not their words
 CONTEXT = re.compile(r"^\s*(?:<(ide_opened_file|ide_selection|system-reminder)\b[^>]*>.*?</\1>\s*)+", re.S)
@@ -256,7 +257,8 @@ def hook(raw):
         mod.report(root, sid, "prompt")  # once: the background ping may have looked before this session was attached
     on = bool(m) or activity.active(sid) or activity.project_on(root)  # said once, it holds for the project until /modfence off
     answer = mod.undelivered(root, sid)  # answered on the page after the agent stopped waiting: hand it over now
-    system = not m and task.startswith("<")  # a message the system put in the chat (<task-notification>): not the person's
+    system = not m and task.startswith(("<", REPLY))  # a message the system put in the chat (<task-notification>): not the person's
+    # task; nor is an answer to the agent's own question (Claude Code delivers it as "Answering your earlier question ...")
     answered = None if system else mod.answer_in_chat(root, task, sid)  # this message is the answer: it holds edits no longer
     if not answered:
         story.add(root, "task", sid, text=task[:2000], **({"on": True} if on else {}))

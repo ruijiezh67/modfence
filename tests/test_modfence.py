@@ -2045,6 +2045,13 @@ class SteerTest(unittest.TestCase):
                 jit.hook(json.dumps({"cwd": self.d, "session_id": self.sid, "prompt": text}))
             self.assertEqual(load(os.path.join(self.d, ".modfence", "fence.json"))["files"], fence["files"],
                              f"a trigger inside a report, a paste or mid-sentence prose is no command: {text[:30]}")
+        reply = 'Answering your earlier question "May I change api? I started in core.": Yes, change api'
+        with contextlib.redirect_stdout(io.StringIO()):
+            jit.hook(json.dumps({"cwd": self.d, "session_id": self.sid, "prompt": reply}))
+        self.assertEqual(load(os.path.join(self.d, ".modfence", "fence.json"))["files"], fence["files"],
+                         "an answer to the agent's question card is no new task (dogfood 2026-12-22)")
+        from modfence import goals
+        self.assertFalse(goals.is_goal(reply))
         self.assertIsNotNone(jit.TRIGGER.search("modfence: double_value should cap"), "the slash command's own form")
         self.assertIsNotNone(jit.TRIGGER.search("fix the limit /modfence"), "typed anywhere")
         seen = "<ide_opened_file>The user opened the file README.md in the IDE.</ide_opened_file>/modfence restart the api handlers page"
