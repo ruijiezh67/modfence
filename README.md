@@ -95,7 +95,9 @@ Write-ups in [docs/EVALUATION.md](docs/EVALUATION.md). The short version, newest
 
 ## Limits
 
-- **Python only** for the map.
+- **Python first.** The map's analysis is Python only. In other languages (JavaScript, TypeScript, Go, Rust...) ticks rest
+  on the names a change adds or removes and the function around each changed line, with no parser, and "changed, not
+  asked" is not said.
 - **The place is a guess from words.** On prompts that name no file or function the first pick is right about half the time, so the next candidates are allowed and a question comes only beyond them. A fence you set yourself is hard.
 - **A tick proves a change at the right names, not that it is right.** Only a test run after the last edit says more; ticks also rest on word overlap, so an ask naming something absent can match a real change nearby.
 - **The hook sees file tools, not shell commands.** A script can still write outside the place; the receipt (from git) reports it, but `/modfence-undo` cannot put it back.
