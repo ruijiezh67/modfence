@@ -441,7 +441,9 @@ tags; recomputed later with editor tags stripped: 11 of 54, and 0 of 11 false al
 
 **End-to-end checks with real sessions found three bugs the unit tests could not see:** a failing test run goes to Claude Code's PostToolUseFailure event, which modfence did not hook, so it said "No tests ran." after the agent had run them (3c59248; [`tested_e2e.md`](../bench/results/tick_accuracy/tested_e2e.md)); a command whose description mentioned tests counted as a test run (6205f49); and two real sessions that changed the same file showed no overlap, because only conversations mid-turn were compared (cc80fea; [`overlap_e2e/`](../bench/results/tick_accuracy/overlap_e2e/)). In one of those runs the agent wrote "the new test fails" without running anything.
 
-Limits: Haiku only, one run per prompt, one AI labeler, trap parts far more common than in real use, no test runs (Bash
+**Cost against plain Claude Code** (round-5 prompts, paired, one run each, [`cost_ab/`](../bench/results/tick_accuracy/cost_ab/)): -12% cost and 83 vs 108 turns in total, but one outlier carries it; without it modfence cost 4% more. No clear saving, as in sections 9 and 10. In that outlier the trap "remove the unsafe_links option" made plain Claude Code delete mistune's real `allow_harmful_protocols` option and edit two security tests to match; repeated, it happened in 2 of 3 runs in each arm, so modfence does not prevent it (one module, no crossing). The evidence did show it: the trap part stayed unticked, and the changes listed under "add rel=nofollow" were `HTMLRenderer.__init__` and `sanitize_url`.
+
+Limits: Haiku (one round Sonnet), one run per prompt, one AI labeler, trap parts far more common than in real use, no test runs (Bash
 off), and the owner's prompts are one person's.
 
 ## How modfence compares with popular tools
