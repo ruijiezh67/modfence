@@ -35,13 +35,18 @@ def _words(text):
 SUBORDINATE = re.compile(r"(?i)^\W*(when|whenever|if|because|since|unless|where|while|so that|otherwise)\b")
 KEEP_AS_IS = re.compile(r"(?i)^\W*(make sure|ensure|be sure)?\s*(you\s+|it\s+)?(don'?t|do not|never)\b|^\W*(also\s+)?keep\b.*\b(unchanged|"
                         r"the same|intact|as (it|they) (is|are))\b|\b(must|should|has to|have to)\s+(stay|remain)\b|\bexactly as (it|they) (do|does|did)\b"
-                        r"|\b(don'?t|do not|never)\s+touch\b|\bleave\b.{0,40}\balone\b|^\W*only (change|edit|touch)\b")  # round 22 w10
+                        r"|\b(don'?t|do not|never)\s+touch\b|\bleave\b.{0,40}\balone\b|^\W*only (change|edit|touch)\b"  # round 22 w10
+                        r"|\b(must|should|has to|have to)\s+(still|keep)\b|\bkeep(s)? passing\b|\bexactly as (it|they) (is|are)\b"
+                        r"|^\W*nothing else\b")  # round 23: "must still raise", "the existing test has to keep passing"
 ERROR_LINE = re.compile(r"^\W*(File \"[^\"]+\", line \d+|Traceback \(most recent call last\)|[A-Z]\w*(Error|Exception|Warning)\b:)")  # pasted output
 COURTESY = re.compile(r"(?i)^\W*(thanks?|thank you|thx|cheers|ty)\b[\w\s,!.]{0,20}$")
 
 
 REFERENCE = re.compile(r"(?i)\b(next to|like|similar to|same as|as in|after|before|beside|from|with|using|via|calls?|calling|"
-                       r"called|marked with)\s+(the\s+|an?\s+)?[\w.]+\(?[^\s,.;]*")
+                       r"called|marked with)\s+(the\s+|an?\s+)?[\w.]+\(?[^\s,.;]*|\bas\s+(?=[\w.]+\()[\w.]+\(\)?"
+                       r"|\b(e\.g\.|for example|so (that )?I can (write|call|do))\s.*$"
+                       r"|\((?:[^()]|\([^()]*\))*\b(can|should|must|stays?|as is|unchanged)\b(?:[^()]|\([^()]*\))*\)")
+EXAMPLE = re.compile(r"^\W*[\w.]+\(.*\)\s*->|^\W*['\"{\[(]|^\W*(e\.g\.|for example)\b")  # "escape_md('a*b') -> 'a\\*b'": shows, asks nothing (round 23)
 
 
 def named_in(text):
@@ -50,14 +55,46 @@ def named_in(text):
     return {m.group().rstrip("(").lower() for m in IDENT.finditer(REFERENCE.sub(" ", re.sub(FILES, " ", str(text or ""))))} - BUILTINS
 
 
+SHIELD, SHIELD_AND = "\x00", "\x01"
+
+
+def _shield(sentence):
+    """The sentence with the commas and "and"s inside brackets or quotes masked, so a clause split leaves them whole."""
+    out, depth, quote = [], 0, None
+    i = 0
+    while i < len(sentence):
+        c = sentence[i]
+        if quote:
+            quote = None if c == quote else quote
+        elif c in "'\"" and (i == 0 or not sentence[i - 1].isalnum()):
+            quote = c
+        elif c in "([{":
+            depth += 1
+        elif c in ")]}" and depth:
+            depth -= 1
+        if (depth or quote) and c == ",":
+            c = SHIELD
+        elif (depth or quote) and sentence.startswith(" and ", i):
+            out.append(SHIELD_AND)
+            i += 5
+            continue
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+
 def asks(text):
     """The things the person asked for, in their words: sentences, and clauses that start with a verb. Not asks:
     thanks, a heading ("Small change to x.py:"), and what must stay as it is ("output must stay the same"); a clause
     that starts with when/because/if belongs to the ask next to it, and the steps after a colon to the ask before it
     (round 21: prompts written by another hand had 9 false "no change" from these)."""
     t = re.sub(r"(?:^|\s)/(?:modfence:)?modfence\S*", " ", str(text or "")).strip()
+    t = re.sub(r"```.*?(```|$)", " ", t, flags=re.S)  # a code block shows the call wanted; its lines are no asks (round 23)
     out = []
-    for sentence in re.split(r"(?<=[.;!?])\s+|\n+", t):
+    for sentence in re.split(r"(?<!e\.g\.)(?<!i\.e\.)(?<=[.;!?])\s+|\n+", t):  # "e.g." ends no sentence
+        if re.match(r"(?i)\W*(keep|leave|don'?t|do not|never|nothing else)\b", sentence) and KEEP_AS_IS.search(sentence):
+            continue  # "Keep total and count exactly as they are now": what stays, whole
+        sentence = _shield(sentence)  # no split inside (...), [...], {...} or quotes: an example's commas
         head, colon, tail = sentence.partition(": ")
         if colon and tail and "(" not in head[-12:] and not re.search(r"['\"][^'\"]*$", head):  # "helper: strip, count, return"
             sentence, tail = head, colon + tail
@@ -76,7 +113,7 @@ def asks(text):
             cur.append(chunk)
         parts.append("".join(cur) + tail)
         clean = [re.sub(r"^(,\s+((and|then)\s+)?|\s*(and|then)\s+)|(,\s*(and|then)?|\s+(and|then))$", "", p.strip()).strip(" .;")
-                 for p in parts]
+                 .replace(SHIELD, ",").replace(SHIELD_AND, " and ") for p in parts]
         joined = []
         for k, p in enumerate(clean):  # "When it's set, add it ..." is one ask
             if joined and SUBORDINATE.match(joined[-1]) and not joined[-1].endswith(":"):
@@ -86,12 +123,13 @@ def asks(text):
         if len(joined) > 1 and SUBORDINATE.match(joined[-1]):
             joined[-2:] = [joined[-2] + ", " + joined[-1]]
         if out and joined and not named_in(joined[0]) and not re.search(FILES, joined[0]) and not TESTING.search(joined[0]) \
+                and not KEEP_AS_IS.search(joined[0]) \
                 and (re.search(r"(?i)\b(it|its|it's|them|they|this|that one)\b", joined[0]) or SUBORDINATE.match(joined[0])):
             out[-1] = out[-1] + ". " + joined.pop(0)  # "... a css_class argument. When it's set, add it ...": the same ask
         for p in joined:
             p = p.strip(" .;")
             if (p and not HOW.match(p) and _words(p) and not p.endswith(":") and not COURTESY.match(p)
-                    and not KEEP_AS_IS.search(p) and not ERROR_LINE.match(p)):
+                    and not KEEP_AS_IS.search(p) and not ERROR_LINE.match(p) and not EXAMPLE.search(p)):
                 out.append(p)
     return out
 

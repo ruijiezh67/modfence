@@ -2173,7 +2173,19 @@ class ObjectiveTest(unittest.TestCase):
         self.assertEqual(asks("Add max_codewords() to util.py, then show me the result"), ["Add max_codewords() to util.py"])
         self.assertEqual(asks("1. Add a dark_ratio() method.\n2. If the matrix hasn't been built yet, call make(fit=True) first."),
                          ["Add a dark_ratio() method. If the matrix hasn't been built yet, call make(fit=True) first"])
+        # round 23: examples, code blocks, constraints inside a sentence or in brackets
+        self.assertEqual(asks("Add an escape_md(text) helper to util.py, e.g. escape_md('a*b') -> 'a\\*b'"),
+                         ["Add an escape_md(text) helper to util.py, e.g. escape_md('a*b') -> 'a\\*b'"])
+        self.assertEqual(asks("checkout should return a breakdown, e.g. checkout(['tea', 'cup']) -> {'total': 12, 'count': 2}. Keep total and count exactly as they are now."),
+                         ["checkout should return a breakdown, e.g. checkout(['tea', 'cup']) -> {'total': 12, 'count': 2}"])
+        self.assertEqual(asks("Need a summary for logs:\n```python\nqr = QRCode()\nprint(qr.summary())\n```\nAdd summary() to QRCode."),
+                         ["Add summary() to QRCode"])
+        self.assertEqual(asks("check_version should accept '5'. It must still raise ValueError, and test_util.py has to keep passing."),
+                         ["check_version should accept '5'"])
         from modfence.objective import named_in
+        self.assertEqual(named_in("make checkout raise ValueError past MAX (total() can stay as is)"), set())
+        self.assertEqual(named_in("I want add_data to return self, so I can write qr.add_data('a').make_image()"), {"add_data"})
+        self.assertEqual(named_in("add csv_lines(orders), same ROWS cap as lines()"), {"csv_lines"})
         self.assertEqual(named_in("Write render_toc_md(toc) next to render_toc_ul"), {"render_toc_md"})
         self.assertEqual(named_in("remove the purge_tables method from TinyDB"), {"purge_tables"}, "round 3 t12 still needs purge_tables")
 
