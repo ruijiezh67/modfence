@@ -35,7 +35,9 @@ In Claude Code:
 ```
 
 **You need** Claude Code 2.1.287 or later (the VS Code extension 2.1.299 or later for the question card and the band in
-its panel), and Python 3.10+ on your PATH. No dependencies, no API key.
+its panel), and Python 3.10+ on your PATH as `python` (the hooks call it by that name; where only `python3` exists,
+as on many Macs, link it: `ln -s "$(command -v python3)" ~/.local/bin/python`, with `~/.local/bin` on your PATH).
+No dependencies, no API key.
 
 ## How you work
 
