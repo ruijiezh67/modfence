@@ -1,0 +1,59 @@
+diff --git a/qrcode/main.py b/qrcode/main.py
+index 9ff86a0..4fe0b1b 100644
+--- a/qrcode/main.py
++++ b/qrcode/main.py
+@@ -69,6 +69,8 @@ GenericImageLocal = TypeVar("GenericImageLocal", bound=BaseImage)
+ class QRCode(Generic[GenericImage]):
+     modules: ModulesType
+     _version: int | None = None
++    # Version given at construction; clear() restores it.
++    _initial_version: int | None = None
+ 
+     def __init__(
+         self,
+@@ -83,6 +85,7 @@ class QRCode(Generic[GenericImage]):
+         _check_border(border)
+         self.clear()
+         self.version = version
++        self._initial_version = self._version
+         self.error_correction = int(error_correction)
+         self.box_size = int(box_size)
+         # Spec says border should be at least four boxes wide, but allow for
+@@ -123,7 +126,7 @@ class QRCode(Generic[GenericImage]):
+         self.modules_count = 0
+         self.data_cache = None
+         self.data_list = []
+-        self._version = None
++        self._version = self._initial_version
+ 
+     def add_data(self, data, optimize=20):
+         """
+diff --git a/qrcode/tests/test_qrcode.py b/qrcode/tests/test_qrcode.py
+index a3f03b7..99e7036 100644
+--- a/qrcode/tests/test_qrcode.py
++++ b/qrcode/tests/test_qrcode.py
+@@ -86,6 +86,24 @@ def test_fit():
+     assert qr.version == 2
+ 
+ 
++def test_clear_restores_constructor_version():
++    qr = qrcode.QRCode(version=5)
++    qr.version = 9
++    qr.clear()
++    assert qr.version == 5
++
++
++def test_clear_restores_auto_fit_when_constructed_without_version():
++    qr = qrcode.QRCode()
++    qr.add_data("a")
++    qr.make()
++    assert qr.version == 1
++    qr.clear()
++    qr.add_data("bcdefghijklmno")
++    qr.make()
++    assert qr.version == 2
++
++
+ def test_mode_number():
+     qr = qrcode.QRCode()
+     qr.add_data("1234567890123456789012345678901234", optimize=0)

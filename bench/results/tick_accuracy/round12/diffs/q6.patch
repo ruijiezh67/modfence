@@ -1,0 +1,35 @@
+diff --git a/src/mistune/util.py b/src/mistune/util.py
+index c4f37a4..3c56d0f 100644
+--- a/src/mistune/util.py
++++ b/src/mistune/util.py
+@@ -95,3 +95,30 @@ def strip_end(src: str) -> str:
+     if newline >= 0:
+         return src[:newline] + "\n"
+     return src
++
++
++def word_count(text: str) -> int:
++    """Count the words in a markdown text.
++
++    HTML tags are removed first with :func:`striptags`, then the text is
++    split on whitespace. A token counts as a word only if it contains at
++    least one letter or digit, so markdown-only tokens such as ``#``,
++    ``-``, ``*``, ``|`` or ``---`` are not counted.
++
++    Markdown syntax that is attached to a word, such as ``**bold**``,
++    ``[link](url)`` or ``` `code` ```, is not split apart, so the whole
++    token counts as one word.
++
++    :param text: markdown source text.
++    :return: number of words. An empty string returns ``0``.
++
++    Example::
++
++        >>> word_count("# Title\\n\\nSome *emphasized* text.")
++        4
++    """
++    count = 0
++    for token in striptags(text).split():
++        if any(ch.isalnum() for ch in token):
++            count += 1
++    return count

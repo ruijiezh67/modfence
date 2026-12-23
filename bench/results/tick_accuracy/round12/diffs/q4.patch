@@ -1,0 +1,41 @@
+diff --git a/README.rst b/README.rst
+index 1baef84..b097af7 100644
+--- a/README.rst
++++ b/README.rst
+@@ -267,6 +267,18 @@ The `add_data` method will append data to the current QR object. To add new data
+     qr.add_data('New data')
+     other_img = qr.make_image()
+ 
++To check whether any data has been added yet, use ``is_empty``. It returns ``True`` when nothing has been added since the object was created or last cleared, and ``False`` otherwise:
++
++.. code:: python
++
++    import qrcode
++    qr = qrcode.QRCode()
++    qr.is_empty()  # True
++    qr.add_data('Some data')
++    qr.is_empty()  # False
++    qr.clear()
++    qr.is_empty()  # True
++
+ Pipe ascii output to text file in command line::
+ 
+     qr --ascii "Some data" > "test.txt"
+diff --git a/qrcode/main.py b/qrcode/main.py
+index 9ff86a0..72e2783 100644
+--- a/qrcode/main.py
++++ b/qrcode/main.py
+@@ -125,6 +125,13 @@ class QRCode(Generic[GenericImage]):
+         self.data_list = []
+         self._version = None
+ 
++    def is_empty(self) -> bool:
++        """
++        Return ``True`` if no data has been added since the last :meth:`clear`
++        (or since creation), otherwise ``False``.
++        """
++        return not self.data_list
++
+     def add_data(self, data, optimize=20):
+         """
+         Add data to this QR Code.

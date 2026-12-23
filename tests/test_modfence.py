@@ -1973,6 +1973,9 @@ class ObjectiveTest(unittest.TestCase):
         o = objective.check(d, "Make HTMLRenderer.link add rel nofollow to every link", ["renderers/html.py"], [], False)
         self.assertEqual(o["unasked"], ["changed HTMLRenderer.__init__()", "changed HTMLRenderer.sanitize_url()"])
         self.assertIn("Also changed, not asked for: changed HTMLRenderer.__init__()", o["outcome"])
+        self.assertEqual(objective.check(d, "Make HTMLRenderer.sanitize_url strip a url as set at construction",
+                                         ["renderers/html.py"], [], False)["unasked"], ["changed HTMLRenderer.link()"],
+                         "construction asks for __init__ (round 12 q5)")
         write(os.path.join(d, "daily.py"), "def lines(o):\n    return [str(x) for x in o]\n")
         self.assertEqual(objective.check(d, "show the totals in the daily report", ["daily.py"], [], False)["unasked"], [],
                          "an ask that names no code asks for the functions of the file it names (round 1, v6_t6)")

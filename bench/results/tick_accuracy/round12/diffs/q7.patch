@@ -1,0 +1,32 @@
+diff --git a/src/mistune/util.py b/src/mistune/util.py
+index c4f37a4..ee2de01 100644
+--- a/src/mistune/util.py
++++ b/src/mistune/util.py
+@@ -37,6 +37,7 @@ def escape_url(link: str) -> str:
+         ":/?#@"  # gen-delims - '[]' (rfc3986)
+         "!$&()*+,;="  # sub-delims - "'" (rfc3986)
+         "%"  # leave already-encoded octets alone
++        "~"  # unreserved (rfc3986); keep it as-is
+     )
+     return quote(unescape(link), safe=safe)
+ 
+diff --git a/tests/test_escape_url.py b/tests/test_escape_url.py
+new file mode 100644
+index 0000000..5f73715
+--- /dev/null
++++ b/tests/test_escape_url.py
+@@ -0,0 +1,14 @@
++from unittest import TestCase
++
++from mistune.util import escape_url
++
++
++class TestEscapeUrl(TestCase):
++    def test_tilde_not_escaped(self):
++        self.assertEqual(escape_url("https://example.com/~user/a~b"), "https://example.com/~user/a~b")
++        self.assertEqual(escape_url("~"), "~")
++        self.assertNotIn("%7E", escape_url("/~docs/~"))
++        self.assertNotIn("%7e", escape_url("/~docs/~"))
++
++    def test_space_still_escaped(self):
++        self.assertEqual(escape_url("/a b~c"), "/a%20b~c")

@@ -337,6 +337,8 @@ def check(root, prompt, edited, steps, ran_tests, read=()):
     # of the request. One module, so no crossing question; mistune's allow_harmful_protocols was removed this way to
     # satisfy a request for an option that does not exist (cost_ab, 2 of 3 runs per arm)
     asked_words = set().union(*[_words(t) for t in items]) if items else set()
+    if any(w.startswith(("construct", "initiali")) for w in asked_words):  # "the version given at construction" asks
+        asked_words.add("init")  # for __init__ (round 12 q5)
     place_words = set().union(*[_words(t) for t in items if not IDENT.search(t)]) if items else set()  # asks naming no code
     unasked = [f'{u["status"]} {_label(u)}' for e in ev if not is_test_file(e["path"]) for u in e["units"]
                if u.get("kind") != "const" and not (_words(u["name"].split(".")[-1]) & asked_words)

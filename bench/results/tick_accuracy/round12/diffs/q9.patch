@@ -1,0 +1,11 @@
+diff --git a/report/daily.py b/report/daily.py
+index 8f046ee..3389ada 100644
+--- a/report/daily.py
++++ b/report/daily.py
+@@ -5,4 +5,5 @@ ROWS = 20
+ 
+ 
+ def lines(orders):
+-    return [f"{k + 1}. {total(o)}" for k, o in enumerate(orders[:ROWS])]
++    ranked = sorted(orders, key=total, reverse=True)
++    return [f"{k + 1}. {total(o)}" for k, o in enumerate(ranked[:ROWS])]

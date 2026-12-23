@@ -1,0 +1,41 @@
+diff --git a/README.rst b/README.rst
+index 566c455..5e744b2 100644
+--- a/README.rst
++++ b/README.rst
+@@ -101,6 +101,18 @@ Query Language
+     >>> # More possible comparisons:  !=  <  >  <=  >=
+     >>> # More possible checks: where(...).matches(regex), where(...).test(your_test_func)
+ 
++Updating Documents
++==================
++
++Update operations from ``tinydb.operations`` change fields in place. For
++example, ``toggle(field)`` flips a boolean field (``True`` becomes ``False``
++and vice versa):
++
++.. code-block:: python
++
++    >>> from tinydb.operations import toggle
++    >>> db.update(toggle('done'), User.name == 'John')
++
+ Tables
+ ======
+ 
+diff --git a/tinydb/operations.py b/tinydb/operations.py
+index 56a523c..01a73c8 100644
+--- a/tinydb/operations.py
++++ b/tinydb/operations.py
+@@ -73,3 +73,13 @@ def decrement(field: str) -> Callable[[MutableMapping], None]:
+         doc[field] -= 1
+ 
+     return transform
++
++
++def toggle(field: str) -> Callable[[MutableMapping], None]:
++    """
++    Flip a boolean field in the document (``True`` becomes ``False`` and vice versa).
++    """
++    def transform(doc: MutableMapping):
++        doc[field] = not doc[field]
++
++    return transform

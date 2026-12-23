@@ -1,0 +1,68 @@
+diff --git a/tests/test_tables.py b/tests/test_tables.py
+index eabc21b..d90ae17 100644
+--- a/tests/test_tables.py
++++ b/tests/test_tables.py
+@@ -3,6 +3,7 @@ import re
+ import pytest
+ 
+ from tinydb import where
++from tinydb.table import Document
+ 
+ 
+ def test_next_id(db):
+@@ -139,6 +140,24 @@ def test_lru_cache(db):
+     assert len(table._query_cache) == 0
+ 
+ 
++def test_first(db):
++    table = db.table('first_test')
++    table.truncate()
++
++    # Empty table: nothing to return
++    assert table.first() is None
++
++    # Insert with explicit IDs out of order; the lowest ID must win
++    table.insert(Document({'val': 'b'}, doc_id=5))
++    table.insert(Document({'val': 'a'}, doc_id=2))
++    table.insert(Document({'val': 'c'}, doc_id=9))
++
++    first = table.first()
++    assert first.doc_id == 2
++    assert first == {'val': 'a'}
++    assert isinstance(first, table.document_class)
++
++
+ def test_table_is_iterable(db):
+     table = db.table('table1')
+ 
+diff --git a/tinydb/table.py b/tinydb/table.py
+index a4130f3..3095f03 100644
+--- a/tinydb/table.py
++++ b/tinydb/table.py
+@@ -246,6 +246,26 @@ class Table:
+ 
+         return list(iter(self))
+ 
++    def first(self) -> Optional[Document]:
++        """
++        Get the document with the lowest document ID.
++
++        :returns: the first document by ID, or ``None`` if the table is empty
++        """
++
++        table = self._read_table()
++
++        if not table:
++            return None
++
++        # Storage may return string keys, so compare them as document IDs
++        doc_id = min(table.keys(), key=self.document_id_class)
++
++        return self.document_class(
++            table[doc_id],
++            self.document_id_class(doc_id)
++        )
++
+     def search(self, cond: QueryLike) -> list[Document]:
+         """
+         Search for all documents matching a 'where' cond.

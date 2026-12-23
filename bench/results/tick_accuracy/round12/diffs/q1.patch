@@ -1,0 +1,50 @@
+diff --git a/tinydb/table.py b/tinydb/table.py
+index a4130f3..62260bf 100644
+--- a/tinydb/table.py
++++ b/tinydb/table.py
+@@ -5,6 +5,7 @@ data in TinyDB.
+ 
+ from collections.abc import Callable, Iterable, Iterator, Mapping, MutableMapping
+ from typing import (
++    Any,
+     NoReturn,
+     Optional,
+     Union,
+@@ -715,6 +716,37 @@ class Table:
+ 
+         return len(self.search(cond))
+ 
++    def count_by(self, field: str) -> dict[Any, int]:
++        """
++        Count how many documents have each value of a field.
++
++        Documents that do not have ``field`` at all are skipped, so they do
++        not appear in the result. The values are used as dictionary keys,
++        so they must be hashable (e.g. ``str``, ``int``, ``bool``); a value
++        such as a ``list`` or ``dict`` raises a ``TypeError``.
++
++        Example::
++
++            table.insert({'city': 'Ann Arbor'})
++            table.insert({'city': 'Detroit'})
++            table.insert({'city': 'Ann Arbor'})
++            table.insert({'name': 'no city here'})
++
++            table.count_by('city')  # {'Ann Arbor': 2, 'Detroit': 1}
++
++        :param field: the name of the field to group documents by
++        :returns: a dict mapping each value of ``field`` to the number of
++                  documents that have it, in order of first appearance
++        """
++
++        counts: dict[Any, int] = {}
++        for doc in self.all():
++            if field in doc:
++                value = doc[field]
++                counts[value] = counts.get(value, 0) + 1
++
++        return counts
++
+     def clear_cache(self) -> None:
+         """
+         Clear the query cache.

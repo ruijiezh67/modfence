@@ -1,0 +1,30 @@
+diff --git a/cart/basket.py b/cart/basket.py
+index a394bbf..1afd370 100644
+--- a/cart/basket.py
++++ b/cart/basket.py
+@@ -8,5 +8,10 @@ def total(items):
+     return apply_discount(sum(get_price(i) for i in items))
+ 
+ 
++def item_names(items):
++    """The item names, in the order they were added."""
++    return list(items)
++
++
+ def checkout(items):
+     return {"total": total(items), "count": len(items)}
+diff --git a/tests/test_basket.py b/tests/test_basket.py
+index a3e39bb..ca728af 100644
+--- a/tests/test_basket.py
++++ b/tests/test_basket.py
+@@ -1,5 +1,9 @@
+-from cart.basket import total
++from cart.basket import item_names, total
+ 
+ 
+ def test_total():
+     assert total(["tea", "cup"]) == 12
++
++
++def test_item_names_keeps_order():
++    assert item_names(["pot", "tea", "cup"]) == ["pot", "tea", "cup"]
