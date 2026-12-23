@@ -33,9 +33,9 @@ async function py($: any, args: string[], stdin?: string) {
     { stdin, timeoutMs: 20000, env: await $.process.hookEnv() })
 }
 
-// the folder holding .modfence/, at or above the session's directory
-async function project($: any): Promise<string | null> {
-  let d: string = (await $.session.cwd()).replace(/\\/g, '/')
+// the folder holding .modfence/fence.json, at or above `start` (the session's directory by default)
+async function project($: any, start?: string): Promise<string | null> {
+  let d: string = (start ?? await $.session.cwd()).replace(/\\/g, '/')
   for (;;) {
     if (await $.fs.exists(`${d}/.modfence/fence.json`)) return d
     const up = d.replace(/\/[^/]*$/, '')
@@ -104,6 +104,8 @@ export const register: Register = on => {
   on('tool.call', async ($, e: any, next) => {
     const file: string | undefined = e.file_path ?? e.notebook_path
     if (!EDITS.has(e.tool) || !file) return next(e)
+    // no fence above the file or the session: nothing can be asked, so no Python start (about 0.2 s) on every edit
+    if (!(await project($, file.replace(/[\\/][^\\/]*$/, ''))) && !(await project($))) return next(e)
     const event = {
       session_id: await $.session.id(), cwd: await $.session.cwd(), tool_name: e.tool,
       tool_input: { file_path: file }, ...(e.agentId ? { agent_id: e.agentId } : {}),

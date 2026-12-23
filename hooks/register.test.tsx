@@ -31,6 +31,7 @@ test('an edit that raises no question goes on untouched', async ($, on) => {
   on('session.id', () => ({ value: 's1' }))
   on('session.cwd', () => ({ value: '/p' }))
   on('process.hookEnv', () => ({ value: { CLAUDE_CODE_SESSION_ATTENDED: '1' } }))
+  on('fs.exists', (_, e: any) => ({ value: /[\\/]p[\\/]\.modfence[\\/]fence\.json$/.test(e.path) }))
   on('process.run', (_, e: any) => {
     if (!e.argv.includes('-c')) ran.push(e.argv)  // the interpreter probe aside
     return { value: { exitCode: 0, stdout: '{}', stderr: '' } as any }
@@ -46,6 +47,7 @@ test('a crossing is asked in the card and the answer is written back', async ($,
   on('session.id', () => ({ value: 's1' }))
   on('session.cwd', () => ({ value: '/p' }))
   on('process.hookEnv', () => ({ value: { CLAUDE_CODE_SESSION_ATTENDED: '1' } }))
+  on('fs.exists', (_, e: any) => ({ value: /[\\/]p[\\/]\.modfence[\\/]fence\.json$/.test(e.path) }))
   const q = { id: 'cross-api-1', ask: 'May I change api? I started in core.', options: ['Yes, change api', 'No, stay in core', 'Tell me why first'], module: 'api', root: '/p' }
   on('process.run', (_, e: any) => {
     if (!e.argv.includes('-c')) ran.push(e.argv)  // the interpreter probe aside
@@ -62,6 +64,7 @@ test('with no `python` on PATH the core runs on `python3`', async ($, on) => {
   on('session.id', () => ({ value: 's1' }))
   on('session.cwd', () => ({ value: '/p' }))
   on('process.hookEnv', () => ({ value: {} }))
+  on('fs.exists', () => ({ value: true }))
   on('process.run', (_, e: any) => {
     if (e.argv[0] === 'python') throw new Error('spawn python failed: ENOENT')
     ran.push(e.argv)
@@ -70,4 +73,19 @@ test('with no `python` on PATH the core runs on `python3`', async ($, on) => {
   on('tool.call', () => ({ result: { text: 'edited' } }))
   await $.tool.call({ tool: 'Edit', file_path: '/p/app/core/values.py', old_string: 'a', new_string: 'b' } as any)
   expect(ran.at(-1)![0]).toBe('python3')
+})
+
+test('an edit where no fence is set starts no Python at all', async ($, on) => {
+  const ran: string[][] = []
+  on('session.id', () => ({ value: 's1' }))
+  on('session.cwd', () => ({ value: '/elsewhere' }))
+  on('fs.exists', () => ({ value: false }))
+  on('process.run', (_, e: any) => {
+    ran.push(e.argv)
+    return { value: { exitCode: 0, stdout: '{}', stderr: '' } as any }
+  })
+  on('tool.call', () => ({ result: { text: 'edited' } }))
+  const r: any = await $.tool.call({ tool: 'Edit', file_path: '/elsewhere/a.py', old_string: 'a', new_string: 'b' } as any)
+  expect(r.deny).toBeUndefined()
+  expect(ran).toEqual([])
 })
