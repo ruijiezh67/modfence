@@ -44,3 +44,9 @@ case the named-file rule serves); s5 names only a function (apply_discount) and 
 12 everyday tasks in four projects (11 name a file, z5 names none): the picked module(s) held every non-test file the
 agent changed in 12/12 (z5 picked plugins and renderers, edited plugins; z6 picked core and inline-parser, edited
 core). Truth here = the module whose paths hold the changed file, read from the diff.
+
+## Rounds 17-18: a JavaScript project (2026-12-23, commander.js, hand-written module map)
+
+16 tasks, 14 with a change: the pick held every changed non-test file in 13/14. The one beyond it, round 18 k1, also
+added the new method to the TypeScript declarations (typings module): a needed second module, which with a person
+present raises one crossing question.
