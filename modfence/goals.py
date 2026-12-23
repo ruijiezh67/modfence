@@ -151,7 +151,11 @@ def warnings(root, session):
     if not o.get("changed"):
         return ""
     asks, out = o.get("asks") or [], []
-    missing = [a["text"] for a in asks if not a.get("done")]
+    from .objective import FILES, named_in
+    done = any(a.get("done") for a in asks)  # a part naming no code and asking no change beside a done one is most often a
+    change = re.compile(r"(?i)^\W*(add|remove|delete|rename|fix|change|make|move|replace|drop)\b")  # detail of it (round 22)
+    missing = [a["text"] for a in asks if not a.get("done")
+               and (not done or named_in(a["text"]) or re.search(FILES, a["text"]) or change.match(a["text"]))]
     if missing:
         out.append(f"{len(missing)} of {len(asks)} asks show no change ({missing[0][:60]})")
     if o.get("unasked"):

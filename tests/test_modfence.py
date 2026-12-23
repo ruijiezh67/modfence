@@ -2165,6 +2165,17 @@ class ObjectiveTest(unittest.TestCase):
                          ["Give render_toc an optional css_class. When it's set, add it to the ul"])
         self.assertEqual(asks("Add a deprecated(message) method, and also keep the description unchanged otherwise"), ["Add a deprecated(message) method"])
         self.assertEqual(asks("Add a retry to fetch_page. Then run the tests."), ["Add a retry to fetch_page", "Then run the tests"])
+        # round 22: pasted errors, what not to touch, a reply instruction, an if-sentence naming nothing, a name as a place
+        self.assertEqual(asks('File "storage/cache.py", line 9, in get_price\nKeyError: \'Tea \'\nFix get_price so it ignores case'),
+                         ["Fix get_price so it ignores case"])
+        self.assertEqual(asks("Make Argument.choices() accept a Set. Only change lib/argument.js: don't touch option.js, and leave the tests alone"),
+                         ["Make Argument.choices() accept a Set"])
+        self.assertEqual(asks("Add max_codewords() to util.py, then show me the result"), ["Add max_codewords() to util.py"])
+        self.assertEqual(asks("1. Add a dark_ratio() method.\n2. If the matrix hasn't been built yet, call make(fit=True) first."),
+                         ["Add a dark_ratio() method. If the matrix hasn't been built yet, call make(fit=True) first"])
+        from modfence.objective import named_in
+        self.assertEqual(named_in("Write render_toc_md(toc) next to render_toc_ul"), {"render_toc_md"})
+        self.assertEqual(named_in("remove the purge_tables method from TinyDB"), {"purge_tables"}, "round 3 t12 still needs purge_tables")
 
     def test_documenting_is_proven_by_a_docstring(self):
         # round 11 z4 (2026-12-23): "..., and document it in the docstring" was done, but the ask shares no word with

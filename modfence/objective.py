@@ -15,7 +15,7 @@ VERBS = set("""add make show raise lower rename remove delete fix change keep le
 return count include test put set replace drop split merge sort limit cap stack apply cache store log print list
 edit modify implement introduce insert append adjust tweak increase decrease bump wire register rewrite
 display format convert handle allow block create build extend expose hide find explain document""".split())
-HOW = re.compile(r"(?i)^(please\s+)?(change nothing|do not|don't|reply|answer|explain|just tell|in one line|edit only|"
+HOW = re.compile(r"(?i)^(please\s+)?(change nothing|do not|don't|reply|answer|explain|just tell|show me|tell me|let me know|in one line|edit only|"
                  r"keep (it|the change) small|without running)")
 SMALL = set("a an the to of in on for and or with by it its this that is be as at from into than then".split())
 _cache = {}
@@ -34,8 +34,20 @@ def _words(text):
 
 SUBORDINATE = re.compile(r"(?i)^\W*(when|whenever|if|because|since|unless|where|while|so that|otherwise)\b")
 KEEP_AS_IS = re.compile(r"(?i)^\W*(make sure|ensure|be sure)?\s*(you\s+|it\s+)?(don'?t|do not|never)\b|^\W*(also\s+)?keep\b.*\b(unchanged|"
-                        r"the same|intact|as (it|they) (is|are))\b|\b(must|should|has to|have to)\s+(stay|remain)\b|\bexactly as (it|they) (do|does|did)\b")
+                        r"the same|intact|as (it|they) (is|are))\b|\b(must|should|has to|have to)\s+(stay|remain)\b|\bexactly as (it|they) (do|does|did)\b"
+                        r"|\b(don'?t|do not|never)\s+touch\b|\bleave\b.{0,40}\balone\b|^\W*only (change|edit|touch)\b")  # round 22 w10
+ERROR_LINE = re.compile(r"^\W*(File \"[^\"]+\", line \d+|Traceback \(most recent call last\)|[A-Z]\w*(Error|Exception|Warning)\b:)")  # pasted output
 COURTESY = re.compile(r"(?i)^\W*(thanks?|thank you|thx|cheers|ty)\b[\w\s,!.]{0,20}$")
+
+
+REFERENCE = re.compile(r"(?i)\b(next to|like|similar to|same as|as in|after|before|beside|from|with|using|via|calls?|calling|"
+                       r"called|marked with)\s+(the\s+|an?\s+)?[\w.]+\(?[^\s,.;]*")
+
+
+def named_in(text):
+    """The project names an ask gives as what to change: not Python's own (KeyError), not a file, and not a name given
+    as a reference ("next to render_toc_ul", "call make()", "marked with makeOptionMandatory": round 22)."""
+    return {m.group().rstrip("(").lower() for m in IDENT.finditer(REFERENCE.sub(" ", re.sub(FILES, " ", str(text or ""))))} - BUILTINS
 
 
 def asks(text):
@@ -73,13 +85,13 @@ def asks(text):
                 joined.append(p)
         if len(joined) > 1 and SUBORDINATE.match(joined[-1]):
             joined[-2:] = [joined[-2] + ", " + joined[-1]]
-        if out and joined and not IDENT.search(joined[0]) and not re.search(FILES, joined[0]) \
-                and re.search(r"(?i)\b(it|its|it's|them|they|this|that one)\b", joined[0]) and not TESTING.search(joined[0]):
+        if out and joined and not named_in(joined[0]) and not re.search(FILES, joined[0]) and not TESTING.search(joined[0]) \
+                and (re.search(r"(?i)\b(it|its|it's|them|they|this|that one)\b", joined[0]) or SUBORDINATE.match(joined[0])):
             out[-1] = out[-1] + ". " + joined.pop(0)  # "... a css_class argument. When it's set, add it ...": the same ask
         for p in joined:
             p = p.strip(" .;")
             if (p and not HOW.match(p) and _words(p) and not p.endswith(":") and not COURTESY.match(p)
-                    and not KEEP_AS_IS.search(p)):
+                    and not KEEP_AS_IS.search(p) and not ERROR_LINE.match(p)):
                 out.append(p)
     return out
 
@@ -369,7 +381,7 @@ def check(root, prompt, edited, steps, ran_tests, read=(), base=None):
             hits = [label for own, label, t, _, wide in found if not t and w & (own if named else wide)]
             # and every name it gives (not Python's own, like KeyError) must be among the changed names: "remove the
             # purge_tables method from TinyDB" is not done by a change to TinyDB.default_table_name (round 3, t12)
-            idents = {m.group().rstrip("(").lower() for m in IDENT.finditer(re.sub(FILES, " ", text))} - BUILTINS
+            idents = named_in(text)
             if idents and not idents <= changed_names:
                 hits = []
         nums = [n for n in re.findall(r"\d+(?:\.\d+)?", text)]
@@ -434,7 +446,9 @@ def check(root, prompt, edited, steps, ran_tests, read=(), base=None):
     # of the request. One module, so no crossing question; mistune's allow_harmful_protocols was removed this way to
     # satisfy a request for an option that does not exist (cost_ab, 2 of 3 runs per arm)
     asked_words = set().union(*[_words(t) for t in items]) if items else set()
-    if any(w.startswith(("construct", "initiali")) for w in asked_words):  # "the version given at construction" asks
+    adds_option = any(re.search(r"(?i)\b(add|give|support|accept|take|introduce)\b[^.;]{0,50}\b(option|flag|setting|parameter)\b"
+                                r"|\b(option|flag|setting)\b[^.;]{0,40}\bdefault", t) for t in items)  # "add a flag to X" (round 22); not "remove the X option"
+    if adds_option or any(w.startswith(("construct", "initiali")) for w in asked_words):  # "the version given at construction" asks
         asked_words.add("init")  # for __init__ (round 12 q5)
     place_words = set().union(*[_words(t) for t in items if not IDENT.search(t)]) if items else set()  # asks naming no code
     unasked = [f'{u["status"]} {_label(u)}' for e in ev if not is_test_file(e["path"]) for u in e["units"]
