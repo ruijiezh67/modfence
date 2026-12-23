@@ -2122,6 +2122,23 @@ class ObjectiveTest(unittest.TestCase):
                          [True, False, True], "run that file, after a test was asked for: a run (round 20 r1)")
         self.assertEqual(activity.writes_in("tail -30 tests/t.py", ["tests/t.py"]), [])
 
+    def test_asks_as_people_write_them(self):
+        # round 21 (2026-12-23): prompts by another hand gave 9 false "no change" from splitting
+        from modfence.objective import asks
+        self.assertEqual(asks("hey, could you add a coupon option to checkout? thanks a lot!"), ["hey, could you add a coupon option to checkout?"])
+        self.assertEqual(asks("Small change to report/daily.py:\n- give lines() a rows argument\n- append a total line"),
+                         ["- give lines() a rows argument", "- append a total line"])
+        self.assertEqual(asks("Because users complain about crashes, make get_price raise a ValueError"),
+                         ["Because users complain about crashes, make get_price raise a ValueError"])
+        self.assertEqual(asks("Add a reading_time(text) helper: strip tags, count words, return minutes"),
+                         ["Add a reading_time(text) helper: strip tags, count words, return minutes"])
+        self.assertEqual(asks("Add a to_text() method. Make sure you don't change print_ascii"), ["Add a to_text() method"])
+        self.assertEqual(asks("Code blocks without a language should render exactly as they do now"), [])
+        self.assertEqual(asks("Give render_toc an optional css_class. When it's set, add it to the ul"),
+                         ["Give render_toc an optional css_class. When it's set, add it to the ul"])
+        self.assertEqual(asks("Add a deprecated(message) method, and also keep the description unchanged otherwise"), ["Add a deprecated(message) method"])
+        self.assertEqual(asks("Add a retry to fetch_page. Then run the tests."), ["Add a retry to fetch_page", "Then run the tests"])
+
     def test_documenting_is_proven_by_a_docstring(self):
         # round 11 z4 (2026-12-23): "..., and document it in the docstring" was done, but the ask shares no word with
         # the function; TinyDB's "documents" is no ask to document

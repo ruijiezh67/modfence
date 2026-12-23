@@ -32,25 +32,54 @@ def _words(text):
     return out
 
 
+SUBORDINATE = re.compile(r"(?i)^\W*(when|whenever|if|because|since|unless|where|while|so that|otherwise)\b")
+KEEP_AS_IS = re.compile(r"(?i)^\W*(make sure|ensure|be sure)?\s*(you\s+|it\s+)?(don'?t|do not|never)\b|^\W*(also\s+)?keep\b.*\b(unchanged|"
+                        r"the same|intact|as (it|they) (is|are))\b|\b(must|should|has to|have to)\s+(stay|remain)\b|\bexactly as (it|they) (do|does|did)\b")
+COURTESY = re.compile(r"(?i)^\W*(thanks?|thank you|thx|cheers|ty)\b[\w\s,!.]{0,20}$")
+
+
 def asks(text):
-    """The things the person asked for, in their words: sentences, and clauses that start with a verb."""
+    """The things the person asked for, in their words: sentences, and clauses that start with a verb. Not asks:
+    thanks, a heading ("Small change to x.py:"), and what must stay as it is ("output must stay the same"); a clause
+    that starts with when/because/if belongs to the ask next to it, and the steps after a colon to the ask before it
+    (round 21: prompts written by another hand had 9 false "no change" from these)."""
     t = re.sub(r"(?:^|\s)/(?:modfence:)?modfence\S*", " ", str(text or "")).strip()
     out = []
     for sentence in re.split(r"(?<=[.;!?])\s+|\n+", t):
+        head, colon, tail = sentence.partition(": ")
+        if colon and tail and "(" not in head[-12:] and not re.search(r"['\"][^'\"]*$", head):  # "helper: strip, count, return"
+            sentence, tail = head, colon + tail
+        else:
+            tail = ""
         parts, cur = [], []
         for chunk in re.split(r"(,\s+(?:and\s+|then\s+)?|\s+(?:and|then)\s+)", sentence):  # "..., then run ..." (round 20)
             if re.fullmatch(r",\s+(?:and\s+|then\s+)?|\s+(?:and|then)\s+", chunk or ""):
                 cur.append(chunk)
                 continue
-            first = (re.findall(r"[A-Za-z]+", chunk) or [""])[0].lower()
+            words = [w.lower() for w in re.findall(r"[A-Za-z]+", chunk)]
+            first = next((w for w in words if w not in ("also", "please", "then")), "")  # "please also add a test"
             if cur and (first in VERBS or first in ("run", "rerun")):  # "..., and run the tests": its own ask (round 19)
                 parts.append("".join(cur))
                 cur = []
             cur.append(chunk)
-        parts.append("".join(cur))
-        for p in parts:
-            p = re.sub(r"^(,\s+((and|then)\s+)?|\s*(and|then)\s+)|(,\s*(and|then)?|\s+(and|then))$", "", p.strip()).strip(" .;")
-            if p and not HOW.match(p) and _words(p):
+        parts.append("".join(cur) + tail)
+        clean = [re.sub(r"^(,\s+((and|then)\s+)?|\s*(and|then)\s+)|(,\s*(and|then)?|\s+(and|then))$", "", p.strip()).strip(" .;")
+                 for p in parts]
+        joined = []
+        for k, p in enumerate(clean):  # "When it's set, add it ..." is one ask
+            if joined and SUBORDINATE.match(joined[-1]) and not joined[-1].endswith(":"):
+                joined[-1] = joined[-1] + ", " + p
+            else:
+                joined.append(p)
+        if len(joined) > 1 and SUBORDINATE.match(joined[-1]):
+            joined[-2:] = [joined[-2] + ", " + joined[-1]]
+        if out and joined and not IDENT.search(joined[0]) and not re.search(FILES, joined[0]) \
+                and re.search(r"(?i)\b(it|its|it's|them|they|this|that one)\b", joined[0]) and not TESTING.search(joined[0]):
+            out[-1] = out[-1] + ". " + joined.pop(0)  # "... a css_class argument. When it's set, add it ...": the same ask
+        for p in joined:
+            p = p.strip(" .;")
+            if (p and not HOW.match(p) and _words(p) and not p.endswith(":") and not COURTESY.match(p)
+                    and not KEEP_AS_IS.search(p)):
                 out.append(p)
     return out
 
@@ -328,7 +357,7 @@ def check(root, prompt, edited, steps, ran_tests, read=(), base=None):
             # docs file changed; round 11 z4 wrote the docstring, but "document" shares no word with the function's name
             hits = [f"documented {n}" for e in ev if not is_test_file(e["path"]) for n in e.get("docs", [])]
             hits += [f'changed {e["path"]}' for e in ev if e["path"].endswith((".md", ".rst", ".txt")) and not is_test_file(e["path"])]
-        elif re.match(r"(?i)\W*(re)?run\b", text) and (TESTING.search(text) or TESTING.search(str(prompt or ""))):  # "run the
+        elif re.match(r"(?i)\W*((then|also|please|and|now)\s+)*(re)?run\b", text) and (TESTING.search(text) or TESTING.search(str(prompt or ""))):  # "run the
             # tests", or "run that file" after a test was asked for (round 20 r1): a run after the last edit,
             hits = ["ran the tests"] if ran_tests not in (False, None, "stale") else []  # whatever it said (failures are told apart)
         elif TESTING.search(text):  # a test is proven by a changed test (in the file it names), never by the code it tests
