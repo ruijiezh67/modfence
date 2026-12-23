@@ -77,13 +77,13 @@ export const register: Register = on => {
 
   on('prompt.submit', async ($, e, next) => {
     const done = await next(e) // the classic UserPromptSubmit hook picks the place first
-    await refresh($)
+    void refresh($).catch(() => {}) // in the background: the band call takes about a second, the prompt never waits on it
     return done
   }).catch(($, e, next) => next(e)) // the band failing never holds a prompt: next(e) replays what already ran
 
   on('turn.complete', async ($, e, next) => {
     const done = await next(e) // after a turn's edits: a file another conversation also changed shows now
-    await refresh($)
+    if (!e.agentId) void refresh($).catch(() => {}) // the main loop's turns only: a subagent's end changes no band
     return done
   }).catch(($, e, next) => next(e))
 
