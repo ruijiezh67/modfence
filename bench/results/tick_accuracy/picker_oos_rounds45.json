@@ -1,0 +1,178 @@
+[
+ {
+  "run": "q1",
+  "label": [
+   "api"
+  ],
+  "pick": [
+   "api"
+  ],
+  "top1_ok": true,
+  "inside": true
+ },
+ {
+  "run": "q2",
+  "label": [
+   "encoding"
+  ],
+  "pick": [
+   "encoding"
+  ],
+  "top1_ok": true,
+  "inside": true
+ },
+ {
+  "run": "q3",
+  "label": [
+   "encoding"
+  ],
+  "pick": [
+   "encoding"
+  ],
+  "top1_ok": true,
+  "inside": true
+ },
+ {
+  "run": "s5",
+  "label": [
+   "pricing"
+  ],
+  "pick": [
+   "pricing"
+  ],
+  "top1_ok": true,
+  "inside": true
+ },
+ {
+  "run": "s6",
+  "label": [
+   "cart"
+  ],
+  "pick": [
+   "cart"
+  ],
+  "top1_ok": true,
+  "inside": true
+ },
+ {
+  "run": "t15",
+  "label": [
+   "operations"
+  ],
+  "pick": [
+   "operations"
+  ],
+  "top1_ok": true,
+  "inside": true
+ },
+ {
+  "run": "t16",
+  "label": [
+   "operations"
+  ],
+  "pick": [
+   "operations"
+  ],
+  "top1_ok": true,
+  "inside": true
+ },
+ {
+  "run": "t17",
+  "label": [
+   "operations"
+  ],
+  "pick": [
+   "operations"
+  ],
+  "top1_ok": true,
+  "inside": true
+ },
+ {
+  "run": "m1",
+  "label": [
+   "renderers"
+  ],
+  "pick": [
+   "renderers"
+  ],
+  "top1_ok": true,
+  "inside": true
+ },
+ {
+  "run": "m2",
+  "label": [
+   "renderers"
+  ],
+  "pick": [
+   "renderers"
+  ],
+  "top1_ok": true,
+  "inside": true
+ },
+ {
+  "run": "m3",
+  "label": [
+   "core"
+  ],
+  "pick": [
+   "core"
+  ],
+  "top1_ok": true,
+  "inside": true
+ },
+ {
+  "run": "q4",
+  "label": [
+   "api"
+  ],
+  "pick": [
+   "api"
+  ],
+  "top1_ok": true,
+  "inside": true
+ },
+ {
+  "run": "q5",
+  "label": [
+   "encoding"
+  ],
+  "pick": [
+   "encoding"
+  ],
+  "top1_ok": true,
+  "inside": true
+ },
+ {
+  "run": "s7",
+  "label": [
+   "cart"
+  ],
+  "pick": [
+   "cart"
+  ],
+  "top1_ok": true,
+  "inside": true
+ },
+ {
+  "run": "t18",
+  "label": [
+   "operations"
+  ],
+  "pick": [
+   "operations"
+  ],
+  "top1_ok": true,
+  "inside": true
+ },
+ {
+  "run": "t19",
+  "label": [
+   "database"
+  ],
+  "pick": [
+   "database"
+  ],
+  "top1_ok": true,
+  "inside": true
+ }
+]

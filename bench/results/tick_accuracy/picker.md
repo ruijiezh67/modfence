@@ -31,3 +31,10 @@ functions. It did not separate research prompts from code prompts: on the 10-fun
 (best rarity 0-1.7 on correct code prompts), while on the 1,706-function modfence repo plain words like "usage" are
 rare (5.4 on a research prompt). Common English words matching variable names ("out", "current") are the cause of
 the research-prompt picks.
+
+## Out of sample: rounds 4-5 prompts (2026-12-23, `oos_rounds45.json`)
+
+16 prompts written after 5c18d1c (tick-accuracy rounds 4 and 5; python-qrcode, toy shop, TinyDB, mistune). Label =
+modules of the non-test files the run's final diff changed, plus modules of files the prompt names (rule written before
+scoring). First pick right **16/16**, whole pick inside the label 16/16. Caveat: 15 of the 16 name a file (the easy
+case the named-file rule serves); s5 names only a function (apply_discount) and was right too.

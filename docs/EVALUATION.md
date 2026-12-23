@@ -436,7 +436,7 @@ undone. On the author's own prompts in the modfence repo ([`dogfood.md`](../benc
 both "a value is left open" flags were false alarms (comparatives about quality), which led to 9263970 and 4e96d04;
 only 5 of 39 followed prompts were the person's tasks (the rest were subagent reports, task notices, pastes, editor
 tags); the place picker was right on 2 of those 5. Picker on 24 code prompts from the evals
-([`picker.md`](../bench/results/tick_accuracy/picker.md)): first pick right 20/24 since 5c18d1c (19/24 before).
+([`picker.md`](../bench/results/tick_accuracy/picker.md)): first pick right 20/24 since 5c18d1c (19/24 before); on the 16 later prompts of rounds 4-5, out of sample, 16/16 (15 of them name a file, the easy case).
 
 Limits: Haiku only, one run per prompt, one AI labeler, trap parts far more common than in real use, no test runs (Bash
 off), and the owner's prompts are one person's.
