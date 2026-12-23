@@ -1849,7 +1849,7 @@ class ObjectiveTest(unittest.TestCase):
         self.assertIs(line["passed"], False)
         _, line = activity.record({"session_id": "f", "cwd": d, "hook_event_name": "PostToolUseFailure", "tool_name": "Edit",
                                    "tool_input": {"file_path": os.path.join(d, "README.md")}, "error": "String not found"})
-        self.assertIs(line["ok"], False, "a refused edit is no change")
+        self.assertEqual((line["ok"], line["op"]), (False, "tried"), "a refused edit is no change, and nothing counts it as one")
         _, line = activity.record({"session_id": "f", "cwd": d, "tool_name": "Bash", "tool_response": {"stdout": "a.py"},
                                    "tool_input": {"command": "ls tests", "description": "Inspect existing tests"}})
         self.assertIs(line["test"], False, "a description that mentions tests is no test run (tested_e2e e3b)")

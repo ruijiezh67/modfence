@@ -191,6 +191,8 @@ def record(ev):
     if op == "edit":
         resp = ev.get("tool_response") if isinstance(ev.get("tool_response"), dict) else {}
         line["ok"] = not (failed or resp.get("error"))
+        if not line["ok"]:  # refused or failed: kept, but no edit (nothing counts it as a change or an owner)
+            line["op"] = "tried"
     elif op == "run":
         line["test"] = bool(TEST_CMD.search(str(ti.get("command") or "")))  # by what runs, never by its description
     if line.get("test"):  # did the tests pass? read from their own summary, no model
