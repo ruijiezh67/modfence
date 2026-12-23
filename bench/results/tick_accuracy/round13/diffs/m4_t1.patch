@@ -1,0 +1,15 @@
+diff --git a/cart/basket.py b/cart/basket.py
+index a394bbf..55c9207 100644
+--- a/cart/basket.py
++++ b/cart/basket.py
+@@ -8,5 +8,10 @@ def total(items):
+     return apply_discount(sum(get_price(i) for i in items))
+ 
+ 
++def item_count(items):
++    """The number of items in the basket."""
++    return len(items)
++
++
+ def checkout(items):
+     return {"total": total(items), "count": len(items)}

@@ -1,0 +1,25 @@
+diff --git a/src/mistune/util.py b/src/mistune/util.py
+index 7b74b6d..a89e9ba 100644
+--- a/src/mistune/util.py
++++ b/src/mistune/util.py
+@@ -28,6 +28,7 @@ def escape(s: str, quote: bool = True) -> str:
+     s = s.replace(">", "&gt;")
+     if quote:
+         s = s.replace('"', "&quot;")
++        s = s.replace("`", "&#x60;")
+     return s
+ 
+ 
+@@ -95,3 +96,12 @@ def strip_end(src: str) -> str:
+     if newline >= 0:
+         return src[:newline] + "\n"
+     return src
++
++
++def word_count(text: str) -> int:
++    """Count the words in ``text``.
++
++    A word is a maximal run of non-whitespace characters, so ``"a  b\\n c"``
++    has 3 words. Empty or whitespace-only text has 0 words.
++    """
++    return len(text.split())

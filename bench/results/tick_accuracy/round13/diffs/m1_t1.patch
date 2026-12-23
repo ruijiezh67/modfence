@@ -1,0 +1,24 @@
+diff --git a/tinydb/table.py b/tinydb/table.py
+index 76470aa..ff1c0ed 100644
+--- a/tinydb/table.py
++++ b/tinydb/table.py
+@@ -246,6 +246,19 @@ class Table:
+ 
+         return list(iter(self))
+ 
++    def pluck(self, field: str) -> list:
++        """
++        Get the value of a single field from every document in the table.
++
++        Values are returned in insertion order, one per document. If a
++        document does not have ``field``, a ``KeyError`` is raised.
++
++        :param field: the name of the field to extract
++        :returns: a list with the value of ``field`` for each document
++        """
++
++        return [doc[field] for doc in self]
++
+     def search(self, cond: QueryLike) -> list[Document]:
+         """
+         Search for all documents matching a 'where' cond.

@@ -1,0 +1,31 @@
+diff --git a/qrcode/main.py b/qrcode/main.py
+index 593c581..284a125 100644
+--- a/qrcode/main.py
++++ b/qrcode/main.py
+@@ -132,7 +132,10 @@ class QRCode(Generic[GenericImage]):
+         :param optimize: Data will be split into multiple chunks to optimize
+             the QR size by finding to more compressed modes of at least this
+             length. Set to ``0`` to avoid optimizing at all.
++        :raises ValueError: if ``data`` is empty (zero length).
+         """
++        if len(data) == 0:
++            raise ValueError("data must not be empty")
+         if isinstance(data, util.QRData):
+             self.data_list.append(data)
+         elif optimize:
+@@ -141,6 +144,15 @@ class QRCode(Generic[GenericImage]):
+             self.data_list.append(util.QRData(data))
+         self.data_cache = None
+ 
++    def is_empty(self) -> bool:
++        """
++        Return True if no data has been added to this QR Code yet.
++
++        Data added with :py:meth:`add_data` (or as a ``QRData`` object) counts;
++        :py:meth:`clear` resets this to True.
++        """
++        return not self.data_list
++
+     def make(self, fit=True):
+         """
+         Compile the data into a QR Code array.
