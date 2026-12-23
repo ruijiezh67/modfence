@@ -11,51 +11,62 @@ Each task is fenced to the module it needs, and the agent stops only where it wo
 </p>
 
 An agent given a short prompt guesses: which part of the code to touch, how many runs, which settings. When it guesses
-wrong you find out late, after it edited three modules or ran the wrong experiment. modfence works on three things:
+wrong you find out late, after it edited three modules or reported work it never checked. modfence works inside Claude
+Code, with no page to open, on three things:
 
-- **Goal drift.** When your words leave a setting open, the agent asks: 2-3 ways it could read you, on a page that is one conversation with it. You pick one in seconds instead of reading a long plan.
-- **Scope creep.** Your task picks where the agent starts. Nothing blocks it: an edit elsewhere shows up on its page as it happens, and one click puts the file back.
-- **Comprehension debt.** A map of your project as at most 7 modules, and a receipt at every stop: what changed, what uses it, what may break.
+- **Scope creep.** Your task's words pick the part of the code it is about (no model call). Before the agent's first
+  edit in another part, Claude Code's own question card asks you: yes, no, or tell me why first. One command puts a
+  part's outside edits back.
+- **Claims without evidence.** Each part of your request is ticked from the code itself (the diff, the test runs),
+  never from the agent's account; a tick says "tested" only when tests passed after the last edit.
+- **Comprehension debt.** Your project as about 7 modules, and a receipt at every stop: what changed, what uses it,
+  what may break.
 
 The goal behind all three: the same coding goal for fewer tokens and less time. Whether it gets there is measured
 below, including the runs where it did not.
 
 ## Quick start
 
-```bash
-pipx install git+https://github.com/ruijiezh67/modfence   # or: pip install git+https://...
-cd path/to/your/python/project
-modfence                                                  # your agent's page, at http://127.0.0.1:8765
-```
-
-The first time, the page sends you to the map to save the project's parts (`.mod/project.mod`). Then add the plugin to Claude Code:
+In Claude Code:
 
 ```
 /plugin marketplace add ruijiezh67/modfence
 /plugin install modfence@modfence
 ```
 
-**You need** Python 3.10+ and Claude Code. No dependencies, no API key. The first open of a project asks one small model
-call (through your Claude Code login, cents) to name its modules; everything else is computed locally.
+**You need** Claude Code 2.1.287 or later (the VS Code extension 2.1.299 or later for the question card and the band in
+its panel), and Python 3.10+ on your PATH. No dependencies, no API key.
 
 ## How you work
 
-1. **Start a task with `/modfence`.** `/modfence make the rounded drawer support a radius`. modfence finds where it lives in your project (from the task's words and the code, no model) and tells the agent where to start, in one line; Claude Code shows you the place and the other candidates. A task that points at nothing in your projects is not followed, and you are told. Say it once: from then on every conversation in that project is followed, until `/modfence off`. Without the command, modfence only records what the agent does, for the page, and adds nothing to its context.
-2. **Glance at the page.** Keep `modfence` running. The Agent page is a live mind map of the task, at the level of modules (files are where you read code; the map is for seeing more than a file at a time): the task at the centre, a branch for each module the agent works in with one word for what it did there and the lines it changed, its steps when it keeps a list; finished branches fade. Two conversations in one project are two trees side by side, sharing the modules both touch. A row on top shows every project you opened and whether an agent works, waits or stopped there.
-3. **Step in only when it needs you.** If your words leave a value open ("bigger", "faster" with no number), the agent writes its open questions as a small tree, and the page asks them one round at a time: pick an option (keys 1-9, Enter) or say it in your own words. It waits 110 s; after that your answer reaches it with your next message. Nothing is preselected or marked as the one to pick.
-4. **Before it changes another module, it asks.** The first edit outside where the task started puts one question on the page: may I change storage? Yes, no, or tell me why first (then it gives one line and asks again). An edit you allowed shows with *Undo*, which puts back everything it changed in that module. A fence you set yourself (`modfence fence <module>` in a terminal) always blocks.
-5. **When it stops, read the receipt** on the page: the parts it changed, the code that uses them, interfaces it broke, tests to run. Nothing is sent back: you decide.
+1. **Start a task with `/modfence`.** `/modfence make the rounded drawer support a radius`. modfence finds where it
+   lives (from the task's words and the code, no model) and tells the agent where to start, in one line; a band above
+   the prompt shows the place. In a repository with no modules yet, the first `/modfence` draws them once in the
+   background (one small model call through your own Claude Code, else by folders) and follows from your next
+   message. Say it once: every conversation in that project is followed until `/modfence off`. Without it, modfence
+   only records what the agent does and adds nothing to its context.
+2. **Answer only when it needs you.** The first edit in a module outside where the task started is held and asked in
+   Claude Code's own card: *may I change storage?* Yes, no, or tell me why first. When your words leave a value open
+   ("train it longer", "make the cache bigger"), the agent asks you its open questions there too, options as written,
+   none marked as the one to pick. When nobody can answer (`claude -p`, CI), nothing is asked: the edit goes through
+   and is recorded.
+3. **Put back what strayed.** `/modfence-undo storage` restores every file the agent changed in that module outside its
+   place, without a Claude turn; the files stay closed to it until you name them.
+4. **Read the receipt** when it stops (`modfence receipt`): the parts it changed, the code that uses them, interfaces it
+   broke, edits outside where it started, tests to run. Nothing is sent back: you decide.
+5. **Several conversations at once.** Each keeps its own place, questions and pause; when two of them change the same
+   file, the band says so before any merge.
 
 ## What is built in
 
 | | |
 |---|---|
-| **Agent page** | One conversation with your agent, in its own voice: the task, where it will work, its questions with options, your answers, edits outside its place with *Undo*, its last words. Nothing else on the page. |
-| **Map** | Your project as at most 7 modules, then roles, then files, drawn from imports, HTTP calls, copied code and git co-change. Every line keeps its evidence (file:line). It shows where the agent is working, and a task can start there: pick boxes, write a sentence, paste it into Claude Code. Python only. |
-| **Just-in-time place** | A `UserPromptSubmit` hook picks the module(s) from the task and tells the agent where to start, in one line. An edit elsewhere goes through and is recorded with the file as it was, for *Undo*. Only a fence you set yourself (`/modfence:fence <module>`) blocks. |
-| **`.mod` files** | `.mod/project.mod`: modules and the settings you confirmed. `.mod/intents/*.mod`: one question each (after Michelle Lam's just-in-time objectives). A new or compacted session gets the modules and your settings (about 80 tokens); the rules for asking come only with a task whose words leave a value open (about 200 tokens). Git-ignored unless you share it. |
-| **Receipt** | `modfence receipt` and the plugin's `Stop` hook: changed modules, users of changed code, broken signatures, new cross-module imports, edits outside the fence. |
-| **Your own tool loop** | `modfence.fence_for(task)` and `modfence.check_edit(path)` give an Agent SDK or raw API loop the same fence. |
+| **The mod** | Inside Claude Code (terminal, Desktop, VS Code): the band above the prompt, the crossing question in Claude Code's own card, `/modfence-undo`. A thin layer over the Python core. |
+| **Just-in-time place** | A `UserPromptSubmit` hook picks the module(s) from the task and tells the agent where to start, in one line. When the task names no file and no code (a guess from plain words), the next candidates are allowed too. Only a fence you set yourself (`modfence fence <module>`) always blocks. |
+| **Evidence ticks** | Each part of your request, ticked from changed functions and constants and from test runs (read from the test command's own summary), with the evidence listed; never from the agent's task list or its last words. |
+| **`.mod` files** | `.mod/project.mod`: modules and the settings you confirmed. `.mod/intents/*.mod`: one question each (after Michelle Lam's just-in-time objectives). Git-ignored unless you share it. |
+| **Receipt** | `modfence receipt` and the plugin's `Stop` hook: changed modules, users of changed code, broken signatures, new cross-module imports, edits outside where the task started. |
+| **Map (optional)** | `modfence` opens a local page with the module map and a live view, for people who want one; nothing needs it. Python only. |
 
 Details: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md). Design rules: [docs/GOLDEN_RULES.md](docs/GOLDEN_RULES.md).
 
@@ -65,6 +76,9 @@ Write-ups in [docs/EVALUATION.md](docs/EVALUATION.md). The short version, newest
 
 | Question | Result |
 |---|---|
+| Are the ticks true, and better than the agent's own word? (47 real Haiku runs, five rounds, four code bases, each part of a request hand-labeled from the diff; each round scored with the rule written before it) | Evidence ticks: wrong 2 of 13 times on parts not done, missed 1 of 48 done ones. The agent's own task list on the same parts: wrong 7 of 10, missed 9 of 36. With the agent's change reverted, its list still said done 13 of 14 times. A wrong change at the right name fooled both 5 of 5 times, so a tick says "tested" only after a test run passes. |
+| How often does it interrupt, and is it needed? (16 runs) | 3 crossing questions; 2 needed by the request, 1 not. On the author's own prompts, both "a value is left open" flags were false alarms, which changed the rule. |
+| Does the task's wording pick the right module? | First pick right 20/24 on prompts from the evals and 16/16 on later ones (mostly naming a file); on 12 prompts naming no file or function, 6/12, with the right one in the top three 11/12 (the next candidates are now allowed when the pick is a guess). |
 | When a prompt leaves a setting open, is stopping to ask cheaper than guessing and being corrected? (Haiku, a simulated person; a toy project's experiment settings and TinyDB's code constants, 3 tasks x 3 each) | On experiment settings, yes: with the current protocol, 40% lower cost and 8% less time over 18 runs per arm (toy project), the agent stopped every time and was never corrected; `bench/rework_probe.py` reproduces it. On code constants in TinyDB it did not pay (+6% to +12%) until the protocol stopped asking where any sensible value would do; then 13% lower cost over 18 runs, no stops (and +2% in a stricter, shorter setup). |
 | Does the fence save cost or time on a larger project? (rich, about 30k lines, Haiku, 5 real past fixes, 35 runs per arm over three plugin versions, edit-only) | No saving. It cost 3-5% more and took 14-17% longer until the hooks were sped up and the picker fixed; the latest round is even (-1% cost, +3% time). Run afterwards, the commit's own tests passed in 35 of 35 fenced runs and 32 of 35 plain ones (all three on one task). |
 | Does the plugin save cost or time on a small project? (TinyDB, 4,900 lines, Haiku, 3 tasks x 3 runs, edit-only) | No. Cost equal within noise; 2-3 s slower per task, from hook start-up (about 0.6 s per hook on Windows). |
@@ -77,11 +91,12 @@ Write-ups in [docs/EVALUATION.md](docs/EVALUATION.md). The short version, newest
 ## Limits
 
 - **Python only** for the map.
-- **The place is a guess from words.** A catch-all module can outscore the right one, so a place the task picked only says where to start: the agent may edit anywhere, and you see it live and in the receipt. A fence you set yourself is hard.
-- **The hook sees file tools, not shell commands.** A script can still write outside the fence; the receipt reports it.
+- **The place is a guess from words.** On prompts that name no file or function the first pick is right about half the time, so the next candidates are allowed and a question comes only beyond them. A fence you set yourself is hard.
+- **A tick proves a change at the right names, not that it is right.** Only a test run after the last edit says more; ticks also rest on word overlap, so an ask naming something absent can match a real change nearby.
+- **The hook sees file tools, not shell commands.** A script can still write outside the place; the receipt (from git) reports it, but `/modfence-undo` cannot put it back.
 - **Hooks cost time:** about 0.6 s each on Windows, 4-5 per task.
-- **Stops are judged by the agent.** Haiku stopped on "bigger" where its own guess was fine and not on "more often" where it was wrong, until the protocol limited stops to values people want exactly. Measured with a simulated person only.
-- **No user study yet.**
+- **Questions are judged by the agent and the words.** Measured with a simulated person and the author's own prompts only.
+- **No user study yet.** All numbers are from Haiku runs and one labeler.
 
 ## Help test it
 
